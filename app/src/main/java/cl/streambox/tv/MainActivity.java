@@ -250,7 +250,6 @@ public final class MainActivity extends MainSelector {
         loadingProgress = findViewById(R.id.loading_progress);
         videoInfo = findViewById(R.id.video_info);
         audioInfo = findViewById(R.id.audio_info);
-        videoInfoLabel = findViewById(R.id.osd_tech_video_label);
         audioInfoRow = findViewById(R.id.osd_tech_audio_row);
         statusDot = findViewById(R.id.status_dot);
         streamStatus = findViewById(R.id.stream_status);

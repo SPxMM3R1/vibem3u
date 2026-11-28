@@ -197,8 +197,8 @@
             android:textSize="7.5sp" />
     </LinearLayout>
 
-    <!-- Datos técnicos (0.6.78, mockup «B» aprobado): una fila de video y otra de audio, cada
-         una con su rótulo tenue. El punto de estado ya no se muestra. -->
+    <!-- Datos técnicos (0.6.78, mockup «B» aprobado; sin rótulos desde la 0.6.79): una fila de
+         video y otra de audio. El punto de estado ya no se muestra. -->
     <LinearLayout
         android:id="@+id/osd_tech"
         android:layout_width="wrap_content"
@@ -214,18 +214,6 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/osd_tech_video_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.2"
-                android:text="@string/osd_tech_video"
-                android:textColor="#73FFFFFF"
-                android:textSize="6.5sp" />
 
             <TextView
                 android:id="@+id/video_info"
@@ -247,17 +235,6 @@
             android:layout_marginTop="5dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:fontFamily="sans-serif-medium"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.2"
-                android:text="@string/osd_tech_audio"
-                android:textColor="#73FFFFFF"
-                android:textSize="6.5sp" />
 
             <TextView
                 android:id="@+id/audio_info"

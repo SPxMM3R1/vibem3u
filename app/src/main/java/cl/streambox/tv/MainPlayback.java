@@ -2081,7 +2081,6 @@ abstract class MainPlayback extends MainState {
 
     /** Fila de video con un aviso en vez de datos (reintento, sin señal, error). */
     void showTechMessage(String message) {
-        if (videoInfoLabel != null) videoInfoLabel.setVisibility(View.GONE);
         if (audioInfoRow != null) audioInfoRow.setVisibility(View.GONE);
         if (videoInfo != null) videoInfo.setText(message);
     }
@@ -2095,9 +2094,6 @@ abstract class MainPlayback extends MainState {
     }
 
     void showTechRows() {
-        if (videoInfoLabel != null && videoInfoLabel.getVisibility() != View.VISIBLE) {
-            videoInfoLabel.setVisibility(View.VISIBLE);
-        }
         if (audioInfoRow != null && audioInfoRow.getVisibility() != View.VISIBLE) {
             audioInfoRow.setVisibility(View.VISIBLE);
         }

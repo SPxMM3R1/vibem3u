@@ -436,6 +436,4 @@
     <string name="github_link_relink_message">La app conserva la autorización y renueva los tokens cuando GitHub lo permite. Solo vuelve a vincular si GitHub revoca el acceso o la renovación ya no es válida.</string>
     <string name="github_link_relink_action">Volver a vincular</string>
     <string name="channel_logo_description">Logo del canal</string>
-    <string name="osd_tech_video">VIDEO</string>
-    <string name="osd_tech_audio">AUDIO</string>
 </resources>

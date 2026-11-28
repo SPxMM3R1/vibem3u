@@ -374,7 +374,6 @@ abstract class MainState extends Activity {
     TextView videoInfo;
     /** Fila de audio del OSD (0.6.78): formato, canales, frecuencia, bitrate e idioma. */
     TextView audioInfo;
-    TextView videoInfoLabel;
     View audioInfoRow;
     /*
      * Resúmenes que Opciones › Información de la señal sigue leyendo partidos por « · »:
