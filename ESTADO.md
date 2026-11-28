@@ -5,8 +5,10 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.80** (`versionCode` 289), tag `v0.6.80`. La app se actualiza sola desde GitHub Releases.
+- **0.6.81** (`versionCode` 290), tag `v0.6.81`. La app se actualiza sola desde GitHub Releases.
 - Contenido reciente que conviene conocer:
+  - 0.6.81: las animaciones de vistas chicas usan capa de hardware mientras duran (en la Hisense,
+    cuadros tarde al zapear de 316 a 234 de 600).
   - 0.6.80: en el OSD, mientras no hay datos técnicos el reloj/fecha queda abajo (a la altura de
     la fila de audio) y sube animado al aparecer las dos filas.
   - 0.6.79: OSD técnico sin los rótulos VIDEO/AUDIO (solo los datos).
@@ -16,6 +18,17 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
     cortadas toleradas; se borraron MediaFlow y el modo clásico.
   - 0.6.72–0.6.74: catálogo liviano (`data/app-layout.json`), guía guardada más rápida, solo los
     vecinos directos se precalientan.
+
+## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
+
+- Hisense «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), pantalla 4K a
+  60 Hz; las apps dibujan a 1920 × 1080. El cuello de botella es la GPU y el trabajo puntual al
+  abrir un canal, no la CPU de la UI.
+- Guía: casi siempre en tiempo (GPU p50 ~5 ms); los tirones son al rehacer la escena al bajar.
+- Zapeo: cuadros tarde por el hilo principal ocupado al abrir el canal (p90 48 ms), por la subida
+  de imágenes nuevas (logo) y por la GPU (~10 ms). Siguiente paso posible: sacar trabajo del hilo
+  principal en `playChannel` y preparar el logo antes de mostrarlo.
+- Con el OSD quieto la app no dibuja (0 cuadros): no hay redibujos innecesarios.
 
 ## Pendiente de verificar en la TV del usuario (Hisense)
 

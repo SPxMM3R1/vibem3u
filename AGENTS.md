@@ -107,6 +107,10 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - OSD: datos técnicos en dos filas (VIDEO y AUDIO); Opciones › Información de la señal lee
   `signalVideoSummary`/`signalCodecSummary`. No agregar trabajo por cuadro a la UI.
 - Textos dentro de filas enfocables: color con estado (`ColorStateList`), no colores fijos.
+- `Motion.run` pone capa de hardware solo a vistas de hasta ¼ de la pantalla mientras animan; una
+  capa casi de pantalla completa empeora la Hisense. Medir fluidez en la TV con la variante
+  experimental (paquete aparte, sin tocar la app ni los ajustes del usuario) y desinstalarla al
+  terminar; ADB a la TV solo con permiso del usuario.
 
 ## Pruebas y publicación
 

@@ -49,8 +49,29 @@ final class Motion {
     private static void run(View view, Animator animator) {
         cancel(view);
         RUNNING.put(view, animator);
+        // Capa de hardware mientras dura (0.6.81): fundir un grupo de vistas sin capa obliga a la
+        // GPU a pintarlo aparte y mezclarlo en cada cuadro; con capa se pinta una vez y cada cuadro
+        // solo la mueve y la funde (medido en la Hisense: la GPU es el cuello de botella).
+        // Solo vistas chicas: una capa casi de pantalla completa cuesta más crearla que lo que
+        // ahorra (medido: selector y OSD empeoraban).
+        android.util.DisplayMetrics metrics = view.getResources().getDisplayMetrics();
+        long area = (long) view.getWidth() * view.getHeight();
+        long screen = (long) metrics.widthPixels * metrics.heightPixels;
+        boolean layered = view.getLayerType() == View.LAYER_TYPE_NONE && area > 0
+                && area * 4 <= screen;
+        if (layered) view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         animator.addListener(new AnimatorListenerAdapter() {
+            private boolean done;
+            private void finish() {
+                if (done) return;
+                done = true;
+                if (layered && view.getLayerType() == View.LAYER_TYPE_HARDWARE) {
+                    view.setLayerType(View.LAYER_TYPE_NONE, null);
+                }
+            }
+            @Override public void onAnimationCancel(Animator animation) { finish(); }
             @Override public void onAnimationEnd(Animator animation) {
+                finish();
                 if (RUNNING.get(view) == animation) RUNNING.remove(view);
             }
         });
