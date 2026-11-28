@@ -126,7 +126,9 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - **Datos técnicos del OSD** (0.6.78, mockup «B» aprobado; sin rótulos desde la 0.6.79): dos filas
   abajo a la derecha, solo los datos: «1920 × 1080 · 30 FPS · H.264 · 4.4 Mbps» y
   «AC-3 · 5.1 · 48 kHz · 384 kbps · Español». Lo que la señal no informa no se muestra;
-  sin punto de estado.
+  sin punto de estado. Mientras no hay datos, el bloque no reserva espacio: el reloj y la fecha
+  quedan abajo, a la altura de la fila de audio, y suben animados al aparecer las dos filas
+  (0.6.80).
 - **Guía** (0.6.14, B1 aprobada; excepción a «sin cajas»): cada programa es un **bloque tenue**
   del largo de su duración (blanco al 5,5 %, al aire 9 %, esquinas de 3 dp, 2 dp entre bloques),
   porque solo con texto parecía terminar donde terminaba el título. Texto a la izquierda,

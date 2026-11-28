@@ -20,6 +20,10 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
+import android.transition.ChangeBounds;
+import android.transition.Fade;
+import android.transition.TransitionManager;
+import android.transition.TransitionSet;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.KeyEvent;
@@ -2083,20 +2087,41 @@ abstract class MainPlayback extends MainState {
     void showTechMessage(String message) {
         if (audioInfoRow != null) audioInfoRow.setVisibility(View.GONE);
         if (videoInfo != null) videoInfo.setText(message);
+        setTechBlockVisible(true);
     }
 
     void showTechPending() {
         signalVideoSummary = "— · —";
         signalCodecSummary = "— · — · —";
-        showTechRows();
+        if (audioInfoRow != null) audioInfoRow.setVisibility(View.GONE);
         if (videoInfo != null) setTextIfChanged(videoInfo, "—");
         if (audioInfo != null) setTextIfChanged(audioInfo, "—");
+        // Sin datos todavía el bloque no reserva espacio: el reloj/fecha queda abajo, a la
+        // altura donde aparecerá la fila de audio, y sube animado cuando llega la información.
+        setTechBlockVisible(false);
     }
 
     void showTechRows() {
-        if (audioInfoRow != null && audioInfoRow.getVisibility() != View.VISIBLE) {
-            audioInfoRow.setVisibility(View.VISIBLE);
-        }
+        boolean blockShown = osdTech != null && osdTech.getVisibility() == View.VISIBLE;
+        boolean audioHidden = audioInfoRow != null && audioInfoRow.getVisibility() != View.VISIBLE;
+        if (!blockShown || audioHidden) beginTechTransition();
+        if (audioInfoRow != null) audioInfoRow.setVisibility(View.VISIBLE);
+        if (osdTech != null) osdTech.setVisibility(View.VISIBLE);
+    }
+
+    /** Anima el cambio de alto de la columna derecha (el reloj/fecha sube o baja). */
+    void beginTechTransition() {
+        if (!(osdRightColumn instanceof ViewGroup)) return;
+        TransitionSet transition = new TransitionSet()
+                .addTransition(new ChangeBounds())
+                .addTransition(new Fade());
+        transition.setDuration(240L);
+        TransitionManager.beginDelayedTransition((ViewGroup) osdRightColumn, transition);
+    }
+
+    void setTechBlockVisible(boolean visible) {
+        if (osdTech == null) return;
+        osdTech.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
     static void setTextIfChanged(TextView view, String text) {

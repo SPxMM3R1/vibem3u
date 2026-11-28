@@ -375,6 +375,8 @@ abstract class MainState extends Activity {
     /** Fila de audio del OSD (0.6.78): formato, canales, frecuencia, bitrate e idioma. */
     TextView audioInfo;
     View audioInfoRow;
+    View osdRightColumn;
+    View osdTech;
     /*
      * Resúmenes que Opciones › Información de la señal sigue leyendo partidos por « · »:
      * «1920 × 1080 · 30 FPS» y «H.264 · AC-3 · 4.4 Mbps».

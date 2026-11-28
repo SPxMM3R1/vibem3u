@@ -251,6 +251,8 @@ public final class MainActivity extends MainSelector {
         videoInfo = findViewById(R.id.video_info);
         audioInfo = findViewById(R.id.audio_info);
         audioInfoRow = findViewById(R.id.osd_tech_audio_row);
+        osdRightColumn = findViewById(R.id.osd_right_column);
+        osdTech = findViewById(R.id.osd_tech);
         statusDot = findViewById(R.id.status_dot);
         streamStatus = findViewById(R.id.stream_status);
         // Al final: el estilo clásico toca vistas del selector que se buscan más arriba.
