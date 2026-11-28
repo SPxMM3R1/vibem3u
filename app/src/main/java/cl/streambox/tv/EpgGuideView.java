@@ -6,7 +6,8 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
-import android.graphics.PorterDuff;
+import android.graphics.RecordingCanvas;
+import android.graphics.RenderNode;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -312,14 +313,30 @@ public final class EpgGuideView extends View implements GuideSurface {
     // El bloque empieza en el borde izquierdo de la grilla (programa empezado antes de la ventana).
 
     /**
-     * Escena estática (fondo, detalle, eje y filas) dibujada una vez en un bitmap: los cuadros
-     * de animación solo dibujan ese bitmap, el bloque con foco y el pie, en vez de repetir ~400
-     * operaciones de dibujo por cuadro sobre el video.
+     * Escena estática (fondo, encabezado, eje y filas) grabada una vez en un {@link RenderNode}
+     * (0.6.78): los cuadros de animación la reproducen en la GPU y solo dibujan en vivo el
+     * detalle, el bloque con foco y el pie. En la 0.6.76 era un bitmap de 1920 × 1080 dibujado
+     * por software: cada fila o cambio de hora lo rasterizaba en la CPU y subía 8 MB a la GPU
+     * (medido: 24 % de cuadros tarde, mediana 32 ms al recorrer la Guía).
      */
-    private static final int MAX_SCENE_PIXELS = 2_500_000;
-    private Bitmap sceneBitmap;
-    private Canvas sceneCanvas;
-    private final Paint scenePaint = new Paint();
+    private final RenderNode sceneNode = new RenderNode("guide-scene");
+    private boolean sceneRecorded;
+    /**
+     * Detalle (canal, título, descripción, horario, «Después»), también grabado (0.6.78): antes
+     * se armaba en cada cuadro, incluido el párrafo de la descripción, mientras el marco del
+     * foco se deslizaba. Se rehace solo cuando cambia el programa enfocado o el minuto.
+     */
+    private final RenderNode heroNode = new RenderNode("guide-hero");
+    /*
+     * Apertura (0.6.78): fondo+eje, encabezado y cada fila se graban una vez al empezar y en
+     * cada cuadro solo cambia su desplazamiento vertical (propiedad del RenderNode, sin volver
+     * a dibujar). Antes las ~400 operaciones de la escena se repetían en cada cuadro de 1,2 s.
+     */
+    private final RenderNode openBaseNode = new RenderNode("guide-open-base");
+    private final RenderNode openHeaderNode = new RenderNode("guide-open-header");
+    private final java.util.ArrayList<RenderNode> openRowNodes = new java.util.ArrayList<>();
+    private long openKey = Long.MIN_VALUE;
+    private long heroKey = Long.MIN_VALUE;
     private int sceneWidth;
     private int sceneHeight;
     private long sceneKey = Long.MIN_VALUE;
@@ -413,25 +430,34 @@ public final class EpgGuideView extends View implements GuideSurface {
         firstVisibleRow = Math.max(0, Math.min(firstVisibleRow, Math.max(0, source.rowCount() - visibleRows)));
 
         boolean animatingOpen = openElapsedMs < OPEN_TOTAL_MS;
-        boolean useSceneCache = !animatingOpen && (int) (width * height) <= MAX_SCENE_PIXELS;
+        boolean useSceneCache = !animatingOpen && canvas.isHardwareAccelerated();
         if (useSceneCache) {
-            long key = sceneKey(windowStart, visibleRows);
-            if (sceneBitmap == null || sceneWidth != (int) width || sceneHeight != (int) height) {
-                releaseScene();
-                sceneBitmap = Bitmap.createBitmap((int) width, (int) height, Bitmap.Config.ARGB_8888);
-                sceneCanvas = new Canvas(sceneBitmap);
+            if (!sceneRecorded || sceneWidth != (int) width || sceneHeight != (int) height) {
                 sceneWidth = (int) width;
                 sceneHeight = (int) height;
+                sceneNode.setPosition(0, 0, sceneWidth, sceneHeight);
+                // Capa propia en la GPU: mientras no cambian las filas (mover el foco, el marco que
+                // se desliza) la escena es una sola textura en vez de ~400 textos por cuadro.
+                sceneNode.setUseCompositingLayer(true, null);
                 sceneKey = Long.MIN_VALUE;
             }
+            long key = sceneKey(windowStart, visibleRows);
             if (key != sceneKey) {
-                sceneCanvas.drawColor(0, PorterDuff.Mode.CLEAR);
-                drawSceneContent(sceneCanvas, width, height, left, right, axisBaseline, rowsTop,
-                        rowHeight, rowPitch, gridLeft, gridWidth, windowStart, windowEnd,
-                        visibleRows);
+                RecordingCanvas recording = sceneNode.beginRecording(sceneWidth, sceneHeight);
+                try {
+                    drawSceneContent(recording, width, height, left, right, axisBaseline, rowsTop,
+                            rowHeight, rowPitch, gridLeft, gridWidth, windowStart, windowEnd,
+                            visibleRows);
+                } finally {
+                    sceneNode.endRecording();
+                }
+                sceneRecorded = true;
                 sceneKey = key;
             }
-            canvas.drawBitmap(sceneBitmap, 0f, 0f, scenePaint);
+            canvas.drawRenderNode(sceneNode);
+        } else if (animatingOpen && canvas.isHardwareAccelerated()) {
+            drawOpeningScene(canvas, width, height, left, right, axisBaseline, rowsTop, rowHeight,
+                    rowPitch, gridLeft, gridWidth, windowStart, windowEnd, visibleRows);
         } else {
             drawSceneContent(canvas, width, height, left, right, axisBaseline, rowsTop, rowHeight,
                     rowPitch, gridLeft, gridWidth, windowStart, windowEnd, visibleRows);
@@ -439,7 +465,22 @@ public final class EpgGuideView extends View implements GuideSurface {
 
         int heroSave = canvas.save();
         canvas.translate(-(1f - springAt(150f, 600f)) * dp(14), 0f);
-        drawHero(canvas, left, right, focusedRow);
+        if (canvas.isHardwareAccelerated()) {
+            long key = heroKey(focusedRow, (int) width);
+            if (key != heroKey) {
+                heroNode.setPosition(0, 0, (int) width, (int) height);
+                RecordingCanvas recording = heroNode.beginRecording((int) width, (int) height);
+                try {
+                    drawHero(recording, left, right, focusedRow);
+                } finally {
+                    heroNode.endRecording();
+                }
+                heroKey = key;
+            }
+            canvas.drawRenderNode(heroNode);
+        } else {
+            drawHero(canvas, left, right, focusedRow);
+        }
         canvas.restoreToCount(heroSave);
 
         int shownRows = Math.max(0, Math.min(visibleRows, source.rowCount() - firstVisibleRow));
@@ -499,6 +540,75 @@ public final class EpgGuideView extends View implements GuideSurface {
         }
     }
 
+    /** Escena de la apertura: piezas grabadas una vez y movidas por propiedades en cada cuadro. */
+    private void drawOpeningScene(Canvas canvas, float width, float height, float left, float right,
+                                  float axisBaseline, float rowsTop, float rowHeight, float rowPitch,
+                                  float gridLeft, float gridWidth, long windowStart, long windowEnd,
+                                  int visibleRows) {
+        int w = (int) width;
+        int h = (int) height;
+        long key = sceneKey(windowStart, visibleRows) * 31 + w * 7L + h;
+        if (key != openKey) {
+            openBaseNode.setPosition(0, 0, w, h);
+            RecordingCanvas base = openBaseNode.beginRecording(w, h);
+            try {
+                drawBackground(base, width, height);
+                drawAxis(base, gridLeft, gridWidth, axisBaseline, windowStart, windowEnd);
+            } finally {
+                openBaseNode.endRecording();
+            }
+            openHeaderNode.setPosition(0, 0, w, h);
+            RecordingCanvas header = openHeaderNode.beginRecording(w, h);
+            try {
+                drawHeader(header, left, right);
+            } finally {
+                openHeaderNode.endRecording();
+            }
+            for (RenderNode node : openRowNodes) node.discardDisplayList();
+            openRowNodes.clear();
+            liftedProgramme = null;
+            for (int index = 0; index <= visibleRows; index++) {
+                int row = firstVisibleRow + index;
+                if (row >= source.rowCount()) break;
+                float rowTop = rowsTop + index * rowPitch;
+                if (rowTop >= height) break;
+                RenderNode node = new RenderNode("guide-open-row");
+                node.setPosition(0, 0, w, h);
+                boolean peek = index == visibleRows;
+                if (peek) {
+                    // La fila que asoma va tenue: la opacidad la aplica el nodo (antes saveLayer).
+                    node.setAlpha(PEEK_ALPHA / 255f);
+                    node.setClipRect(new android.graphics.Rect(0, (int) rowTop, w, h));
+                }
+                RecordingCanvas recording = node.beginRecording(w, h);
+                try {
+                    drawRow(recording, row, rowTop, rowHeight, left, right, gridLeft, gridWidth,
+                            windowStart, windowEnd, false);
+                } finally {
+                    node.endRecording();
+                }
+                openRowNodes.add(node);
+            }
+            openKey = key;
+        }
+        canvas.drawRenderNode(openBaseNode);
+        openHeaderNode.setTranslationY(-(1f - springAt(0f, 500f)) * dp(8));
+        canvas.drawRenderNode(openHeaderNode);
+        for (int index = 0; index < openRowNodes.size(); index++) {
+            RenderNode node = openRowNodes.get(index);
+            node.setTranslationY(rowOffset(index));
+            canvas.drawRenderNode(node);
+        }
+    }
+
+    private void releaseOpeningScene() {
+        openBaseNode.discardDisplayList();
+        openHeaderNode.discardDisplayList();
+        for (RenderNode node : openRowNodes) node.discardDisplayList();
+        openRowNodes.clear();
+        openKey = Long.MIN_VALUE;
+    }
+
     /**
      * Clave de la escena cacheada: no depende del foco (el detalle y el bloque con foco se
      * dibujan en vivo); cambia con la ventana, el filtro, el día del foco, el minuto o el
@@ -520,6 +630,25 @@ public final class EpgGuideView extends View implements GuideSurface {
         long focusMillis = navigator.getFocusMillis();
         key = 31 * key + (focusMillis + java.util.TimeZone.getDefault().getOffset(focusMillis))
                 / 86_400_000L;
+        return key;
+    }
+
+    /** Clave del detalle grabado: programa enfocado, minuto, recordatorios y canal en curso. */
+    private long heroKey(int row, int width) {
+        long key = 1469598103934665603L;
+        key = 31 * key + width;
+        key = 31 * key + row;
+        key = 31 * key + sceneRevision;
+        key = 31 * key + source.playingRow();
+        key = 31 * key + nowMillis / 60_000L;
+        if (row >= 0 && row < source.rowCount()) {
+            EpgProgramme programme = EpgGuideNavigator.programmeAt(
+                    windowProgrammes(row, navigator.getWindowStart(), navigator.getWindowEnd()),
+                    navigator.getFocusMillis());
+            key = 31 * key + (programme == null ? 0L : programme.getStartMillis());
+            key = 31 * key + (programme == null ? 0 : System.identityHashCode(programme));
+            key = 31 * key + (programme != null && source.hasReminder(row, programme) ? 1 : 0);
+        }
         return key;
     }
 
@@ -552,11 +681,11 @@ public final class EpgGuideView extends View implements GuideSurface {
     }
 
     private void releaseScene() {
-        if (sceneBitmap != null) {
-            sceneBitmap.recycle();
-            sceneBitmap = null;
-        }
-        sceneCanvas = null;
+        releaseOpeningScene();
+        sceneNode.discardDisplayList();
+        heroNode.discardDisplayList();
+        heroKey = Long.MIN_VALUE;
+        sceneRecorded = false;
         sceneWidth = 0;
         sceneHeight = 0;
         sceneKey = Long.MIN_VALUE;
@@ -565,11 +694,13 @@ public final class EpgGuideView extends View implements GuideSurface {
     /** Rehace la escena cacheada (llegó un logo, cambió un recordatorio o los datos). */
     public void invalidateScene() {
         sceneRevision++;
+        openKey = Long.MIN_VALUE;
         sceneKey = Long.MIN_VALUE;
+        heroKey = Long.MIN_VALUE;
         invalidate();
     }
 
-    /** Libera el bitmap de la escena al cerrar la Guía (TV de 2 GB). */
+    /** Libera la escena grabada al cerrar la Guía. */
     public void releaseSceneCache() {
         releaseScene();
     }
@@ -980,7 +1111,9 @@ public final class EpgGuideView extends View implements GuideSurface {
             int shadowSave = canvas.save();
             canvas.clipOutRect(rect);
             shadowPaint.setColor(BASE);
-            shadowPaint.setShadowLayer(dp(5) * shadow, 0f, dp(2) * shadow, 0x8C000000);
+            // Radio fijo (0.6.78): solo cambia la opacidad, así la GPU reutiliza el desenfoque
+            // en vez de recalcularlo en cada cuadro del deslizamiento.
+            shadowPaint.setShadowLayer(dp(5), 0f, dp(2), ((int) (0x8C * shadow) << 24));
             canvas.drawRoundRect(rect, dp(3), dp(3), shadowPaint);
             canvas.restoreToCount(shadowSave);
         }

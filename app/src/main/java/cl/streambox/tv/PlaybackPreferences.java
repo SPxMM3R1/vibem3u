@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.List;
-import java.util.Locale;
 
 final class PlaybackPreferences {
     private static final String PREFS = "playback_state";
@@ -290,17 +289,41 @@ final class PlaybackPreferences {
         return SUBTITLES_PREFIX + sha256(channelIdentity(channel));
     }
 
-    private static String sha256(String value) {
+    /*
+     * Hash de las claves por canal (0.6.78): se pide varias veces en cada cambio de canal y en el
+     * hilo principal. Antes formateaba cada byte con String.format; ahora usa una tabla y guarda
+     * los últimos resultados (las claves de canal se repiten).
+     */
+    private static final char[] HEX = "0123456789abcdef".toCharArray();
+    private static final java.util.Map<String, String> SHA_CACHE =
+            new java.util.LinkedHashMap<String, String>(64, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(java.util.Map.Entry<String, String> eldest) {
+                    return size() > 256;
+                }
+            };
+
+    static String sha256(String value) {
+        synchronized (SHA_CACHE) {
+            String cached = SHA_CACHE.get(value);
+            if (cached != null) return cached;
+        }
+        String result;
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(value.getBytes(StandardCharsets.UTF_8));
-            StringBuilder result = new StringBuilder(digest.length * 2);
-            for (byte item : digest) {
-                result.append(String.format(Locale.ROOT, "%02x", item & 0xff));
+            char[] hex = new char[digest.length * 2];
+            for (int index = 0; index < digest.length; index++) {
+                int item = digest[index] & 0xff;
+                hex[index * 2] = HEX[item >>> 4];
+                hex[index * 2 + 1] = HEX[item & 0x0f];
             }
-            return result.toString();
+            result = new String(hex);
         } catch (Exception ignored) {
-            return Integer.toHexString(value.hashCode());
+            result = Integer.toHexString(value.hashCode());
         }
+        synchronized (SHA_CACHE) {
+            SHA_CACHE.put(value, result);
+        }
+        return result;
     }
 }

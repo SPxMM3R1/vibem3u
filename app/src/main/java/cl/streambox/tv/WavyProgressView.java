@@ -26,7 +26,15 @@ public final class WavyProgressView extends View {
     private static final int CYAN_CLEAR = 0x0000B8E6;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path path = new Path();
+    /*
+     * Onda fija (0.6.78): se arma una vez, más ancha que la vista en una longitud de onda, y en
+     * cada cuadro solo se desplaza y se recorta. Antes se rearmaba con ~200 puntos y senos en
+     * cada cuadro y la GPU volvía a teselar el trazo cada vez.
+     */
+    private final Path wave = new Path();
+    private final android.graphics.Matrix shaderMatrix = new android.graphics.Matrix();
+    private LinearGradient fade;
+    private float wavelength;
     /** Duración de una vuelta (ms). */
     private static final float CYCLE_MS = 1700f;
     /** Cuánto se atrasa la cola respecto de la cabeza (fracción de la vuelta). */
@@ -55,9 +63,31 @@ public final class WavyProgressView extends View {
     protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         // Extremos difuminados: la onda aparece y desaparece en los bordes.
-        paint.setShader(new LinearGradient(0f, 0f, width, 0f,
+        fade = new LinearGradient(0f, 0f, width, 0f,
                 new int[] {CYAN_CLEAR, CYAN, CYAN, CYAN_CLEAR},
-                new float[] {0f, 0.22f, 0.78f, 1f}, Shader.TileMode.CLAMP));
+                new float[] {0f, 0.22f, 0.78f, 1f}, Shader.TileMode.CLAMP);
+        paint.setShader(fade);
+        buildWave(width, height);
+    }
+
+    /** sin(x/ancho·π·12): 6 ondas por ancho; se arma con una de sobra para desplazarla. */
+    private void buildWave(int width, int height) {
+        wave.reset();
+        if (width <= 0 || height <= 0) return;
+        wavelength = width / 6f;
+        float amplitude = Math.min(dp(3f), height / 2f - paint.getStrokeWidth());
+        float middle = height / 2f;
+        float step = dp(2f);
+        boolean first = true;
+        for (float x = -wavelength; x <= width + step; x += step) {
+            float y = middle + amplitude * (float) Math.sin(x / width * Math.PI * 12);
+            if (first) {
+                wave.moveTo(x, y);
+                first = false;
+            } else {
+                wave.lineTo(x, y);
+            }
+        }
     }
 
     @Override
@@ -73,20 +103,18 @@ public final class WavyProgressView extends View {
         float tail = ease(Math.max(0f, (phase - TAIL_DELAY) / (1f - TAIL_DELAY)));
         float from = tail * width;
         float to = head * width;
-        float amplitude = Math.min(dp(3f), height / 2f - paint.getStrokeWidth());
-        float middle = height / 2f;
-        path.reset();
-        boolean first = true;
-        for (float x = from; x <= to; x += dp(2f)) {
-            float y = middle + amplitude * (float) Math.sin(x / width * Math.PI * 12 - t * 8);
-            if (first) {
-                path.moveTo(x, y);
-                first = false;
-            } else {
-                path.lineTo(x, y);
-            }
+        if (to > from && wavelength > 0f) {
+            // sin(k·x − 8t) es la misma onda corrida 8t/k a la derecha (k = 12π/ancho).
+            float shift = (float) ((t * 8f) / (Math.PI * 12f) * width) % wavelength;
+            int save = canvas.save();
+            canvas.clipRect(from - paint.getStrokeWidth(), 0f, to + paint.getStrokeWidth(), height);
+            canvas.translate(shift, 0f);
+            // El difuminado de los bordes queda fijo en la vista aunque la onda se mueva.
+            shaderMatrix.setTranslate(-shift, 0f);
+            fade.setLocalMatrix(shaderMatrix);
+            canvas.drawPath(wave, paint);
+            canvas.restoreToCount(save);
         }
-        if (!first) canvas.drawPath(path, paint);
         if (isShown()) postInvalidateOnAnimation();
     }
 

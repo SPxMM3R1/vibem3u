@@ -151,6 +151,10 @@ abstract class MainPlayback extends MainState {
         )
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(httpDataSourceFactory))
                 .setLoadControl(playbackBufferManager.loadControl())
+                // Sin estadísticas de la plataforma (0.6.78): MediaMetricsListener procesaba en
+                // el hilo principal cada evento del reproductor al cambiar de canal y la app no
+                // las usa (medido con simpleperf en el emulador).
+                .setUsePlatformDiagnostics(false)
                 .setAudioAttributes(
                         new AudioAttributes.Builder()
                                 .setUsage(C.USAGE_MEDIA)
@@ -270,7 +274,7 @@ abstract class MainPlayback extends MainState {
                 Log.i(PLAYBACK_HEALTH_TAG, "diagnostic code=" + lastPlaybackDiagnosticCode
                         + " media3=" + error.errorCode);
                 setStatus("ERROR", R.color.red);
-                codecInfo.setText(shortMessage(error));
+                showTechMessage(shortMessage(error));
                 overlayAwaitingPlayback = true;
                 showOverlay(true);
                 if (!requestPlaybackSourceRecovery(error)) {
@@ -481,8 +485,7 @@ abstract class MainPlayback extends MainState {
         int displayNumber = publishedPlaybackCatalog.numberFor(channel, channelIndex + 1);
         bindOsdChannel(displayNumber, channel);
         updateProgrammeInfo();
-        videoInfo.setText("— · —");
-        codecInfo.setText("— · — · —");
+        showTechPending();
         setStatus("CARGANDO", R.color.amber);
         loadChannelLogo(channel, revalidateLogo);
         showLoadingState(getString(R.string.loading_preparing_channel));
@@ -863,7 +866,7 @@ abstract class MainPlayback extends MainState {
                 + " delayMs=" + delayMs + " renewSource=" + renewSource);
         playbackLoadingSinceElapsedRealtime = SystemClock.elapsedRealtime();
         setStatus("RECONECTANDO", R.color.amber);
-        codecInfo.setText("Reintento " + attempt + " de " + PlaybackRecoveryBudget.MAX_ATTEMPTS);
+        showTechMessage("Reintento " + attempt + " de " + PlaybackRecoveryBudget.MAX_ATTEMPTS);
         showLoadingState(getString(R.string.loading_reopening_source));
 
         long token = ++playbackRecoveryToken;
@@ -1640,7 +1643,7 @@ abstract class MainPlayback extends MainState {
     void showTvVooNoSignal() {
         showPlaybackFailure();
         setStatus("SIN SEÑAL", R.color.amber);
-        codecInfo.setText(getString(R.string.tvvoo_no_signal));
+        showTechMessage(getString(R.string.tvvoo_no_signal));
         long token = ++tvvooNoSignalToken;
         long generation = playbackGeneration;
         mainHandler.postDelayed(() -> {
@@ -1868,7 +1871,7 @@ abstract class MainPlayback extends MainState {
         }
         startupMetrics.failed(startupMetrics.currentId());
         setStatus("ERROR", R.color.red);
-        codecInfo.setText(PlaybackDiagnosticCode.display(lastPlaybackDiagnosticCode));
+        showTechMessage(PlaybackDiagnosticCode.display(lastPlaybackDiagnosticCode));
         hideLoadingState();
         if (playbackErrorOverlay != null) {
             showPlaybackErrorScreen();
@@ -2004,8 +2007,7 @@ abstract class MainPlayback extends MainState {
             // the stream. Do not expose a partial diagnostic row at that
             // point; the first rendered frame is the first reliable playback
             // boundary for showing codec and FPS information.
-            setTextIfChanged(videoInfo, "— · —");
-            setTextIfChanged(codecInfo, "— · — · —");
+            showTechPending();
             return;
         }
         Format video = player.getVideoFormat();
@@ -2018,8 +2020,6 @@ abstract class MainPlayback extends MainState {
                 : "—";
         float frameRate = shownFrameRate(measurements);
         String fps = frameRate > 0 ? trimDecimal(frameRate) + " FPS" : "— FPS";
-        setTextIfChanged(videoInfo, resolution + " · " + fps);
-
         String videoCodec = codecName(video == null ? null : video.sampleMimeType);
         String audioCodec = codecName(audio == null ? null : audio.sampleMimeType);
         boolean isMuxedStream = measurements.muxedStream;
@@ -2028,8 +2028,79 @@ abstract class MainPlayback extends MainState {
                 ? declaredStreamBitrate(video, audio)
                 : declaredBitrate(video);
         long displayBitrate = measuredBitrate > 0 ? measuredBitrate : declaredBitrate;
-        setTextIfChanged(codecInfo, videoCodec + " · " + audioCodec + " · "
+        signalVideoSummary = resolution + " · " + fps;
+        signalCodecSummary = videoCodec + " · " + audioCodec + " · " + compactBitrate(displayBitrate);
+
+        showTechRows();
+        setTextIfChanged(videoInfo, resolution + " · " + fps + " · " + videoCodec + " · "
                 + compactBitrate(displayBitrate));
+        long audioBitrate = measurements.audioBitrate > 0 ? measurements.audioBitrate
+                : Math.max(0, declaredBitrate(audio));
+        setTextIfChanged(audioInfo, audioLine(audio, audioBitrate));
+    }
+
+    /**
+     * «AC-3 · 5.1 · 48 kHz · 384 kbps · Español» (0.6.78). Lo que la señal no informa no se
+     * muestra (sin «—» de relleno); sin pista de audio queda «—».
+     */
+    static String audioLine(Format audio, long bitrate) {
+        if (audio == null) return "—";
+        return audioLine(audio.sampleMimeType, audio.channelCount, audio.sampleRate, bitrate,
+                AudioTrackOptions.languageName(AudioTrackOptions.normalizeLanguage(audio.language)));
+    }
+
+    static String audioLine(String mimeType, int channelCount, int sampleRate, long bitrate,
+            String language) {
+        List<String> parts = new ArrayList<>();
+        parts.add(codecName(mimeType));
+        String channels = channelLayout(channelCount);
+        if (!channels.isEmpty()) parts.add(channels);
+        if (sampleRate > 0) {
+            double khz = sampleRate / 1000d;
+            parts.add((khz == Math.rint(khz)
+                    ? String.valueOf((long) khz)
+                    : String.format(Locale.ROOT, "%.1f", khz)) + " kHz");
+        }
+        if (bitrate > 0) parts.add(formatBitrate(bitrate));
+        if (language != null && !AppStrings.isBlank(language)) parts.add(language);
+        return String.join(" · ", parts);
+    }
+
+    /** 1 → Mono, 2 → Estéreo, 6 → 5.1, 8 → 7.1; otro número, «N canales». */
+    static String channelLayout(int channelCount) {
+        if (channelCount <= 0) return "";
+        return switch (channelCount) {
+            case 1 -> "Mono";
+            case 2 -> "Estéreo";
+            case 3 -> "2.1";
+            case 6 -> "5.1";
+            case 8 -> "7.1";
+            default -> channelCount + " canales";
+        };
+    }
+
+    /** Fila de video con un aviso en vez de datos (reintento, sin señal, error). */
+    void showTechMessage(String message) {
+        if (videoInfoLabel != null) videoInfoLabel.setVisibility(View.GONE);
+        if (audioInfoRow != null) audioInfoRow.setVisibility(View.GONE);
+        if (videoInfo != null) videoInfo.setText(message);
+    }
+
+    void showTechPending() {
+        signalVideoSummary = "— · —";
+        signalCodecSummary = "— · — · —";
+        showTechRows();
+        if (videoInfo != null) setTextIfChanged(videoInfo, "—");
+        if (audioInfo != null) setTextIfChanged(audioInfo, "—");
+    }
+
+    void showTechRows() {
+        if (videoInfoLabel != null && videoInfoLabel.getVisibility() != View.VISIBLE) {
+            videoInfoLabel.setVisibility(View.VISIBLE);
+        }
+        if (audioInfoRow != null && audioInfoRow.getVisibility() != View.VISIBLE) {
+            audioInfoRow.setVisibility(View.VISIBLE);
+        }
     }
 
     static void setTextIfChanged(TextView view, String text) {

@@ -113,13 +113,10 @@
 
             <ProgressBar
                 android:id="@+id/live_progress"
-                style="?android:attr/progressBarStyleHorizontal"
+                style="@style/Widget.VibeM3U.LineProgress"
                 android:layout_width="150dp"
                 android:layout_height="1dp"
-                android:indeterminate="true"
-                android:indeterminateTint="@color/cyan"
-                android:progressBackgroundTint="#2EFFFFFF"
-                android:progressTint="@color/cyan" />
+                android:indeterminate="true" />
 
             <TextView
                 android:id="@+id/programme_time"
@@ -174,7 +171,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="42dp"
+        android:layout_marginBottom="52dp"
         android:gravity="end"
         android:orientation="vertical">
 
@@ -200,57 +197,88 @@
             android:textSize="7.5sp" />
     </LinearLayout>
 
+    <!-- Datos técnicos (0.6.78, mockup «B» aprobado): una fila de video y otra de audio, cada
+         una con su rótulo tenue. El punto de estado ya no se muestra. -->
     <LinearLayout
         android:id="@+id/osd_tech"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="20dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:layout_marginBottom="12dp"
+        android:gravity="end"
+        android:orientation="vertical">
 
-        <TextView
-            android:id="@+id/video_info"
+        <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:text="— · —"
-            android:textColor="@color/minimal_muted"
-            android:textSize="9sp" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
+            <TextView
+                android:id="@+id/osd_tech_video_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.2"
+                android:text="@string/osd_tech_video"
+                android:textColor="#73FFFFFF"
+                android:textSize="6.5sp" />
+
+            <TextView
+                android:id="@+id/video_info"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxWidth="420dp"
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="@color/minimal_muted"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/osd_tech_audio_row"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:includeFontPadding="false"
-            android:text="  ·  "
-            android:textColor="@color/minimal_muted"
-            android:textSize="9sp" />
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/codec_info"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:includeFontPadding="false"
-            android:maxWidth="360dp"
-            android:maxLines="1"
-            android:text="— · — · —"
-            android:textColor="@color/minimal_muted"
-            android:textSize="9sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.2"
+                android:text="@string/osd_tech_audio"
+                android:textColor="#73FFFFFF"
+                android:textSize="6.5sp" />
 
+            <TextView
+                android:id="@+id/audio_info"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxWidth="420dp"
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="@color/minimal_muted"
+                android:textSize="9sp" />
+        </LinearLayout>
+
+        <!-- Estado del stream: se conserva para lectores y para setStatus, sin el punto. -->
         <TextView
             android:id="@+id/status_dot"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:includeFontPadding="false"
-            android:text="●"
-            android:textColor="@color/amber"
-            android:textSize="9sp" />
+            android:visibility="gone" />
 
-        <!-- El punto de color reemplaza al texto de estado (se conserva para lectores). -->
         <TextView
             android:id="@+id/stream_status"
             android:layout_width="wrap_content"

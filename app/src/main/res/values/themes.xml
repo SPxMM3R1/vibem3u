@@ -42,4 +42,14 @@
         <item name="android:windowEnterAnimation">@android:anim/fade_in</item>
         <item name="android:windowExitAnimation">@android:anim/fade_out</item>
     </style>
+
+    <!-- Barra de avance fina (0.6.78): ver drawable/line_progress.xml. -->
+    <style name="Widget.VibeM3U.LineProgress" parent="android:Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/line_progress</item>
+        <item name="android:indeterminateDrawable">@drawable/line_progress_indeterminate</item>
+        <item name="android:indeterminateOnly">false</item>
+        <item name="android:minHeight">1dp</item>
+        <item name="android:maxHeight">1dp</item>
+        <item name="android:mirrorForRtl">false</item>
+    </style>
 </resources>

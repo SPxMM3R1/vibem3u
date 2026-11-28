@@ -295,10 +295,6 @@
     <string name="premium_relink_other">Vincular otro token</string>
     <string name="premium_unlink">Desvincular</string>
     <string name="source_selector_versions_count">%1$d de %2$d versiones con señal ahora. Elige una para cambiar.</string>
-    <string name="source_selector_your_version">PRINCIPAL</string>
-    <string name="source_selector_in_use">✓ En uso</string>
-    <string name="source_selector_available">Disponible</string>
-    <string name="source_selector_no_signal">Sin señal ahora</string>
     <string name="source_selector_versions_hint">Una fila por versión, con la calidad real del video.</string>
     <!-- Aviso de mejor calidad y reconexión TvVoo (2026-10-03). -->
     <string name="quality_upgrade_kicker">Mejor calidad disponible</string>
@@ -404,13 +400,7 @@
     <string name="hidden_channels_hide_list">Cerrar ‹</string>
     <string name="hidden_channel_detail">Oculto en esta TV</string>
     <string name="hidden_channel_show">Mostrar ›</string>
-    <string name="channel_actions_title">Este canal</string>
-    <string name="source_selector_qualities_title">Calidades</string>
-    <string name="source_selector_qualities_of">Calidades de %1$s</string>
     <string name="channel_hide_title">Ocultar en esta TV</string>
-    <string name="channel_hide_detail">Deja de aparecer solo aquí. Se recupera en Opciones › Canales.</string>
-    <string name="channel_trash_title">Enviar a la papelera</string>
-    <string name="channel_trash_detail">Lo quita de la lista en GitHub para todas tus TVs.</string>
     <string name="channel_trash_confirm_title">¿Enviar %1$s a la papelera?</string>
     <string name="channel_trash_confirm_message">Sale de Lista M3U en GitHub y desaparece de todas tus TVs en la próxima actualización. Queda en la papelera del editor: desde ahí se recupera o se borra para siempre.</string>
     <string name="channel_trash_confirm">Enviar a la papelera</string>
@@ -446,4 +436,6 @@
     <string name="github_link_relink_message">La app conserva la autorización y renueva los tokens cuando GitHub lo permite. Solo vuelve a vincular si GitHub revoca el acceso o la renovación ya no es válida.</string>
     <string name="github_link_relink_action">Volver a vincular</string>
     <string name="channel_logo_description">Logo del canal</string>
+    <string name="osd_tech_video">VIDEO</string>
+    <string name="osd_tech_audio">AUDIO</string>
 </resources>

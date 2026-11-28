@@ -124,7 +124,14 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   interruptores de las listas llevan «Encendida»/«Apagada» a su izquierda y con foco se marcan
   solo con **negrita** y la bolita blanca, **sin línea** debajo; su borde derecho se alinea con
   el de la última pestaña («Sistema»).
-- **Barra de avance**: línea de 2 dp, fondo blanco al 18 % y avance cian.
+- **Barra de avance**: línea de 1 dp, fondo blanco al 18 % y avance cian. Toda barra usa el estilo
+  `Widget.VibeM3U.LineProgress` (`drawable/line_progress.xml`, 0.6.78): la barra estándar de
+  Android trae su propio grosor y en la Hisense se veía gorda (aviso de actualización). Sin avance
+  conocido es la misma línea en cian tenue, quieta.
+- **Datos técnicos del OSD** (0.6.78, mockup «B» aprobado): dos filas abajo a la derecha, cada
+  una con su rótulo tenue en versalitas: «VIDEO 1920 × 1080 · 30 FPS · H.264 · 4.4 Mbps» y
+  «AUDIO AC-3 · 5.1 · 48 kHz · 384 kbps · Español». Lo que la señal no informa no se muestra;
+  sin punto de estado.
 - **Guía** (0.6.14, B1 aprobada; excepción a «sin cajas»): cada programa es un **bloque tenue**
   del largo de su duración (blanco al 5,5 %, al aire 9 %, esquinas de 3 dp, 2 dp entre bloques),
   porque solo con texto parecía terminar donde terminaba el título. Texto a la izquierda,

@@ -372,7 +372,16 @@ abstract class MainState extends Activity {
     TextView osdClockDate;
     View loadingProgress;
     TextView videoInfo;
-    TextView codecInfo;
+    /** Fila de audio del OSD (0.6.78): formato, canales, frecuencia, bitrate e idioma. */
+    TextView audioInfo;
+    TextView videoInfoLabel;
+    View audioInfoRow;
+    /*
+     * Resúmenes que Opciones › Información de la señal sigue leyendo partidos por « · »:
+     * «1920 × 1080 · 30 FPS» y «H.264 · AC-3 · 4.4 Mbps».
+     */
+    String signalVideoSummary = "— · —";
+    String signalCodecSummary = "— · — · —";
     TextView statusDot;
     TextView streamStatus;
 

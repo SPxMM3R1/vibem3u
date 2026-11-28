@@ -249,7 +249,9 @@ public final class MainActivity extends MainSelector {
         osdClockDate = findViewById(R.id.osd_clock_date);
         loadingProgress = findViewById(R.id.loading_progress);
         videoInfo = findViewById(R.id.video_info);
-        codecInfo = findViewById(R.id.codec_info);
+        audioInfo = findViewById(R.id.audio_info);
+        videoInfoLabel = findViewById(R.id.osd_tech_video_label);
+        audioInfoRow = findViewById(R.id.osd_tech_audio_row);
         statusDot = findViewById(R.id.status_dot);
         streamStatus = findViewById(R.id.stream_status);
         // Al final: el estilo clásico toca vistas del selector que se buscan más arriba.
@@ -1507,9 +1509,9 @@ public final class MainActivity extends MainSelector {
                 .putExtra(SettingsActivity.EXTRA_STATUS_HIGHFLY_COUNT, PublishedHighflyLinks.count())
                 .putExtra(SettingsActivity.EXTRA_STATUS_HIGHFLY_AT,
                         PublishedHighflyLinks.generatedAtMillis());
-        if (playbackDiagnosticsActive && videoInfo != null && codecInfo != null) {
-            intent.putExtra(SettingsActivity.EXTRA_SIGNAL_VIDEO, videoInfo.getText().toString())
-                    .putExtra(SettingsActivity.EXTRA_SIGNAL_CODECS, codecInfo.getText().toString());
+        if (playbackDiagnosticsActive) {
+            intent.putExtra(SettingsActivity.EXTRA_SIGNAL_VIDEO, signalVideoSummary)
+                    .putExtra(SettingsActivity.EXTRA_SIGNAL_CODECS, signalCodecSummary);
         }
         if (channels.isEmpty()
                 || channelIndex < 0
