@@ -111,15 +111,35 @@ public final class OsdScrimView extends View {
         clockCenterX = Float.NaN;
     }
 
-    /** Centro de la hora (hermana en el mismo contenedor), o NaN si no está visible. */
+    /**
+     * Centro de la hora en coordenadas de este fondo, o false si no está visible. Desde la
+     * 0.6.80 la hora va dentro de {@code osd_right_column}: se suman las posiciones de cada
+     * contenedor hasta el padre común (antes se usaban coordenadas de la columna y la sombra
+     * quedaba arriba a la izquierda).
+     */
     private boolean updateClockCenter() {
         if (!(getParent() instanceof ViewGroup)) return false;
-        View clock = ((ViewGroup) getParent()).findViewById(R.id.osd_clock);
+        ViewGroup root = (ViewGroup) getParent();
+        if (watchedClock == null && isAttachedToWindow()) {
+            watchedClock = root.findViewById(R.id.osd_right_column);
+            if (watchedClock != null) watchedClock.addOnLayoutChangeListener(clockMoved);
+        }
+        View clock = root.findViewById(R.id.osd_clock);
         if (clock == null || clock.getVisibility() != View.VISIBLE || clock.getWidth() <= 0) {
             return false;
         }
-        float x = clock.getLeft() + clock.getWidth() / 2f - getLeft();
-        float y = clock.getTop() + clock.getHeight() / 2f - getTop();
+        float x = clock.getWidth() / 2f;
+        float y = clock.getHeight() / 2f;
+        View view = clock;
+        while (view != root) {
+            if (view.getVisibility() != View.VISIBLE) return false;
+            x += view.getLeft();
+            y += view.getTop();
+            if (!(view.getParent() instanceof View)) return false;
+            view = (View) view.getParent();
+        }
+        x -= getLeft();
+        y -= getTop();
         if (x != clockCenterX || y != clockCenterY) {
             clockCenterX = x;
             clockCenterY = y;
@@ -128,6 +148,20 @@ public final class OsdScrimView extends View {
             clockPaint.getShader().setLocalMatrix(clockMatrix);
         }
         return true;
+    }
+
+    /** La hora sube o baja al aparecer los datos técnicos: la sombra la sigue. */
+    private final View.OnLayoutChangeListener clockMoved =
+            (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                if (top != oldTop || left != oldLeft || bottom != oldBottom) invalidate();
+            };
+    private View watchedClock;
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (watchedClock != null) watchedClock.removeOnLayoutChangeListener(clockMoved);
+        watchedClock = null;
+        super.onDetachedFromWindow();
     }
 
     @Override

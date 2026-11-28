@@ -231,6 +231,17 @@ final class LogoFit {
         return base.endsWith("-uhd") ? UHD_WIDTH_FACTOR : 1f;
     }
 
+    /**
+     * Recorta como {@link #trim(Bitmap, URI)} y deja pedida la subida a la GPU (0.6.82): se
+     * llama en el hilo de fondo y así el cuadro que muestra el logo no espera esa subida (en
+     * la Hisense era lo más pesado al zapear). Conserva los mipmaps.
+     */
+    static Bitmap trimForDisplay(Bitmap bitmap, URI logoUri) {
+        Bitmap trimmed = trim(bitmap, logoUri);
+        if (trimmed != null && !trimmed.isRecycled()) trimmed.prepareToDraw();
+        return trimmed;
+    }
+
     /** Recorta y recuerda el factor de familia del logo (por su nombre de archivo). */
     static Bitmap trim(Bitmap bitmap, URI logoUri) {
         boolean family = exactFamily(logoUri) != null;

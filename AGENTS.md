@@ -106,6 +106,11 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   recuento de cuadros tarde del emulador varía mucho entre corridas).
 - OSD: datos técnicos en dos filas (VIDEO y AUDIO); Opciones › Información de la señal lee
   `signalVideoSummary`/`signalCodecSummary`. No agregar trabajo por cuadro a la UI.
+  `OsdScrimView` ubica la sombra del reloj sumando las posiciones de sus contenedores.
+- Zapeo: `playChannel` deja en el primer cuadro solo lo visual; guardar el canal y
+  `resolveAndPlay` van en `openPendingChannel` (post tras el dibujo, con control de generación).
+  El reproductor viejo se detiene al instante. Logos con `LogoFit.trimForDisplay` (sube a la GPU
+  en el hilo de fondo).
 - Textos dentro de filas enfocables: color con estado (`ColorStateList`), no colores fijos.
 - `Motion.run` pone capa de hardware solo a vistas de hasta ¼ de la pantalla mientras animan; una
   capa casi de pantalla completa empeora la Hisense. Medir fluidez en la TV con la variante

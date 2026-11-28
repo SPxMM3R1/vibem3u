@@ -486,6 +486,20 @@ abstract class MainOverlays extends MainPlayback {
         return out.toString();
     }
 
+    SimpleDateFormat osdTimeFormat;
+    Locale osdTimeLocale;
+
+    /** Formato «HH:mm» del OSD, creado una vez (crearlo en cada zapeo costaba en la Hisense). */
+    SimpleDateFormat osdTimeFormat() {
+        Locale locale = Locale.getDefault();
+        if (osdTimeFormat == null || !locale.equals(osdTimeLocale)) {
+            osdTimeFormat = new SimpleDateFormat("HH:mm", locale);
+            osdTimeLocale = locale;
+        }
+        osdTimeFormat.setTimeZone(java.util.TimeZone.getDefault());
+        return osdTimeFormat;
+    }
+
     void updateProgrammeInfo() {
         if (channels.isEmpty() || channelIndex < 0 || channelIndex >= channels.size()) return;
         Channel channel = channels.get(channelIndex);
@@ -505,7 +519,7 @@ abstract class MainOverlays extends MainPlayback {
         }
 
         contentTitle.setText(programme.getTitle());
-        SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
+        SimpleDateFormat timeFormat = osdTimeFormat();
         String timeRange = timeFormat.format(new Date(programme.getStartMillis()))
                 + " – "
                 + timeFormat.format(new Date(programme.getStopMillis()));
@@ -706,7 +720,7 @@ abstract class MainOverlays extends MainPlayback {
                     targetHeightPx
             );
             if (cached != null) {
-                android.graphics.Bitmap trimmedCached = LogoFit.trim(cached, logoUri);
+                android.graphics.Bitmap trimmedCached = LogoFit.trimForDisplay(cached, logoUri);
                 mainHandler.post(() -> showChannelLogo(
                         trimmedCached,
                         expectedIndex,
@@ -723,7 +737,7 @@ abstract class MainOverlays extends MainPlayback {
                         targetHeightPx
                 );
                 if (cached != null && !refreshed.isChanged()) return;
-                android.graphics.Bitmap trimmedRefreshed = LogoFit.trim(refreshed.getBitmap(), logoUri);
+                android.graphics.Bitmap trimmedRefreshed = LogoFit.trimForDisplay(refreshed.getBitmap(), logoUri);
                 mainHandler.post(() -> showChannelLogo(
                         trimmedRefreshed,
                         expectedIndex,

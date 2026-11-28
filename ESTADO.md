@@ -5,8 +5,12 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.81** (`versionCode` 290), tag `v0.6.81`. La app se actualiza sola desde GitHub Releases.
+- **0.6.82** (`versionCode` 291), tag `v0.6.82`. La app se actualiza sola desde GitHub Releases.
 - Contenido reciente que conviene conocer:
+  - 0.6.82: al zapear, el cuadro con el canal nuevo en el OSD se dibuja antes de guardar el
+    canal y armar la fuente; los logos quedan subidos a la GPU desde el hilo de fondo. Se quitó
+    la sombra difusa que aparecía arriba a la izquierda del OSD (la sombra del reloj se ubicaba
+    con coordenadas de su columna desde la 0.6.80).
   - 0.6.81: las animaciones de vistas chicas usan capa de hardware mientras duran (en la Hisense,
     cuadros tarde al zapear de 316 a 234 de 600).
   - 0.6.80: en el OSD, mientras no hay datos técnicos el reloj/fecha queda abajo (a la altura de
@@ -26,8 +30,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   abrir un canal, no la CPU de la UI.
 - Guía: casi siempre en tiempo (GPU p50 ~5 ms); los tirones son al rehacer la escena al bajar.
 - Zapeo: cuadros tarde por el hilo principal ocupado al abrir el canal (p90 48 ms), por la subida
-  de imágenes nuevas (logo) y por la GPU (~10 ms). Siguiente paso posible: sacar trabajo del hilo
-  principal en `playChannel` y preparar el logo antes de mostrarlo.
+  de imágenes nuevas (logo) y por la GPU (~10 ms). La 0.6.82 reparte la apertura en dos cuadros
+  y prepara el logo; falta medirla en la TV (solo si el usuario lo pide).
 - Con el OSD quieto la app no dibuja (0 cuadros): no hay redibujos innecesarios.
 
 ## Pendiente de verificar en la TV del usuario (Hisense)

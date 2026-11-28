@@ -192,7 +192,7 @@ abstract class MainGuide extends MainOverlays {
                     // Sin logo: la guía muestra el nombre del canal.
                 }
             }
-            android.graphics.Bitmap result = LogoFit.trim(loaded, logoUri);
+            android.graphics.Bitmap result = LogoFit.trimForDisplay(loaded, logoUri);
             mainHandler.post(() -> {
                 if (result == null) {
                     guideLogoRequests.remove(key);

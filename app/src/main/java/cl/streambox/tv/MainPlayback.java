@@ -481,11 +481,6 @@ abstract class MainPlayback extends MainState {
             player.stop();
             player.clearMediaItems();
         }
-        // 0.6.23: solo se recuerda Lista 1; con Lista 2 se conserva el último de Lista 1.
-        if (listOneIdentities.contains(PlaybackPreferences.channelIdentity(channel))) {
-            playbackPreferences.rememberChannel(channel, channelIndex);
-        }
-
         int displayNumber = publishedPlaybackCatalog.numberFor(channel, channelIndex + 1);
         bindOsdChannel(displayNumber, channel);
         updateProgrammeInfo();
@@ -493,9 +488,32 @@ abstract class MainPlayback extends MainState {
         setStatus("CARGANDO", R.color.amber);
         loadChannelLogo(channel, revalidateLogo);
         showLoadingState(getString(R.string.loading_preparing_channel));
-        resolveAndPlay(channel, playbackGeneration);
         showOverlayForChannelStart();
+        // Fluidez al zapear (0.6.82): el cuadro con el canal nuevo en el OSD se dibuja primero;
+        // guardar el canal y armar la fuente (10–25 ms) corre recién después de ese dibujo.
+        // El post queda detrás de la barrera del recorrido de vistas que pidió el OSD.
+        long generation = playbackGeneration;
+        mainHandler.removeCallbacks(openPendingChannel);
+        pendingOpenChannel = channel;
+        pendingOpenGeneration = generation;
+        mainHandler.post(openPendingChannel);
     }
+
+    Channel pendingOpenChannel;
+    long pendingOpenGeneration;
+    final Runnable openPendingChannel = () -> {
+        Channel channel = pendingOpenChannel;
+        long generation = pendingOpenGeneration;
+        pendingOpenChannel = null;
+        if (channel == null || exiting || resourcesReleased
+                || !isCurrentPlayback(channel, generation)) return;
+        // 0.6.23: solo se recuerda Lista 1; con Lista 2 se conserva el último de Lista 1.
+        if (playbackPreferences != null
+                && listOneIdentities.contains(PlaybackPreferences.channelIdentity(channel))) {
+            playbackPreferences.rememberChannel(channel, channelIndex);
+        }
+        resolveAndPlay(channel, generation);
+    };
 
     void prepareAndPlay() {
         if (player == null) return;
