@@ -5,9 +5,10 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.78** (`versionCode` 287), tag `v0.6.78`. La app se actualiza sola desde GitHub Releases.
+- **0.6.79** (`versionCode` 288), tag `v0.6.79`. La app se actualiza sola desde GitHub Releases.
 - Contenido reciente que conviene conocer:
-  - 0.6.78: Guía con `RenderNode` (fluidez), OSD con filas VIDEO/AUDIO, barras finas de 1 dp,
+  - 0.6.79: OSD técnico sin los rótulos VIDEO/AUDIO (solo los datos).
+  - 0.6.78: Guía con `RenderNode` (fluidez), barras finas de 1 dp,
     menos trabajo en el hilo principal al cambiar de canal.
   - 0.6.77: Vavoo solo por `live2`; búsqueda de mejor calidad con todas las copias y listas HLS
     cortadas toleradas; se borraron MediaFlow y el modo clásico.
@@ -16,7 +17,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Pendiente de verificar en la TV del usuario (Hisense)
 
-- Fluidez de la Guía y de las animaciones con la 0.6.78 (en el emulador mejoró: hilo de interfaz
+- Fluidez de la Guía y de las animaciones con la 0.6.79 (en el emulador mejoró: hilo de interfaz
   p99 de 83 a 13 ms al mover el foco).
 - Que las barras de avance se vean finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).
