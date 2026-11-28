@@ -215,10 +215,11 @@ public class TokenHttpClient {
     ) throws IOException {
         byte[] body = new byte[0];
         if (response.body() != null) {
+            boolean playlist = !prefixOnly && isHlsPlaylist(response.header("Content-Type"));
             try (InputStream input = response.body().byteStream()) {
                 body = prefixOnly
                         ? readPrefix(input, Math.max(1, maxResponseBytes), context)
-                        : readLimited(input, Math.max(1, maxResponseBytes), context);
+                        : readLimited(input, Math.max(1, maxResponseBytes), context, playlist);
             }
         }
         URI finalUri;
@@ -371,19 +372,50 @@ public class TokenHttpClient {
             int maximumBytes,
             ResolutionContext context
     ) throws IOException {
+        return readLimited(input, maximumBytes, context, false);
+    }
+
+    /**
+     * Lee la respuesta completa. Con {@code tolerateTruncatedPlaylist} (solo listas HLS,
+     * 0.6.77) un corte antes del largo anunciado no es error: se devuelve lo recibido hasta
+     * la última línea completa. Los nodos de Vavoo cortan así casi todas sus listas en la TV
+     * (medido en el emulador: 271–285 bytes de ~290, a mitad de la última línea), lo mismo que
+     * ya pasaba con los segmentos (0.6.12); antes eso descartaba versiones buenas.
+     */
+    static byte[] readLimited(
+            InputStream input,
+            int maximumBytes,
+            ResolutionContext context,
+            boolean tolerateTruncatedPlaylist
+    ) throws IOException {
         ByteArrayOutputStream output = new ByteArrayOutputStream(64 * 1024);
         byte[] buffer = new byte[16 * 1024];
         int total = 0;
         int count;
-        while ((count = input.read(buffer)) != -1) {
-            check(context);
-            total += count;
-            if (total > maximumBytes) {
-                throw new IOException("Respuesta demasiado grande.");
+        try {
+            while ((count = input.read(buffer)) != -1) {
+                check(context);
+                total += count;
+                if (total > maximumBytes) {
+                    throw new IOException("Respuesta demasiado grande.");
+                }
+                output.write(buffer, 0, count);
             }
-            output.write(buffer, 0, count);
+        } catch (java.net.ProtocolException truncated) {
+            if (!tolerateTruncatedPlaylist) throw truncated;
+            byte[] partial = output.toByteArray();
+            int end = partial.length;
+            while (end > 0 && partial[end - 1] != (byte) 10) end--;
+            if (end == 0) throw truncated;
+            return java.util.Arrays.copyOf(partial, end);
         }
         return output.toByteArray();
+    }
+
+    static boolean isHlsPlaylist(String contentType) {
+        if (contentType == null) return false;
+        String lower = contentType.toLowerCase(java.util.Locale.ROOT);
+        return lower.contains("mpegurl");
     }
 
     static byte[] readPrefix(InputStream input, int maximumBytes) throws IOException {

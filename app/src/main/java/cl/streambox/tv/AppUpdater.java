@@ -186,16 +186,9 @@ final class AppUpdater {
         availableUpdate = update;
         if (updateDialog != null) updateDialog.dismiss();
 
-        boolean classic = UiStyle.isClassic(activity);
         Dialog dialog;
-        if (classic) {
-            dialog = new Dialog(activity);
-            dialog.setContentView(R.layout.classic_dialog_update);
-            dialog.setCanceledOnTouchOutside(false);
-        } else {
-            // Moderno: diálogo «escena» sobre el video (2026-10-03).
-            dialog = SceneDialog.create(activity, R.layout.dialog_update);
-        }
+        // Moderno: diálogo «escena» sobre el video (2026-10-03).
+        dialog = SceneDialog.create(activity, R.layout.dialog_update);
         updateDialog = dialog;
 
         TextView message = dialog.findViewById(R.id.update_message);
@@ -203,23 +196,17 @@ final class AppUpdater {
         Button laterButton = dialog.findViewById(R.id.update_later_button);
         Button installButton = dialog.findViewById(R.id.update_install_button);
 
-        if (!classic) {
-            // Escena: el título dice la versión y el detalle cuánto pesa la descarga.
-            TextView title = dialog.findViewById(R.id.update_title);
-            if (title != null) {
-                title.setText(activity.getString(R.string.update_scene_title, update.getVersionName()));
-            }
-            long size = update.getSizeBytes();
-            String sceneMessage = size > 0
-                    ? activity.getString(R.string.update_scene_message, String.format(
-                            java.util.Locale.forLanguageTag("es-CL"), "%.1f MB", size / 1_048_576.0))
-                    : activity.getString(R.string.update_scene_message_unknown);
-            message.setText(statusMessage == null ? sceneMessage : statusMessage);
-        } else {
-            message.setText(statusMessage == null
-                    ? activity.getString(R.string.update_available, update.getVersionName())
-                    : statusMessage);
+        // Escena: el título dice la versión y el detalle cuánto pesa la descarga.
+        TextView title = dialog.findViewById(R.id.update_title);
+        if (title != null) {
+            title.setText(activity.getString(R.string.update_scene_title, update.getVersionName()));
         }
+        long size = update.getSizeBytes();
+        String sceneMessage = size > 0
+                ? activity.getString(R.string.update_scene_message, String.format(
+                        java.util.Locale.forLanguageTag("es-CL"), "%.1f MB", size / 1_048_576.0))
+                : activity.getString(R.string.update_scene_message_unknown);
+        message.setText(statusMessage == null ? sceneMessage : statusMessage);
         progress.setVisibility(View.GONE);
         laterButton.setOnClickListener(view -> {
             deferredThisSession = true;
@@ -243,17 +230,8 @@ final class AppUpdater {
         });
 
         Window window = dialog.getWindow();
-        if (classic && window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            WindowManager.LayoutParams attributes = window.getAttributes();
-            attributes.width = WindowManager.LayoutParams.WRAP_CONTENT;
-            attributes.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            attributes.dimAmount = 0.68f;
-            window.setAttributes(attributes);
-        }
         dialog.show();
-        if (!classic) SceneDialog.hideSystemBars(dialog);
+        SceneDialog.hideSystemBars(dialog);
     }
 
     private void downloadAndInstall(

@@ -29,26 +29,12 @@ import javax.net.ssl.SSLPeerUnverifiedException;
 
 /** Resolves short-lived TvVoo candidates from stable catalogue aliases. */
 public final class TvVooStreamResolver implements StreamResolver {
-    private static final String DEFAULT_ENDPOINT = "https://tvvoo.hayd.uk/stream/tv";
     static final String PLAYBACK_USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/116.0.0.0 Safari/537.36";
-    private static final int DEFAULT_PARALLEL_ALIASES = 2;
-    private static final int DEFAULT_PARALLEL_CANDIDATES = 3;
     /** Margen para reintentar la consulta JSON cuando el addon responde vacío. */
     private static final int DEFAULT_RESOLUTION_BUDGET_MS = 18_000;
-    /**
-     * El addon a veces responde ``streams: []`` o falla una vez y a la siguiente
-     * consulta entrega la señal (medido 2026-10-01: 4 de 45 consultas, 4 de 15 en
-     * Sky Sports F1 DE). Se reintenta la misma consulta antes de dar el canal por caído.
-     */
-    private static final int ALIAS_QUERY_ATTEMPTS = 3;
-    private static final long ALIAS_RETRY_DELAY_MS = 400L;
-    /** Las URL «Clean» (CDN de Vavoo) vencen a los ~20 min: se guardan menos. */
+    /** Las URL del CDN de Vavoo vencen a los ~20 min. */
     private static final long CDN_SOURCE_TTL_MS = 8L * 60L * 1000L;
-    private static final String NO_FREEZE_HOST = "tvvoo.hayd.uk";
     private static final int DEFAULT_MAX_ALIASES = 6;
-    private static final int DEFAULT_MAX_CANDIDATES = 8;
-    static final String BOUNDED_PAYLOAD_RECIPE = "bounded-payload-v1";
-    static final String MEDIA_SIGNATURE_VALIDATION = "media-signature-v1";
     /**
      * El CDN de Vavoo rota de dominio (antes ``*.ngolpdkyoctjcddxshli469r.org``,
      * en 2026-10 ``*.fu8oefd4v2dvlmaarur6crfp.com``). Se reconoce por su forma:
@@ -182,22 +168,6 @@ public final class TvVooStreamResolver implements StreamResolver {
             ResolutionDeadline deadline,
             int stopAboveHeight
     ) throws IOException {
-        String endpointBase = channel.getAttributes().get("x-resolver-endpoint");
-        if (endpointBase == null || AppStrings.isBlank(endpointBase)) {
-            endpointBase = definition.getConfig("endpointBase", DEFAULT_ENDPOINT);
-        }
-        endpointBase = validEndpoint(endpointBase);
-        String requestedRecipe = definition.requestedRecipe(channel);
-        boolean boundedPayloadRecipe = definition.usesRecipe(
-                channel,
-                BOUNDED_PAYLOAD_RECIPE
-        ) && MEDIA_SIGNATURE_VALIDATION.equals(
-                definition.getConfig("validationMode", "")
-        );
-        if (!AppStrings.isBlank(requestedRecipe) && !boundedPayloadRecipe) {
-            throw new IOException("La receta declarativa del canal no está autorizada.");
-        }
-
         LinkedHashSet<String> aliases = new LinkedHashSet<>(definition.resolverAliases(channel));
         if (aliases.isEmpty()) aliases.addAll(generatedAliases(channel));
         // Versiones hermanas del mismo canal y país (HD, FHD, BACKUP…), publicadas por
@@ -222,15 +192,12 @@ public final class TvVooStreamResolver implements StreamResolver {
             scanAliases = new ArrayList<>(scanAliases.subList(0, maxAliases));
         }
         boolean allowHttpFallback = definition.getBooleanConfig("allowHttpFallback", true);
-        Map<String, String> jsonHeaders = Collections.singletonMap("Accept", "application/json");
         Map<String, String> playbackHeaders = playbackHeaders();
-        String finalEndpoint = endpointBase;
         String stableId = stableSourceId(channel);
         TvVooFastRace.Result race = TvVooFastRace.run(
                 TvVooFastRace.Mode.SCAN,
                 scanAliases,
-                alias -> queryAlias(alias, finalEndpoint, jsonHeaders, definition, boundedPayloadRecipe,
-                        httpClient, ResolutionProgressListener.NONE, deadline),
+                alias -> queryAlias(alias, definition, httpClient, deadline, true),
                 published -> validateCandidate(validator, published, allowHttpFallback,
                         playbackHeaders, false, ResolutionProgressListener.NONE),
                 source -> {
@@ -280,8 +247,7 @@ public final class TvVooStreamResolver implements StreamResolver {
                 continue;
             }
             TvVooFastRace.Accepted best = version.best;
-            String detail = (best.link.noFreeze ? "Estable" : "Directo")
-                    + " · respondió en " + String.format(Locale.forLanguageTag("es-CL"), "%.1f s",
+            String detail = "Respondió en " + String.format(Locale.forLanguageTag("es-CL"), "%.1f s",
                     Math.max(0L, version.respondedMillis) / 1000.0);
             String quality = best.info == null ? "Calidad sin datos" : best.info.label();
             rows.add(ResolvedPlaybackCandidate.version(
@@ -306,148 +272,11 @@ public final class TvVooStreamResolver implements StreamResolver {
         return Collections.unmodifiableList(rows);
     }
 
-    private List<AliasResult> queryAliasResults(
-            List<String> aliases,
-            String endpointBase,
-            Map<String, String> jsonHeaders,
-            ResolverDefinition definition,
-            boolean boundedPayloadRecipe,
-            int parallelAliases,
-            ResolutionProgressListener progress,
-            ResolutionDeadline deadline
-    ) throws IOException {
-        ExecutorService aliasExecutor = Executors.newFixedThreadPool(
-                parallelAliases,
-                new NamedDaemonThreadFactory("vibem3u-tvvoo-option-alias")
-        );
-        CompletionService<AliasResult> completion =
-                new ExecutorCompletionService<>(aliasExecutor);
-        List<AliasState> states = new ArrayList<>();
-        List<AliasResult> results = new ArrayList<>();
-        int nextAlias = 0;
-        int inFlight = 0;
-        try {
-            while (nextAlias < aliases.size() && inFlight < parallelAliases) {
-                states.add(submitAlias(
-                        aliases.get(nextAlias),
-                        nextAlias,
-                        aliases.size(),
-                        endpointBase,
-                        jsonHeaders,
-                        definition,
-                        boundedPayloadRecipe,
-                        httpClient,
-                        progress,
-                        deadline,
-                        completion
-                ));
-                nextAlias++;
-                inFlight++;
-            }
-            while (inFlight > 0) {
-                deadline.check();
-                Future<AliasResult> finished;
-                try {
-                    finished = completion.poll(
-                            Math.min(250L, Math.max(1L, deadline.remainingMillis())),
-                            TimeUnit.MILLISECONDS
-                    );
-                } catch (InterruptedException error) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("Solicitud cancelada.", error);
-                }
-                if (finished == null) continue;
-                inFlight--;
-                try {
-                    results.add(finished.get());
-                } catch (InterruptedException error) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("Solicitud cancelada.", error);
-                } catch (ExecutionException error) {
-                    Throwable cause = error.getCause();
-                    results.add(new AliasResult(
-                            -1,
-                            Collections.emptyList(),
-                            cause instanceof IOException
-                                    ? (IOException) cause
-                                    : new IOException("No se pudo consultar el alias.", cause)
-                    ));
-                }
-                while (nextAlias < aliases.size() && inFlight < parallelAliases) {
-                    states.add(submitAlias(
-                            aliases.get(nextAlias),
-                            nextAlias,
-                            aliases.size(),
-                            endpointBase,
-                            jsonHeaders,
-                            definition,
-                            boundedPayloadRecipe,
-                            httpClient,
-                            progress,
-                            deadline,
-                            completion
-                    ));
-                    nextAlias++;
-                    inFlight++;
-                }
-            }
-        } finally {
-            for (AliasState state : states) state.cancel();
-            aliasExecutor.shutdownNow();
-        }
-        return results;
-    }
-
-    private static String aliasQualityHint(String alias) {
-        if (alias == null || AppStrings.isBlank(alias)) return "alias";
-        String decoded = alias;
-        try {
-            int prefix = decoded.indexOf('_');
-            if (prefix >= 0 && prefix + 1 < decoded.length()) {
-                decoded = URLDecoder.decode(
-                        decoded.substring(prefix + 1),
-                        StandardCharsets.UTF_8.name()
-                );
-            }
-        } catch (Exception ignored) {
-            // Keep the generic label when an alias is not URL-decodable.
-        }
-        String normalized = decoded.toUpperCase(Locale.ROOT);
-        if (normalized.contains(" FHD") || normalized.contains(" UHD")) {
-            return "alias FHD/UHD";
-        }
-        if (normalized.contains(" HD")) return "alias HD";
-        if (normalized.contains(" SD")) return "alias SD";
-        return "alias estándar";
-    }
-
     private ResolvedPlaybackSource resolveExternal(
             Channel channel,
             ResolutionProgressListener progress,
             ResolutionDeadline deadline
     ) throws IOException {
-
-        String endpointBase;
-        boolean boundedPayloadRecipe;
-        try {
-            endpointBase = channel.getAttributes().get("x-resolver-endpoint");
-            if (endpointBase == null || AppStrings.isBlank(endpointBase)) {
-                endpointBase = definition.getConfig("endpointBase", DEFAULT_ENDPOINT);
-            }
-            endpointBase = validEndpoint(endpointBase);
-            String requestedRecipe = definition.requestedRecipe(channel);
-            boundedPayloadRecipe = definition.usesRecipe(
-                    channel,
-                    BOUNDED_PAYLOAD_RECIPE
-            ) && MEDIA_SIGNATURE_VALIDATION.equals(
-                    definition.getConfig("validationMode", "")
-            );
-            if (!AppStrings.isBlank(requestedRecipe) && !boundedPayloadRecipe) {
-                throw new IOException("La receta declarativa del canal no está autorizada.");
-            }
-        } catch (IOException setupError) {
-            throw setupError;
-        }
 
         LinkedHashSet<String> aliases = new LinkedHashSet<>(definition.resolverAliases(channel));
         // Explicit M3U aliases are authoritative. Generated aliases are only
@@ -471,18 +300,14 @@ public final class TvVooStreamResolver implements StreamResolver {
                 12
         );
         boolean allowHttpFallback = definition.getBooleanConfig("allowHttpFallback", true);
-        Map<String, String> jsonHeaders = Collections.singletonMap("Accept", "application/json");
         Map<String, String> playbackHeaders = playbackHeaders();
         String stableId = stableSourceId(channel);
         List<String> raceAliases = TvVooDeadVersions.order(
                 stableId, new ArrayList<>(aliases), maxAliases, System.currentTimeMillis());
-        String finalEndpoint = endpointBase;
-        boolean recipe = boundedPayloadRecipe;
         TvVooFastRace.Result race = TvVooFastRace.run(
                 TvVooFastRace.Mode.PLAY,
                 raceAliases,
-                alias -> queryAlias(alias, finalEndpoint, jsonHeaders, definition, recipe,
-                        httpClient, ResolutionProgressListener.NONE, deadline),
+                alias -> queryAlias(alias, definition, httpClient, deadline, false),
                 published -> validateCandidate(validator, published, allowHttpFallback,
                         playbackHeaders, false, ResolutionProgressListener.NONE),
                 source -> {
@@ -798,134 +623,37 @@ public final class TvVooStreamResolver implements StreamResolver {
         }
     }
 
-    private static AliasState submitAlias(
-            String alias,
-            int absoluteIndex,
-            int aliasTotal,
-            String endpointBase,
-            Map<String, String> jsonHeaders,
-            ResolverDefinition definition,
-            boolean boundedPayloadRecipe,
-            TokenHttpClient httpClient,
-            ResolutionProgressListener progress,
-            ResolutionDeadline deadline,
-            CompletionService<AliasResult> completion
-    ) {
-        progress.onProgress(ResolutionProgress.counted(
-                ResolutionStage.ALIAS_ATTEMPT,
-                absoluteIndex + 1,
-                aliasTotal,
-                "alias=" + alias + " · preparando consulta JSON"
-        ));
-        ResolutionContext parent = ResolutionContext.current();
-        if (parent == null) parent = new ResolutionContext(deadline.remainingMillis());
-        ResolutionContext aliasContext = parent.child(deadline.remainingMillis());
-        Callable<AliasResult> task = () -> {
-            try (ResolutionContext.Scope ignored = aliasContext.activate()) {
-                try {
-                    deadline.check();
-                    ResolutionContext.current().check();
-                    List<URI> candidates = queryAlias(alias, endpointBase, jsonHeaders,
-                            definition, boundedPayloadRecipe, httpClient, progress, deadline);
-                    return new AliasResult(
-                            absoluteIndex,
-                            candidates,
-                            null
-                    );
-                } catch (IOException error) {
-                    return new AliasResult(absoluteIndex, Collections.emptyList(), error);
-                }
-            } catch (RuntimeException error) {
-                return new AliasResult(
-                        absoluteIndex,
-                        Collections.emptyList(),
-                        new IOException("No se pudo consultar el alias.", error)
-                );
-            }
-        };
-        Future<AliasResult> future = completion.submit(ResolutionContext.wrapCurrent(task));
-        return new AliasState(aliasContext, future);
-    }
-
-    /** Pide los enlaces de una versión al addon; reintenta si llega vacía (pasa a menudo). */
+    /**
+     * Enlaces de una versión desde el índice live2 de Vavoo. Al abrir basta la primera copia
+     * que resuelve; la búsqueda de calidad y el selector ({@code allCopies}) piden todas,
+     * porque una misma versión trae varias copias y a veces solo una es 1080p (2026-11-28:
+     * Eurosport 2 ES, una en 1080p y otra en 720p).
+     */
     private static List<URI> queryAlias(
             String alias,
-            String endpointBase,
-            Map<String, String> jsonHeaders,
             ResolverDefinition definition,
-            boolean boundedPayloadRecipe,
             TokenHttpClient httpClient,
-            ResolutionProgressListener progress,
-            ResolutionDeadline deadline
+            ResolutionDeadline deadline,
+            boolean allCopies
     ) throws IOException {
-        if ("tvvoo.hayd.uk".equalsIgnoreCase(URI.create(endpointBase).getHost())) {
-            encodedAlias(alias); // Same bounded alias validation as the addon route.
-            Channel target = new Channel(versionName(alias), URI.create("https://vavoo.to/"),
-                    null, "", Collections.singletonMap("x-resolver-id", alias));
-            VavooSessionClient session = new VavooSessionClient(definition, httpClient, true);
-            List<URI> result = new ArrayList<>();
-            try {
-                session.streamCandidates(target, Collections.singletonList(alias), progress,
-                        deadline, (candidate, identity) -> { result.add(candidate); return true; });
-                return result;
-            } finally { session.clear(); }
+        if (TvVooSourceHistory.canonicalAlias(alias == null ? "" : alias.trim()).isEmpty()) {
+            throw new IOException("Alias TvVoo inválido.");
         }
-        String endpoint = endpointBase + "/" + encodedAlias(alias) + ".json";
-        progress.onProgress(ResolutionProgress.of(
-                ResolutionStage.CATALOG_REQUEST,
-                "GET " + SafePlaybackText.url(endpoint)
-                        + " · JSON · streams[].url"
-        ));
-        LinkedHashSet<URI> candidates = new LinkedHashSet<>();
-        for (int attempt = 1; ; attempt++) {
-            IOException queryError = null;
-            try {
-                String response = httpClient.getText(endpoint, jsonHeaders);
-                progress.onProgress(ResolutionProgress.of(
-                        ResolutionStage.CATALOG_PARSED,
-                        "JSON válido · extrayendo streams[].url · alias=" + alias
-                ));
-                candidates.addAll(ResolverPayloadParsers.parseTvVooCandidates(
-                        response,
-                        definition.getConfig("streamsPath", "streams"),
-                        definition.getConfig("urlField", "url")
-                ));
-                if (boundedPayloadRecipe) {
-                    candidates.addAll(ResolverPayloadParsers.parseBoundedHlsCandidates(
-                            response,
-                            URI.create(endpoint),
-                            definition.getIntConfig("maxPayloadDepth", 6, 1, 8),
-                            definition.getIntConfig("maxExtractedStrings", 256, 8, 512),
-                            definition.getIntConfig("maxCandidates", 8, 1, 32)
-                    ));
-                }
-            } catch (IOException error) {
-                queryError = error;
-            }
-            if (!candidates.isEmpty()) break;
-            long pause = ALIAS_RETRY_DELAY_MS * attempt;
-            if (attempt >= ALIAS_QUERY_ATTEMPTS
-                    || deadline.remainingMillis() < pause + 2_500L) {
-                if (queryError != null) throw queryError;
-                break;
-            }
-            // Respuesta vacía o error pasajero: el addon suele entregar la
-            // señal en la consulta siguiente.
-            progress.onProgress(ResolutionProgress.of(
-                    ResolutionStage.CATALOG_REQUEST,
-                    "alias=" + alias + " · sin fuentes, reintento " + (attempt + 1)
-                            + " de " + ALIAS_QUERY_ATTEMPTS
-            ));
-            try {
-                Thread.sleep(pause);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Solicitud cancelada.", interrupted);
-            }
-            deadline.check();
-            ResolutionContext.current().check();
+        Channel target = new Channel(versionName(alias), URI.create("https://vavoo.to/"),
+                null, "", Collections.singletonMap("x-resolver-id", alias));
+        VavooSessionClient session = new VavooSessionClient(definition, httpClient, true);
+        List<URI> result = new ArrayList<>();
+        try {
+            session.streamCandidates(target, Collections.singletonList(alias),
+                    ResolutionProgressListener.NONE, deadline,
+                    (candidate, identity) -> {
+                        result.add(candidate);
+                        return !allCopies;
+                    });
+            return result;
+        } finally {
+            session.clear();
         }
-        return Collections.unmodifiableList(new ArrayList<>(candidates));
     }
 
     private ResolutionDeadline newResolutionDeadline() {
@@ -937,50 +665,6 @@ public final class TvVooStreamResolver implements StreamResolver {
                         20_000
                 )
         );
-    }
-
-    private static final class AliasResult {
-        private final int index;
-        private final List<URI> candidates;
-        private final IOException error;
-
-        AliasResult(int index, List<URI> candidates, IOException error) {
-            this.index = index;
-            this.candidates = candidates == null
-                    ? Collections.emptyList()
-                    : candidates;
-            this.error = error;
-        }
-    }
-
-    private static final class AliasState {
-        private final ResolutionContext context;
-        private final Future<AliasResult> future;
-
-        AliasState(ResolutionContext context, Future<AliasResult> future) {
-            this.context = context;
-            this.future = future;
-        }
-
-        void cancel() {
-            context.cancel();
-            if (!future.isDone()) future.cancel(true);
-        }
-    }
-
-    private static final class NamedDaemonThreadFactory implements ThreadFactory {
-        private final String name;
-
-        NamedDaemonThreadFactory(String name) {
-            this.name = name;
-        }
-
-        @Override
-        public Thread newThread(Runnable runnable) {
-            Thread thread = new Thread(runnable, name);
-            thread.setDaemon(true);
-            return thread;
-        }
     }
 
     static Map<String, String> playbackHeaders() {
@@ -1006,28 +690,6 @@ public final class TvVooStreamResolver implements StreamResolver {
         aliases.add("vavoo_" + encodePart(normalizedName + " HD|group:" + group));
         aliases.add("vavoo_" + encodePart(normalizedName + " FHD|group:" + group));
         return aliases;
-    }
-
-    private static String validEndpoint(String value) throws IOException {
-        try {
-            URI uri = URI.create(value.trim());
-            if (!"https".equalsIgnoreCase(uri.getScheme())
-                    || !"tvvoo.hayd.uk".equalsIgnoreCase(uri.getHost())
-                    || !uri.getPath().startsWith("/stream/tv")) {
-                throw new IOException("Endpoint TvVoo no permitido.");
-            }
-            String result = uri.toString();
-            return result.endsWith("/") ? result.substring(0, result.length() - 1) : result;
-        } catch (IllegalArgumentException error) {
-            throw new IOException("Endpoint TvVoo inválido.", error);
-        }
-    }
-
-    private static String encodedAlias(String alias) throws IOException {
-        String value = alias == null ? "" : alias.trim();
-        String canonical = TvVooSourceHistory.canonicalAlias(value);
-        if (canonical.isEmpty()) throw new IOException("Alias TvVoo inválido.");
-        return canonical;
     }
 
     private static String encodePart(String value) {
@@ -1079,16 +741,10 @@ public final class TvVooStreamResolver implements StreamResolver {
         return false;
     }
 
-    /**
-     * NoFreeze (``tvvoo.hayd.uk/live/``) se renueva en el servidor del addon y dura
-     * todo el TTL del catálogo; una URL directa del CDN vence antes y se guarda menos.
-     */
+    /** Las URL del CDN de Vavoo vencen a los ~20 min: se guardan como mucho 8 min. */
     private long expiresAt(URI source) {
         long ttl = cacheTtlMillis();
         if (ttl <= 0L) return 0L;
-        boolean noFreeze = source != null
-                && source.getHost() != null
-                && NO_FREEZE_HOST.equalsIgnoreCase(source.getHost());
-        return System.currentTimeMillis() + (noFreeze ? ttl : Math.min(ttl, CDN_SOURCE_TTL_MS));
+        return System.currentTimeMillis() + Math.min(ttl, CDN_SOURCE_TTL_MS);
     }
 }

@@ -2,34 +2,13 @@
 <resources>
     <!-- Shared geometry: the settings menu replaces the channel OSD exactly. -->
     <dimen name="channel_overlay_horizontal_margin">32dp</dimen>
-    <dimen name="channel_overlay_edge_margin">28dp</dimen>
     <!-- Alto del panel del OSD clásico (0.5.40). -->
-    <dimen name="classic_osd_height">82dp</dimen>
-    <dimen name="settings_panel_padding_horizontal">18dp</dimen>
 
-    <dimen name="settings_header_height">52dp</dimen>
-    <dimen name="settings_header_padding_horizontal">12dp</dimen>
-    <dimen name="settings_header_icon_width">36dp</dimen>
-    <dimen name="settings_header_icon_text_size">22sp</dimen>
     <!-- Tipografía del menú de ajustes tomada de la serie 0.4.9x; las
          dimensiones del panel/OSD no cambian. -->
-    <dimen name="settings_title_text_size">19sp</dimen>
 
-    <dimen name="settings_tabs_height">50dp</dimen>
-    <dimen name="settings_tabs_padding">4dp</dimen>
-    <dimen name="settings_tab_text_size">11sp</dimen>
-    <dimen name="settings_content_padding_top">14dp</dimen>
-    <dimen name="settings_content_padding_bottom">8dp</dimen>
-    <dimen name="settings_page_horizontal_padding">0dp</dimen>
 
-    <dimen name="settings_heading_text_size">16sp</dimen>
-    <dimen name="settings_section_margin_top">14dp</dimen>
-    <dimen name="settings_card_padding">16dp</dimen>
-    <dimen name="settings_card_title_text_size">13sp</dimen>
     <dimen name="settings_control_height">48dp</dimen>
-    <dimen name="settings_control_text_size">12sp</dimen>
-    <dimen name="settings_body_text_size">11sp</dimen>
-    <dimen name="settings_action_height">48dp</dimen>
     <dimen name="settings_action_text_size">12sp</dimen>
 
 </resources>

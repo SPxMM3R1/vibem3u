@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
     <string name="app_name">VibeM3U</string>
-    <string name="live">EN VIVO</string>
     <string name="live_content">Transmisión en directo</string>
     <string name="loading_playlist">Descargando lista de canales…</string>
     <string name="loading_preparing_channel">Preparando reproducción…</string>
@@ -37,13 +36,10 @@
     <string name="playlist_error">No se pudo descargar la lista. Pulsa OK para reintentar.</string>
     <string name="settings_title">Opciones</string>
     <string name="playlist_url_hint">https://ejemplo.com/lista.m3u</string>
-    <string name="playlist_url_2_hint">https://ejemplo.com/segunda-lista.m3u</string>
     <string name="highfly_manifest_title">Catálogo de Highfly</string>
-    <string name="highfly_manifest_description">Dirección del catálogo con las fuentes y calidades de Highfly.</string>
     <string name="highfly_manifest_url_hint">https://sports.highfly.to/manifest.json</string>
     <string name="highfly_manifest_url_required">Ingresa un manifiesto Highfly válido de sports.highfly.to.</string>
     <string name="save_and_play">Guardar</string>
-    <string name="exit_dialog_title">¿Salir de VibeM3U?</string>
     <string name="stay_watching">Seguir viendo</string>
     <string name="exit">Salir</string>
     <string name="cancel">Cancelar</string>
@@ -52,7 +48,6 @@
     <string name="invert_channel_keys">Invertir botones arriba y abajo</string>
     <string name="invert_channel_keys_description">Invertidos: ▲ avanza al canal siguiente y ▼ vuelve al anterior.</string>
     <string name="update_title">Actualización disponible</string>
-    <string name="update_available">VibeM3U %1$s está lista para instalar.</string>
     <string name="update_later">Más tarde</string>
     <string name="update_now">Actualizar</string>
     <string name="update_downloading">Descargando · %1$d %%</string>
@@ -60,8 +55,6 @@
     <string name="update_download_error">No se pudo actualizar: %1$s</string>
     <string name="update_permission_required">Activa “Permitir desde esta fuente” y vuelve para continuar.</string>
     <string name="update_permission_unavailable">Abre los ajustes del sistema y permite que VibeM3U instale aplicaciones.</string>
-    <string name="current_version">Versión instalada · %1$s</string>
-    <string name="settings_cache_description">La guía y los logos se muestran primero desde la caché y se actualizan en segundo plano sin interrumpir el canal.</string>
     <string name="check_updates">Buscar actualizaciones</string>
     <string name="update_checking">Buscando una versión nueva…</string>
     <string name="update_found">Hay una versión nueva: %1$s</string>
@@ -71,8 +64,6 @@
     <string name="unknown_error">error desconocido</string>
     <string name="retry">Reintentar</string>
     <string name="stream_quality_automatic">Automático</string>
-    <string name="subtitles_enabled">Subtítulos  · ACTIVADOS</string>
-    <string name="subtitles_disabled">Subtítulos  · DESACTIVADOS</string>
     <string name="normalize_volume">Nivelación de volumen</string>
     <string name="normalize_volume_description">Mantiene un volumen uniforme al cambiar de canal.</string>
     <string name="settings_tab_general">Video y audio</string>
@@ -81,8 +72,6 @@
     <string name="settings_tab_providers">Proveedores</string>
     <string name="settings_tab_interface">Interfaz</string>
     <string name="settings_tab_updates">Sistema</string>
-    <string name="settings_cache_title">Caché de guía y logos</string>
-    <string name="settings_current_channel_description">Estas opciones se aplican al canal actual.</string>
     <string name="settings_no_current_channel">No hay un canal en reproducción.</string>
     <string name="settings_quality_title">Calidad de video</string>
     <string name="settings_quality_no_options">El canal todavía no informa sus calidades disponibles.</string>
@@ -110,14 +99,10 @@
     <string name="software_mp2_device_lacks">Este equipo no tiene decodificador MP2 propio: usa el de software para esos canales.</string>
     <string name="settings_provider_selection_web">Los canales de Highfly y TvVoo se eligen, ordenan y ocultan en el editor web.</string>
     <string name="resolver_groups_title">Proveedores de señal</string>
-    <string name="resolver_groups_description">Apaga un proveedor para ocultar todos sus canales. Las fuentes directas de las listas no cambian.</string>
     <string name="settings_updates_description">Busca versiones nuevas de VibeM3U. Tu configuración se conserva.</string>
     <string name="epg_no_information">Sin información disponible</string>
     <string name="light_epg_live">● EN VIVO</string>
     <string name="guide_title">Guía</string>
-    <string name="guide_classic_hints">OK ver canal · Mantén OK recordar · ◀▶ hora · BACK cerrar</string>
-    <string name="guide_classic_live">en vivo</string>
-    <string name="settings_ui_style_title">Estilo</string>
     <string name="guide_filter_all">Todos</string>
     <string name="guide_next">Después · %1$s</string>
     <string name="guide_remaining">quedan %1$s</string>
@@ -149,7 +134,6 @@
     <string name="source_selector_quality_title">Calidad</string>
     <string name="source_selector_section_versions">Versión</string>
     <string name="source_selector_section_signal">Señal</string>
-    <string name="source_selector_section_quality">Calidad</string>
     <string name="source_selector_testing_short">probando…</string>
     <string name="source_selector_testing_versions">Probando versiones…</string>
     <string name="source_selector_ready_one">1 opción disponible. Selecciona una para aplicarla.</string>
@@ -162,45 +146,20 @@
     <string name="source_selector_switching">Cambiando a la fuente seleccionada…</string>
     <string name="source_selector_close">Cerrar</string>
     <string name="source_selector_more_hint">Mueve el control para ver más opciones</string>
-    <string name="mediaflow_settings_title">MediaFlow Proxy</string>
-    <string name="mediaflow_breadcrumb">Opciones · Canales</string>
-    <string name="mediaflow_open_settings">Servidor MediaFlow</string>
-    <string name="mediaflow_settings_description">Envía la resolución Vavoo por tu servidor MediaFlow. La contraseña se guarda cifrada en Android Keystore.</string>
-    <string name="mediaflow_enabled">Usar MediaFlow para TvVoo</string>
-    <string name="mediaflow_origin_hint">Origen, por ejemplo http://192.168.1.20:8888</string>
-    <string name="mediaflow_password_hint">Contraseña API (vacío conserva la guardada)</string>
-    <string name="mediaflow_save">Guardar</string>
-    <string name="mediaflow_test">Probar servidor</string>
-    <string name="mediaflow_status_disabled">MediaFlow desactivado. La configuración cifrada se conserva.</string>
-    <string name="mediaflow_status_saved">Configuración guardada.</string>
-    <string name="mediaflow_status_testing">Comprobando servidor MediaFlow…</string>
-    <string name="mediaflow_status_invalid">Ingresa un origen válido y una contraseña API antes de activar MediaFlow.</string>
-    <string name="mediaflow_status_reachable">Servidor accesible. Esta prueba no valida la contraseña.</string>
-    <string name="mediaflow_status_unreachable">No se pudo contactar MediaFlow: %1$s</string>
-    <string name="mediaflow_status_error">No se pudo guardar la configuración: %1$s</string>
 
     <plurals name="resolver_group_count">
         <item quantity="one">%1$d canal</item>
         <item quantity="other">%1$d canales</item>
         <item quantity="many">%1$d canales</item>
     </plurals>
-    <plurals name="resolver_group_channels">
-        <item quantity="one">%1$s · %2$d canal</item>
-        <item quantity="other">%1$s · %2$d canales</item>
-        <item quantity="many">%1$s · %2$d canales</item>
-    </plurals>
     <string name="reminder_label">Recordatorio</string>
     <string name="reminder_watch_now">Ver</string>
     <string name="reminder_test_title">Prueba de aviso</string>
     <string name="reminder_test_toast">VibeM3U: llegó el aviso de prueba, pero falta el permiso para mostrarlo sobre otras apps.</string>
     <string name="reminder_fallback_toast">Recordatorio: %1$s en %2$s</string>
-    <string name="reminder_added">Recordatorio: %1$s · %2$s</string>
-    <string name="reminder_removed">Recordatorio eliminado</string>
     <string name="reminder_already_started">Ese programa ya empezó</string>
     <string name="reminder_no_programme">No hay programa en ese horario</string>
-    <string name="settings_reminders_description">En la Guía, mantén OK sobre un programa para recordarlo. Aquí, OK sobre un recordatorio lo elimina.</string>
     <string name="settings_reminders_empty">No tienes recordatorios.</string>
-    <string name="settings_reminders_permission">Permitir avisos sobre otras apps</string>
     <string name="settings_reminders_test">Enviar aviso de prueba</string>
     <string name="settings_reminders_no_permission_screen">Esta tele no tiene ese menú. Actívalo una vez desde un PC con: %1$s</string>
     <!-- Canales de adultos (0.6.36). -->
@@ -219,33 +178,19 @@
     <string name="adult_lock_title">¿Bloquear contenido adicional?</string>
     <string name="adult_lock_message">Se ocultan de inmediato. Para volver a verlos tendrás que escribir tu clave.</string>
     <string name="settings_tab_reminders">Recordatorios</string>
-    <string name="settings_section_now">Ahora</string>
     <string name="settings_section_signal_info">Información de la señal</string>
-    <string name="settings_section_audio">Audio</string>
-    <string name="settings_section_connection">Conexión</string>
-    <string name="settings_section_appearance">Apariencia</string>
-    <string name="settings_section_remote">Control remoto</string>
     <string name="settings_section_scheduled">Programados</string>
     <string name="settings_section_alerts">Avisos</string>
     <string name="settings_section_lists">Listas de canales</string>
     <string name="settings_section_advanced">Avanzado</string>
-    <string name="settings_section_software">Actualización de software</string>
     <string name="settings_section_service">Estado del servicio</string>
-    <string name="settings_section_storage">Almacenamiento</string>
-    <string name="settings_section_information">Información</string>
     <string name="settings_quality_remembered">Se recuerda para este canal.</string>
     <string name="settings_signal_source_title">Fuente de la señal</string>
     <string name="settings_signal_source_description">Elige otra fuente para este canal.</string>
-    <string name="settings_signal_source_action">Elegir fuente</string>
-    <string name="settings_signal_picture">Imagen</string>
-    <string name="settings_signal_codecs">Códecs y tasa</string>
     <string name="settings_signal_unavailable">Sin datos todavía</string>
     <string name="settings_signal_none">Sin datos de la señal todavía.</string>
     <string name="settings_auto_reconnect">Reconexión automática</string>
     <string name="settings_auto_reconnect_description">Restablece la señal si se interrumpe.</string>
-    <string name="settings_ui_style_description">El estilo clásico recupera el diseño anterior. La app se recarga al cambiarlo.</string>
-    <string name="settings_ui_style_modern">Moderno</string>
-    <string name="settings_ui_style_classic">Clásico</string>
     <string name="settings_channel_buttons_title">Botones de canal</string>
     <string name="settings_channel_buttons_standard">Estándar</string>
     <string name="settings_channel_buttons_inverted">Invertidos</string>
@@ -266,7 +211,6 @@
     <string name="settings_reminders_overlay_description">Permite que el recordatorio aparezca aunque estés usando otra app.</string>
     <string name="settings_primary_list_title">Lista principal</string>
     <string name="settings_secondary_list_title">Lista secundaria</string>
-    <string name="settings_secondary_list_description">Opcional. Sus canales continúan la numeración de la principal.</string>
     <string name="settings_status_catalog">Catálogo de canales</string>
     <string name="settings_status_epg">Guía de programación</string>
     <string name="settings_status_highfly">Enlaces de Highfly</string>
@@ -274,12 +218,8 @@
     <string name="settings_status_channels">%1$d canales · %2$s</string>
     <string name="settings_status_updated">Actualizada %1$s</string>
     <string name="settings_status_links">%1$d enlaces · %2$s</string>
-    <string name="settings_info_app">Aplicación</string>
-    <string name="settings_info_device">Dispositivo</string>
     <string name="settings_info_app_value">VibeM3U %1$s (compilación %2$d)</string>
     <string name="settings_info_device_value">%1$s %2$s · Android %3$s</string>
-    <string name="settings_mediaflow_action">Configurar ›</string>
-    <string name="settings_mediaflow_description">Para TvVoo</string>
     <string name="settings_reminders_add_hint">Para agregar uno, mantén OK sobre un programa en la Guía.</string>
     <string name="settings_reminders_permission_action">Permitir ›</string>
     <string name="settings_reminders_test_action">Enviar ›</string>
@@ -360,8 +300,6 @@
     <string name="source_selector_available">Disponible</string>
     <string name="source_selector_no_signal">Sin señal ahora</string>
     <string name="source_selector_versions_hint">Una fila por versión, con la calidad real del video.</string>
-    <string name="source_selector_testing">Probando…</string>
-    <string name="source_selector_consulting_row">Consultando…</string>
     <!-- Aviso de mejor calidad y reconexión TvVoo (2026-10-03). -->
     <string name="quality_upgrade_kicker">Mejor calidad disponible</string>
     <string name="quality_upgrade_switch">Cambiar</string>
@@ -443,7 +381,6 @@
     <string name="source_selector_compact_of">" de %1$d"</string>
     <string name="source_selector_screens_in_use_of">En uso · %1$s</string>
     <string name="source_selector_screens_backup">RESPALDO %1$s</string>
-    <string name="source_selector_screens_backups">Respaldos</string>
     <string name="source_selector_screens_signals">Señales</string>
     <string name="source_selector_screens_auto">Auto</string>
     <string name="source_selector_screens_auto_playing">Auto · suena %1$s</string>
@@ -474,7 +411,6 @@
     <string name="channel_hide_detail">Deja de aparecer solo aquí. Se recupera en Opciones › Canales.</string>
     <string name="channel_trash_title">Enviar a la papelera</string>
     <string name="channel_trash_detail">Lo quita de la lista en GitHub para todas tus TVs.</string>
-    <string name="channel_hidden_toast">%1$s oculto en esta TV</string>
     <string name="channel_trash_confirm_title">¿Enviar %1$s a la papelera?</string>
     <string name="channel_trash_confirm_message">Sale de Lista M3U en GitHub y desaparece de todas tus TVs en la próxima actualización. Queda en la papelera del editor: desde ahí se recupera o se borra para siempre.</string>
     <string name="channel_trash_confirm">Enviar a la papelera</string>
@@ -510,7 +446,4 @@
     <string name="github_link_relink_message">La app conserva la autorización y renueva los tokens cuando GitHub lo permite. Solo vuelve a vincular si GitHub revoca el acceso o la renovación ya no es válida.</string>
     <string name="github_link_relink_action">Volver a vincular</string>
     <string name="channel_logo_description">Logo del canal</string>
-    <string name="classic_resolution_pending">Resolución pendiente</string>
-    <string name="classic_analyzing_stream">Analizando stream…</string>
-    <string name="classic_loading_caps">CARGANDO</string>
 </resources>

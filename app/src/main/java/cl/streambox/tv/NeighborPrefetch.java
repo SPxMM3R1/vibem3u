@@ -9,7 +9,7 @@ import java.util.function.Predicate;
  * Vecinos que se precalientan con el canal estable (0.6.74: solo los directos).
  *
  * <p>Hasta la 0.6.73 también se resolvían por adelantado los vecinos con resolutor
- * (TvVoo/Vavoo, MediaFlow, Meganoticias…). Cada uno son varios segundos de red y CPU que
+ * (TvVoo/Vavoo, Meganoticias…). Cada uno son varios segundos de red y CPU que
  * competían con el canal en pantalla, casi siempre se descartaban porque el usuario no iba a
  * ellos, y en Vavoo sumaban pedidos desde la misma IP. Además, si el CH+ caía en el vecino que
  * se estaba resolviendo, la apertura compartía esa resolución y al cortarse recibía «Solicitud

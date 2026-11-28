@@ -39,12 +39,14 @@ public class TvVooVariantFallbackTest {
     public void resetStatics() {
         PublishedTvVooVariants.resetForTests();
         TvVooDeadVersions.resetForTests();
+        VavooSessionClient.clearMemoryCaches();
     }
 
     @After
     public void reset() {
         PublishedTvVooVariants.resetForTests();
         TvVooDeadVersions.resetForTests();
+        VavooSessionClient.clearMemoryCaches();
     }
 
     @Test
@@ -116,31 +118,28 @@ public class TvVooVariantFallbackTest {
             this.selectedQueried = selectedQueried;
         }
 
-        @Override public String postJsonText(String url, Map<String, String> headers,
-                String body, int limit) throws IOException {
-            if (url.endsWith("/api/app/ping"))
-                return "{\"addonSig\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}";
-            if (url.contains("catalog"))
-                return "{\"items\":[{\"type\":\"iptv\",\"ids\":{\"id\":\"1\"},\"name\":\"SKY SPORTS MIX\",\"group\":\"United Kingdom\",\"url\":\"https://vavoo.to/vavoo-iptv/play/selected\"},{\"type\":\"iptv\",\"ids\":{\"id\":\"2\"},\"name\":\"SKY SPORTS MIX HD\",\"group\":\"United Kingdom\",\"url\":\"https://vavoo.to/vavoo-iptv/play/sibling\"}]}";
-            if (body.contains("selected")) {
-                countSelectedQuery();
-                return "[]";
-            }
-            awaitSelectedQuery();
-            return "[{\"url\":\"" + SIBLING_STREAM + "\"}]";
-        }
-
+        /** Índice live2 con la elegida (id 1) y la hermana HD (id 2), y su /live/resolve. */
         @Override
-        public String getText(String url, Map<String, String> headers) throws IOException {
-            if (url.contains(SELECTED)) {
+        public Response getPublicOnHosts(String url, Map<String, String> headers,
+                int maxResponseBytes, String range, java.util.Set<String> allowedHosts)
+                throws IOException {
+            String body;
+            if (url.contains("/live2/index")) {
+                body = "[{\"group\":\"United Kingdom\",\"name\":\"SKY SPORTS MIX (1)\","
+                        + "\"url\":\"https://vavoo.to/live2/play3/1.m3u8\"},"
+                        + "{\"group\":\"United Kingdom\",\"name\":\"SKY SPORTS MIX HD (1)\","
+                        + "\"url\":\"https://vavoo.to/live2/play3/2.m3u8\"}]";
+            } else if (url.contains("play%2F1&") || url.endsWith("play%2F1")) {
                 countSelectedQuery();
-                return "{\"streams\":[]}";
-            }
-            if (url.contains(SIBLING)) {
+                throw new IOException("sin fuente");
+            } else if (url.contains("play%2F2")) {
                 awaitSelectedQuery();
-                return "{\"streams\":[{\"name\":\"Vavoo\",\"url\":\"" + SIBLING_STREAM + "\"}]}";
+                body = "{\"url\":\"" + SIBLING_STREAM + "\"}";
+            } else {
+                throw new IOException("URL inesperada: " + url);
             }
-            throw new IOException("alias desconocido");
+            return new Response(200, URI.create(url), "application/json",
+                    Collections.emptyMap(), body.getBytes(StandardCharsets.UTF_8));
         }
 
         @Override

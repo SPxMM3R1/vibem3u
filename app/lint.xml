@@ -14,9 +14,7 @@
     </issue>
     <!-- Glifos y valores de ejemplo (▲ ▼ ● 001 — · —) que el código reemplaza al enlazar datos. -->
     <issue id="HardcodedText">
-        <ignore path="src/main/res/layout/classic_osd.xml" />
         <ignore path="src/main/res/layout/osd_modern.xml" />
-        <ignore path="src/main/res/layout/classic_activity_settings.xml" />
     </issue>
     <!-- Solo español: números y separadores armados en código, sin traducciones. -->
     <issue id="SetTextI18n" severity="ignore" />

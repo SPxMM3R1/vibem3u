@@ -25,8 +25,6 @@ val resolverFiles = listOf(
     "ManifestHandoffData.java",
     "MeganoticiasHlsDecoder.java",
     "MeganoticiasStreamResolver.java",
-    "MediaFlowVavooUrl.java",
-    "MediaFlowOriginPolicy.java",
     "Playlist.java",
     "PublicStreamPolicy.java",
     "ProviderStreamParsers.java",

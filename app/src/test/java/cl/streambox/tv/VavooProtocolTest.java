@@ -5,7 +5,6 @@ import java.net.URI;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import org.json.JSONObject;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -44,36 +43,50 @@ public final class VavooProtocolTest {
         assertEquals(Collections.singletonList(source), seen);
     }
 
-    @Test public void originalDiscoveryUsesCurrentProtocolWithoutRetiredPublicAddon() throws Exception {
+    /**
+     * 0.6.77: solo el índice público live2 y /live/resolve; nunca la vía firmada (ping,
+     * mediahubmx-catalog, mediahubmx-resolve), muerta desde el 2026-11-22. Con el destino que
+     * pide todas las copias se entregan las dos de la versión, no solo la primera.
+     */
+    @Test public void resolvesEveryCopyThroughLive2WithoutSignedApi() throws Exception {
+        VavooSessionClient.clearMemoryCaches();
+        java.util.List<String> requested = new java.util.ArrayList<>();
         TokenHttpClient fake = new TokenHttpClient() {
             @Override public String postJsonText(String url, Map<String,String> headers,
-                    String json, int limit) throws IOException {
-                try {
-                    JSONObject payload = new JSONObject(json);
-                    assertFalse(url.contains("tvvoo.hayd.uk"));
-                    if (url.endsWith("/api/app/ping")) {
-                        assertTrue(url.startsWith("https://www.vypn.net/"));
-                        assertTrue(headers.get("User-Agent").startsWith("electron-fetch/"));
-                        return "{\"addonSig\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}";
-                    }
-                    assertEquals("3.1.0", payload.getString("clientVersion"));
-                    assertEquals("de", payload.getString("language"));
-                    assertEquals("AT", payload.getString("region"));
-                    assertEquals("okhttp/4.11.0", headers.get("User-Agent"));
-                    assertNotNull(headers.get("mediahubmx-signature"));
-                    return "{\"items\":[{\"type\":\"iptv\",\"ids\":{\"id\":\"42\"},"
-                            + "\"name\":\"TNT SPORTS 3\",\"group\":\"United Kingdom\","
-                            + "\"url\":\"https://vavoo.to/vavoo-iptv/play/42\"}]}";
-                } catch (org.json.JSONException error) { throw new IOException(error); }
+                    String json, int limit) {
+                throw new AssertionError("vía firmada usada: " + url);
+            }
+            @Override public Response getPublicOnHosts(String url, Map<String, String> headers,
+                    int maxResponseBytes, String range, java.util.Set<String> allowedHosts) {
+                requested.add(url);
+                String body;
+                if (url.contains("/live2/index")) {
+                    body = "[{\"group\":\"Spain\",\"name\":\"EUROSPORT 2 (1)\","
+                            + "\"url\":\"https://vavoo.to/live2/play3/11.m3u8\"},"
+                            + "{\"group\":\"Spain\",\"name\":\"EUROSPORT 2 (2)\","
+                            + "\"url\":\"https://vavoo.to/live2/play3/22.m3u8\"},"
+                            + "{\"group\":\"Portugal\",\"name\":\"EUROSPORT 2\","
+                            + "\"url\":\"https://vavoo.to/live2/play3/33.m3u8\"}]";
+                } else {
+                    String id = url.contains("play%2F11") ? "11" : url.contains("play%2F22") ? "22" : "x";
+                    body = "{\"url\":\"http://1.1.1.1:8008/sunshine/" + id + "/index.m3u8\"}";
+                }
+                return new Response(200, URI.create(url), "application/json",
+                        Collections.emptyMap(), body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             }
         };
-        String alias = "vavoo_TNT%20SPORTS%203%7Cgroup%3Auk";
-        Channel channel = new Channel("TNT SPORTS 3", URI.create("https://example.com/live"),
-                null, "Deportes", Collections.singletonMap("x-resolver-id", alias));
-        List<URI> originals = new VavooSessionClient(ResolverDefinition.fallbackTvVoo(), fake)
-                .originalCandidates(channel, Collections.singletonList(alias),
-                        ResolutionProgressListener.NONE, new ResolutionDeadline(10000));
-        assertEquals(Collections.singletonList(URI.create("https://vavoo.to/vavoo-iptv/play/42")), originals);
+        String alias = "vavoo_EUROSPORT%202%7Cgroup%3Aes";
+        Channel channel = new Channel("EUROSPORT 2", URI.create("https://vavoo.to/"),
+                null, "", Collections.singletonMap("x-resolver-id", alias));
+        List<URI> copies = new java.util.ArrayList<>();
+        new VavooSessionClient(ResolverDefinition.fallbackTvVoo(), fake, true).streamCandidates(
+                channel, Collections.singletonList(alias), ResolutionProgressListener.NONE,
+                new ResolutionDeadline(10000), (candidate, identity) -> { copies.add(candidate); return false; });
+        assertEquals(java.util.Arrays.asList(
+                URI.create("http://1.1.1.1:8008/sunshine/11/index.m3u8"),
+                URI.create("http://1.1.1.1:8008/sunshine/22/index.m3u8")), copies);
+        for (String url : requested) assertFalse(url, url.contains("mediahubmx") || url.contains("/api/app/ping"));
+        VavooSessionClient.clearMemoryCaches();
     }
 
     @Test public void existingTvVooIdentitySelectsNativeResolver() {

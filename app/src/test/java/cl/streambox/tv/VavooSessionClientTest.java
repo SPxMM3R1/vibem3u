@@ -122,10 +122,10 @@ public final class VavooSessionClientTest {
     public void ranksLive2EntryUsingPrecomputedNameAndCountry() {
         java.util.List<VavooSessionClient.CatalogEntry> entries = java.util.List.of(
                 new VavooSessionClient.CatalogEntry(
-                        "1079620770", "SKY SPORTS MAIN EVENT", null,
+                        "1079620770", "SKY SPORTS MAIN EVENT",
                         "United Kingdom", "United Kingdom"),
                 new VavooSessionClient.CatalogEntry(
-                        "42", "DAZN F1", null, "Spain", "Spain")
+                        "42", "DAZN F1", "Spain", "Spain")
         );
         java.util.Map<String, String> attributes = new java.util.LinkedHashMap<>();
         attributes.put("tvg-id", "sky-sports-main-event.uk");

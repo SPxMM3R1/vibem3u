@@ -86,7 +86,6 @@ public final class MainActivity extends MainSelector {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        classicUi = UiStyle.beginStart(this);
         consumeReminderIntent(getIntent());
         // Android borra las alarmas si la app fue detenida: se reponen al abrirla.
         // Recordatorios: no hacen falta para el primer cuadro; se reponen 10 s después (0.5.87).
@@ -122,8 +121,6 @@ public final class MainActivity extends MainSelector {
         HighflyPremiumCredentialStore.getInstance(this);
         reloadResolverRegistry();
         bindViews();
-        // Si en 5 s la pantalla sigue viva, el estilo elegido arrancó bien (ver UiStyle).
-        mainHandler.postDelayed(() -> UiStyle.startCompleted(this), 5_000L);
         registerBackCallback();
         enterImmersiveMode();
         createPlayer();
@@ -160,18 +157,8 @@ public final class MainActivity extends MainSelector {
                 displayMetrics.density
         );
         android.view.LayoutInflater.from(this).inflate(
-                classicUi ? R.layout.classic_osd : R.layout.osd_modern,
+                R.layout.osd_modern,
                 (ViewGroup) channelOverlay, true);
-        if (classicUi) {
-            // Panel clásico: ancho de pantalla menos 32 dp por lado, centrado abajo.
-            View panel = ((ViewGroup) channelOverlay).getChildAt(0);
-            FrameLayout.LayoutParams panelParams = (FrameLayout.LayoutParams) panel.getLayoutParams();
-            panelParams.width = panelWidth;
-            panelParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            panelParams.leftMargin = 0;
-            panelParams.rightMargin = 0;
-            panel.setLayoutParams(panelParams);
-        }
         loadingPanel = findViewById(R.id.loading_panel);
         loadingText = findViewById(R.id.loading_text);
         loadingKicker = findViewById(R.id.loading_kicker);
@@ -194,15 +181,14 @@ public final class MainActivity extends MainSelector {
         }
         clock = findViewById(R.id.clock);
         android.view.ViewStub detailStub = findViewById(R.id.programme_detail_stub);
-        detailStub.setLayoutResource(classicUi
-                ? R.layout.classic_programme_detail_overlay : R.layout.programme_detail_overlay);
+        detailStub.setLayoutResource(R.layout.programme_detail_overlay);
         programmeDetailOverlay = detailStub.inflate();
         FrameLayout.LayoutParams detailParams = (FrameLayout.LayoutParams)
                 programmeDetailOverlay.getLayoutParams();
         detailParams.width = panelWidth;
         detailParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         // Clásico: se apoya sobre el panel del OSD; moderno: ocupa el lugar de su bloque.
-        detailParams.bottomMargin = dpToPx(classicUi ? 118 : 46);
+        detailParams.bottomMargin = dpToPx(46);
         programmeDetailOverlay.setLayoutParams(detailParams);
         detailLive = findViewById(R.id.detail_live);
         detailLabel = findViewById(R.id.detail_label);
@@ -215,7 +201,7 @@ public final class MainActivity extends MainSelector {
         detailNextTitle = findViewById(R.id.detail_next_title);
         detailAfterLabel = findViewById(R.id.detail_after_label);
         detailAfterTitle = findViewById(R.id.detail_after_title);
-        guideView = findViewById(classicUi ? R.id.guide_overlay_classic : R.id.guide_overlay);
+        guideView = findViewById(R.id.guide_overlay);
         guideSurface = (GuideSurface) guideView;
         sourceSelectorOverlay = findViewById(R.id.source_selector_overlay);
         sourceSelectorTitle = findViewById(R.id.source_selector_title);
@@ -267,8 +253,7 @@ public final class MainActivity extends MainSelector {
         statusDot = findViewById(R.id.status_dot);
         streamStatus = findViewById(R.id.stream_status);
         // Al final: el estilo clásico toca vistas del selector que se buscan más arriba.
-        if (classicUi) applyClassicChrome();
-        else applyMinimalSelectorShade();
+        applyMinimalSelectorShade();
     }
 
 
@@ -1145,16 +1130,16 @@ public final class MainActivity extends MainSelector {
                     markBackConsumedByPanel();
                     return true;
                 }
-                if (minimalSelector() && (keyCode == KeyEvent.KEYCODE_DPAD_UP
-                        || keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP
+                        || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
                     moveMinimalVertical(keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
                     return true;
                 }
-                if (minimalSelector() && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
                     moveMinimalHorizontal(1);
                     return true;
                 }
-                if (minimalSelector() && keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                     // En la primera opción de una fila, ◀ cierra como antes.
                     if (!moveMinimalHorizontal(-1)) closePlaybackSourceSelector();
                     return true;
@@ -1353,14 +1338,8 @@ public final class MainActivity extends MainSelector {
     void showExitDialog() {
         if (exiting || (exitDialog != null && exitDialog.isShowing())) return;
 
-        if (classicUi) {
-            exitDialog = new Dialog(this);
-            exitDialog.setContentView(R.layout.classic_dialog_exit);
-            exitDialog.setCanceledOnTouchOutside(false);
-        } else {
-            // Moderno: diálogo «escena» sobre el video (2026-10-03).
-            exitDialog = SceneDialog.create(this, R.layout.dialog_exit);
-        }
+        // Moderno: diálogo «escena» sobre el video (2026-10-03).
+        exitDialog = SceneDialog.create(this, R.layout.dialog_exit);
 
         Button stayButton = exitDialog.findViewById(R.id.stay_button);
         Button exitButton = exitDialog.findViewById(R.id.exit_button);
@@ -1374,17 +1353,8 @@ public final class MainActivity extends MainSelector {
         });
 
         Window window = exitDialog.getWindow();
-        if (classicUi && window != null) {
-            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            WindowManager.LayoutParams attributes = window.getAttributes();
-            attributes.width = WindowManager.LayoutParams.WRAP_CONTENT;
-            attributes.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            attributes.dimAmount = 0.68f;
-            window.setAttributes(attributes);
-        }
         exitDialog.show();
-        if (!classicUi) SceneDialog.hideSystemBars(exitDialog);
+        SceneDialog.hideSystemBars(exitDialog);
     }
 
     void exitApplication() {
@@ -1554,13 +1524,11 @@ public final class MainActivity extends MainSelector {
         intent.putExtra(SettingsActivity.EXTRA_CHANNEL_INDEX, channelIndex)
                 .putExtra(SettingsActivity.EXTRA_CHANNEL_TVG_ID, channel.getTvgId())
                 .putExtra(SettingsActivity.EXTRA_CHANNEL_NAME, channel.getName());
-        if (!classicUi) {
-            intent.putExtra(SettingsActivity.EXTRA_CHANNEL_NUMBER,
-                    publishedPlaybackCatalog.numberFor(channel, channelIndex + 1));
-            EpgProgramme programme = epgData.findCurrent(channel.getTvgId(), System.currentTimeMillis());
-            if (programme != null) intent.putExtra(SettingsActivity.EXTRA_PROGRAMME_TITLE, programme.getTitle());
-        }
-        if (!classicUi && displayedLogoBitmap != null && displayedLogoKey != null) {
+        intent.putExtra(SettingsActivity.EXTRA_CHANNEL_NUMBER,
+                publishedPlaybackCatalog.numberFor(channel, channelIndex + 1));
+        EpgProgramme programme = epgData.findCurrent(channel.getTvgId(), System.currentTimeMillis());
+        if (programme != null) intent.putExtra(SettingsActivity.EXTRA_PROGRAMME_TITLE, programme.getTitle());
+        if (displayedLogoBitmap != null && displayedLogoKey != null) {
             intent.putExtra(SettingsActivity.EXTRA_CHANNEL_LOGO_KEY, displayedLogoKey);
         }
 
@@ -1657,15 +1625,13 @@ public final class MainActivity extends MainSelector {
         resolverSettingsSnapshotBeforeSettings = resolverSettingsSnapshot();
         playlistSourcesSnapshotBeforeSettings = playlistSourceSignature(getPlaylistSources());
         settingsOpen = true;
-        if (!classicUi) {
-            // Opciones flota sobre el video: sin OSD, error ni «CONECTANDO» debajo (0.6.02).
-            mainHandler.removeCallbacks(showDeferredPlaybackError);
-            if (isPlaybackErrorVisible()) {
-                playbackErrorOverlay.setVisibility(View.GONE);
-                playbackErrorDeferred = true;
-            }
-            if (loadingPanel != null) loadingPanel.setAlpha(0f);
+        // Opciones flota sobre el video: sin OSD, error ni «CONECTANDO» debajo (0.6.02).
+        mainHandler.removeCallbacks(showDeferredPlaybackError);
+        if (isPlaybackErrorVisible()) {
+            playbackErrorOverlay.setVisibility(View.GONE);
+            playbackErrorDeferred = true;
         }
+        if (loadingPanel != null) loadingPanel.setAlpha(0f);
         startActivityForResult(createSettingsIntent(initialTab), SETTINGS_REQUEST);
     }
 
@@ -1741,7 +1707,7 @@ public final class MainActivity extends MainSelector {
         if (appUpdater != null && appUpdater.onActivityResult(requestCode)) return;
         if (requestCode == SETTINGS_REQUEST) {
             settingsOpen = false;
-            if (!classicUi && loadingPanel != null) {
+            if (loadingPanel != null) {
                 loadingPanel.setAlpha(blackScreenDimmed ? BLACK_SCREEN_ALPHA : 1f);
             }
             if (playbackErrorDeferred) mainHandler.post(showDeferredPlaybackError);
@@ -1852,10 +1818,6 @@ public final class MainActivity extends MainSelector {
                     .append(resolverPreferences == null
                             || resolverPreferences.isEnabled(definition));
         }
-        if (resolverPreferences != null && resolverPreferences.mediaFlowPreferences() != null) {
-            snapshot.append("|mediaflow=")
-                    .append(resolverPreferences.mediaFlowPreferences().signature());
-        }
         if (resolverPreferences != null) {
             snapshot.append("|highfly-manifest=")
                     .append(resolverPreferences.highflyManifestUrl());
@@ -1922,7 +1884,6 @@ public final class MainActivity extends MainSelector {
             case "tvvoo": return "TvVoo";
             case "tvn": return "TVN";
             case "meganoticias": return "Meganoticias";
-            case "mediaflow": return "MediaFlow";
             default: return Character.toUpperCase(key.charAt(0)) + key.substring(1);
         }
     }
@@ -1982,68 +1943,6 @@ public final class MainActivity extends MainSelector {
         shade.setBackground(gradient);
     }
 
-    void applyClassicChrome() {
-        clock.setBackgroundResource(R.drawable.classic_panel_background);
-        clock.setPadding(dpToPx(16), dpToPx(9), dpToPx(16), dpToPx(9));
-        clock.setTextColor(getColor(R.color.white));
-        clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f);
-        clock.setShadowLayer(4f, 1f, 2f, 0xA0000000);
-        FrameLayout.LayoutParams clockParams = (FrameLayout.LayoutParams) clock.getLayoutParams();
-        clockParams.topMargin = dpToPx(24);
-        clock.setLayoutParams(clockParams);
-        View loadingProgress = findViewById(R.id.loading_progress);
-        if (loadingProgress != null) loadingProgress.setVisibility(View.GONE);
-        loadingText.setTextColor(getColor(R.color.white));
-        loadingText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f);
-        loadingText.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
-        loadingText.setAllCaps(false);
-        loadingText.setLetterSpacing(0f);
-        View selectorPanel = findViewById(R.id.source_selector_panel);
-        if (selectorPanel != null) {
-            selectorPanel.setBackgroundResource(R.drawable.classic_source_selector_background);
-            selectorPanel.setPadding(dpToPx(18), dpToPx(14), dpToPx(18), dpToPx(14));
-            FrameLayout.LayoutParams panelParams =
-                    (FrameLayout.LayoutParams) selectorPanel.getLayoutParams();
-            panelParams.width = dpToPx(500);
-            panelParams.gravity = Gravity.CENTER;
-            panelParams.setMargins(0, 0, 0, 0);
-            selectorPanel.setLayoutParams(panelParams);
-        }
-        for (int id : new int[]{R.id.source_selector_dim, R.id.source_selector_scrim_start,
-                R.id.source_selector_scrim, R.id.source_selector_shade}) {
-            View scrim = findViewById(id);
-            if (scrim != null) scrim.setVisibility(View.GONE);
-        }
-        LinearLayout hero = findViewById(R.id.source_selector_hero);
-        if (hero != null) hero.setOrientation(LinearLayout.VERTICAL);
-        ((LinearLayout.LayoutParams) sourceSelectorStatus.getLayoutParams()).setMarginStart(0);
-        sourceSelectorStatus.setTypeface(android.graphics.Typeface.DEFAULT);
-        sourceSelectorChannel.setTypeface(android.graphics.Typeface.DEFAULT);
-        sourceSelectorChannel.setAllCaps(false);
-        sourceSelectorChannel.setLetterSpacing(0f);
-        sourceSelectorChannel.setTextColor(getColor(R.color.white));
-        // El layout lleva la escala del moderno (0.6.18); el clásico conserva la suya.
-        sourceSelectorChannel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-        sourceSelectorStatus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        sourceSelectorStatus.setTextColor(0xA6FFFFFF);
-        sourceSelectorStatus.setLineSpacing(0f, 1.3f);
-        ((LinearLayout.LayoutParams) sourceSelectorStatus.getLayoutParams()).topMargin = dpToPx(9);
-        ((LinearLayout.LayoutParams) sourceSelectorTitle.getLayoutParams()).topMargin = dpToPx(9);
-        View classicScrollFrame = (View) findViewById(R.id.source_selector_scroll).getParent();
-        ((LinearLayout.LayoutParams) classicScrollFrame.getLayoutParams()).topMargin = dpToPx(14);
-        sourceSelectorTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX,
-                getResources().getDimension(R.dimen.settings_heading_text_size));
-        sourceSelectorTitle.setTextColor(getColor(R.color.cyan));
-        sourceSelectorCloseButton.setVisibility(View.VISIBLE);
-        sourceSelectorCloseButton.setBackgroundResource(R.drawable.classic_focus_button);
-        sourceSelectorCloseButton.setTextColor(getColorStateList(R.color.classic_focus_button_text));
-        LinearLayout.LayoutParams closeParams =
-                (LinearLayout.LayoutParams) sourceSelectorCloseButton.getLayoutParams();
-        closeParams.width = LinearLayout.LayoutParams.MATCH_PARENT;
-        closeParams.height = dpToPx(40);
-        sourceSelectorCloseButton.setLayoutParams(closeParams);
-    }
-
 
 
 
@@ -2091,11 +1990,6 @@ public final class MainActivity extends MainSelector {
     @Override
     protected void onResume() {
         super.onResume();
-        if (UiStyle.isClassic(this) != classicUi) {
-            // Se cambió el estilo en Opciones: se recarga la pantalla con el nuevo.
-            recreate();
-            return;
-        }
         enterImmersiveMode();
         ensurePlayerAfterFocusLoss();
         if (appUpdater != null) appUpdater.onHostResume();

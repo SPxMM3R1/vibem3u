@@ -89,7 +89,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 abstract class MainOverlays extends MainPlayback {
     void showPlaylistError(String detail) {
         loadFailed = true;
-        if (!classicUi && playbackErrorOverlay != null) {
+        if (playbackErrorOverlay != null) {
             clearResourceWarning();
             stopLoadingTextAnimation();
             if (loadingPanel != null) loadingPanel.setVisibility(View.GONE);
@@ -99,7 +99,7 @@ abstract class MainOverlays extends MainPlayback {
         clearResourceWarning();
         stopLoadingTextAnimation();
         loadingPanel.setVisibility(View.VISIBLE);
-        if (!classicUi && loadingProgress != null) loadingProgress.setVisibility(View.GONE);
+        if (loadingProgress != null) loadingProgress.setVisibility(View.GONE);
         loadingText.animate().cancel();
         loadingText.setAlpha(1f);
         loadingText.setTranslationY(0f);
@@ -160,7 +160,7 @@ abstract class MainOverlays extends MainPlayback {
         clearResourceWarning();
         showLoadingState(getString(messageId));
         resourceWarningVisible = true;
-        if (!classicUi && loadingKicker != null) loadingKicker.setText(R.string.loading_kicker_unstable);
+        if (loadingKicker != null) loadingKicker.setText(R.string.loading_kicker_unstable);
         resourceWarningUntilElapsedRealtime = now + RESOURCE_WARNING_VISIBLE_MS;
         resourceWarningCooldownUntilElapsedRealtime =
                 now + RESOURCE_WARNING_COOLDOWN_MS;
@@ -274,41 +274,9 @@ abstract class MainOverlays extends MainPlayback {
         clearResourceWarning();
         loadingPanel.setVisibility(View.VISIBLE);
         // Pantalla negra (sin imagen todavía): todo lo que se ve encima, al 70 % (0.5.90).
-        if (!classicUi) setBlackScreenDim(!hasRenderedVideoFrame());
+        setBlackScreenDim(!hasRenderedVideoFrame());
         String safeMessage = SafePlaybackText.detail(message == null ? "" : message.trim());
-        if (!classicUi) {
-            showModernLoadingStep(stripTrailingEllipsis(safeMessage));
-            return;
-        }
-        boolean animate = safeMessage.endsWith("…") || safeMessage.endsWith("...");
-        String base = stripTrailingEllipsis(safeMessage);
-        boolean sameAnimatedMessage = animate
-                && loadingMessageAnimating
-                && base.equals(loadingMessageBase);
-        if (sameAnimatedMessage) {
-            // Several resolver stages intentionally share one visible label
-            // (for example, both catalogue requests). Keep the current dot
-            // phase instead of restarting it for every progress callback.
-            if (!loadingAnimationScheduled) {
-                loadingAnimationScheduled = true;
-                mainHandler.postDelayed(animateLoadingText, 420L);
-            }
-            return;
-        }
-        if (base.equals(loadingMessageBase) && animate == loadingMessageAnimating) return;
-
-        mainHandler.removeCallbacks(animateLoadingText);
-        loadingAnimationScheduled = false;
-        loadingMessageBase = base;
-        loadingMessageAnimating = animate;
-        loadingDotCount = 0;
-        if (animate) {
-            renderAnimatedLoadingText();
-            loadingAnimationScheduled = true;
-            mainHandler.postDelayed(animateLoadingText, 420L);
-        } else {
-            loadingText.setText(safeMessage);
-        }
+        showModernLoadingStep(stripTrailingEllipsis(safeMessage));
     }
 
     void showResolutionProgress(ResolutionProgress progress) {
@@ -454,7 +422,7 @@ abstract class MainOverlays extends MainPlayback {
     /** Guía moderna abierta: ni la carga ni el OSD se traslucen debajo (0.6.00). */
     boolean guideCoversPlayback() {
         // Opciones también (0.6.02): debajo del menú solo se ve el video.
-        return !classicUi && (isGuideVisible() || settingsOpen);
+        return isGuideVisible() || settingsOpen;
     }
 
     /**
@@ -539,9 +507,9 @@ abstract class MainOverlays extends MainPlayback {
         contentTitle.setText(programme.getTitle());
         SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
         String timeRange = timeFormat.format(new Date(programme.getStartMillis()))
-                + (classicUi ? " — " : " – ")
+                + " – "
                 + timeFormat.format(new Date(programme.getStopMillis()));
-        programmeTime.setText(classicUi ? timeRange : timeRange + "  ·  " + getString(
+        programmeTime.setText(timeRange + "  ·  " + getString(
                 R.string.guide_remaining, EpgGuideView.formatDuration(programme.getStopMillis() - now)));
         programmeTime.setVisibility(View.VISIBLE);
 
@@ -551,7 +519,7 @@ abstract class MainOverlays extends MainPlayback {
             osdDescription.setText(description);
             boolean blank = AppStrings.isBlank(description);
             if (blank) osdDescriptionOpen = false;
-            osdDescription.setVisibility(!blank && (classicUi || osdDescriptionOpen)
+            osdDescription.setVisibility(!blank && osdDescriptionOpen
                     ? View.VISIBLE : View.GONE);
         }
 
@@ -586,16 +554,14 @@ abstract class MainOverlays extends MainPlayback {
         String prefix = getString(R.string.guide_next,
                 timeFormat.format(new Date(next.getStartMillis())));
         // Moderno: «DESPUÉS · 03:30» como etiqueta (mayúsculas espaciadas, tenue y más chica).
-        prefix = (classicUi ? prefix : spacedCaps(prefix)) + "   ";
+        prefix = spacedCaps(prefix) + "   ";
         android.text.SpannableString text = new android.text.SpannableString(prefix + next.getTitle());
-        text.setSpan(new android.text.style.ForegroundColorSpan(classicUi ? getColor(R.color.white) : 0xD9FFFFFF),
+        text.setSpan(new android.text.style.ForegroundColorSpan(0xD9FFFFFF),
                 prefix.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (!classicUi) {
-            text.setSpan(new android.text.style.RelativeSizeSpan(0.82f), 0, prefix.length(),
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            text.setSpan(new android.text.style.ForegroundColorSpan(0x73FFFFFF), 0, prefix.length(),
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
+        text.setSpan(new android.text.style.RelativeSizeSpan(0.82f), 0, prefix.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        text.setSpan(new android.text.style.ForegroundColorSpan(0x73FFFFFF), 0, prefix.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         osdNext.setText(text);
         refreshReminderIds();
         boolean reminded = reminderIds.contains(
@@ -624,7 +590,7 @@ abstract class MainOverlays extends MainPlayback {
         EpgProgramme current = first != null && first.getStartMillis() <= now ? first : null;
 
         if (first == null) {
-            detailLive.setVisibility(classicUi ? View.VISIBLE : View.GONE); // Moderno: sin «EN VIVO».
+            detailLive.setVisibility(View.GONE); // Moderno: sin «EN VIVO».
             detailLabel.setText(AppStrings.isBlank(channel.getGroup())
                     ? getString(R.string.live_content) : channel.getGroup());
             detailTitle.setText(R.string.epg_no_information);
@@ -635,7 +601,7 @@ abstract class MainOverlays extends MainPlayback {
             return;
         }
 
-        detailLive.setVisibility(classicUi && current != null ? View.VISIBLE : View.GONE);
+        detailLive.setVisibility(View.GONE);
         detailLabel.setText(current != null
                 ? getString(R.string.light_epg_now)
                 : getString(R.string.light_epg_next_at,
@@ -664,7 +630,7 @@ abstract class MainOverlays extends MainPlayback {
         EpgProgramme next = upcoming.size() > 1 ? upcoming.get(1) : null;
         EpgProgramme after = upcoming.size() > 2 ? upcoming.get(2) : null;
         // Moderno (0.5.60): el detalle no muestra los próximos programas.
-        detailSide.setVisibility(!classicUi || next == null ? View.GONE : View.VISIBLE);
+        detailSide.setVisibility(View.GONE);
         if (next != null) {
             detailNextLabel.setText(getString(R.string.light_epg_next_at,
                     timeFormat.format(new Date(next.getStartMillis()))));
@@ -700,7 +666,7 @@ abstract class MainOverlays extends MainPlayback {
     void loadChannelLogo(Channel channel, boolean revalidate) {
         URI logoUri = channel.getLogoUri();
         // Sin logo: moderno muestra el nombre; clásico, las iniciales en el recuadro.
-        String fallback = classicUi ? initials(channel.getName()) : channel.getName();
+        String fallback = channel.getName();
         String expectedIdentity = PlaybackPreferences.channelIdentity(channel);
         long requestGeneration = ++logoRequestGeneration;
         boolean hasLogo = logoUri != null && ("http".equalsIgnoreCase(logoUri.getScheme())
@@ -727,8 +693,8 @@ abstract class MainOverlays extends MainPlayback {
 
         int expectedIndex = channelIndex;
         // Se carga con margen de sobra: el tamaño final lo fija el tamaño óptico.
-        int targetWidthPx = classicUi ? dpToPx(78) : dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP * 1.5f);
-        int targetHeightPx = classicUi ? dpToPx(54) : dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP * 2f);
+        int targetWidthPx = dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP * 1.5f);
+        int targetHeightPx = dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP * 2f);
         boolean shouldRevalidate = revalidate
                 || logoRevalidatedThisSession.add(logoUri.toString());
         Future<?> previousTask = logoRequestTask;
@@ -740,7 +706,7 @@ abstract class MainOverlays extends MainPlayback {
                     targetHeightPx
             );
             if (cached != null) {
-                android.graphics.Bitmap trimmedCached = classicUi ? cached : LogoFit.trim(cached, logoUri);
+                android.graphics.Bitmap trimmedCached = LogoFit.trim(cached, logoUri);
                 mainHandler.post(() -> showChannelLogo(
                         trimmedCached,
                         expectedIndex,
@@ -757,8 +723,7 @@ abstract class MainOverlays extends MainPlayback {
                         targetHeightPx
                 );
                 if (cached != null && !refreshed.isChanged()) return;
-                android.graphics.Bitmap trimmedRefreshed = classicUi
-                        ? refreshed.getBitmap() : LogoFit.trim(refreshed.getBitmap(), logoUri);
+                android.graphics.Bitmap trimmedRefreshed = LogoFit.trim(refreshed.getBitmap(), logoUri);
                 mainHandler.post(() -> showChannelLogo(
                         trimmedRefreshed,
                         expectedIndex,
@@ -795,15 +760,6 @@ abstract class MainOverlays extends MainPlayback {
         if (requestGeneration != logoRequestGeneration
                 || !isCurrentLogo(expectedIndex, expectedIdentity)
                 || isFinishing()) return;
-        if (classicUi) {
-            // Clásico: logo contenido en su recuadro fijo de 78×54 dp.
-            channelLogo.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            channelLogo.setImageBitmap(bitmap);
-            channelLogo.setVisibility(View.VISIBLE);
-            channelLogoFallback.setVisibility(View.GONE);
-            displayedLogoIdentity = expectedIdentity;
-            return;
-        }
         sizeModernLogo(bitmap);
         channelLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         channelLogo.setImageBitmap(bitmap);
@@ -837,7 +793,7 @@ abstract class MainOverlays extends MainPlayback {
     static final float LOGO_SIZE_STEP = 0.05f;
 
     void startLogoSizeAdjust() {
-        if (classicUi || logoSizeAdjust == null || channelLogoFrame == null
+        if (logoSizeAdjust == null || channelLogoFrame == null
                 || displayedLogoBitmap == null || displayedLogoKey == null || logoSizeAdjusting) return;
         logoSizeAdjusting = true;
         logoSizeKey = displayedLogoKey;
@@ -944,7 +900,7 @@ abstract class MainOverlays extends MainPlayback {
     // ---------------------------------------------------------------------------------
 
     void startAudioSyncAdjust() {
-        if (classicUi || audioSyncOverlay == null || audioSyncAdjusting
+        if (audioSyncOverlay == null || audioSyncAdjusting
                 || channelIndex < 0 || channelIndex >= channels.size()) return;
         audioSyncAdjusting = true;
         audioSyncOriginalMs = playbackPreferences.getAudioSyncMs(channels.get(channelIndex));
@@ -1051,14 +1007,14 @@ abstract class MainOverlays extends MainPlayback {
     void showOverlay(boolean keepVisible) {
         // Moderno (0.5.95): con el selector abierto, el OSD del canal no compite con él; con la
         // Guía abierta tampoco (0.6.00: los pasos de carga lo volvían a mostrar debajo).
-        if (!classicUi && (isSourceSelectorVisible() || isGuideVisible() || settingsOpen)) return;
+        if (isSourceSelectorVisible() || isGuideVisible() || settingsOpen) return;
         hideProgrammeDetail.run();
         mainHandler.removeCallbacks(hideProgrammeDetailWithOverlay);
         boolean appearing = channelOverlay.getVisibility() != View.VISIBLE || osdExiting;
         channelOverlay.setVisibility(View.VISIBLE);
-        if (!classicUi && appearing) animateOsdIn();
+        if (appearing) animateOsdIn();
         // Moderno: la hora y la fecha van dentro del OSD; el reloj aparte es del clásico.
-        clock.setVisibility(classicUi ? View.VISIBLE : View.GONE);
+        clock.setVisibility(View.GONE);
         updateDiagnosticsVisibility();
         maybeActivatePlaybackDiagnostics();
         updateDiagnostics();
@@ -1073,7 +1029,7 @@ abstract class MainOverlays extends MainPlayback {
         boolean alreadyShown = channelOverlay.getVisibility() == View.VISIBLE && !osdExiting;
         showOverlay(true);
         // Otro canal con el OSD ya a la vista: su información entra de nuevo, escalonada.
-        if (!classicUi && alreadyShown && channelIndex != osdAnimatedChannel) {
+        if (alreadyShown && channelIndex != osdAnimatedChannel) {
             long now = SystemClock.uptimeMillis();
             // Cambios seguidos (tecla mantenida o pulsaciones repetidas): si la entrada
             // anterior todavía se está animando, reiniciarla dejaría el nombre y el número
@@ -1174,7 +1130,6 @@ abstract class MainOverlays extends MainPlayback {
 
     /** Al cambiar de canal: velo negro en 140 ms; se abre con el primer cuadro (o a los 6 s). */
     @Override void dropZapVeil() {
-        if (classicUi) return;
         if (zapVeil == null) zapVeil = findViewById(R.id.zap_veil);
         if (zapVeil == null) return;
         mainHandler.removeCallbacks(liftZapVeil);
@@ -1197,7 +1152,7 @@ abstract class MainOverlays extends MainPlayback {
     }
     /** Aviso breve; el clásico sigue usando el Toast de Android. */
     void showNotice(int kind, int kickerId, String text, boolean longDuration) {
-        if (classicUi || noticeOverlay == null || noticeText == null) {
+        if (noticeOverlay == null || noticeText == null) {
             Toast.makeText(this, text, longDuration ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
             return;
         }
@@ -1313,7 +1268,7 @@ abstract class MainOverlays extends MainPlayback {
     }
 
     void presentPlaybackErrorScreen() {
-        if (isGuideVisible() || (settingsOpen && !classicUi)) {
+        if (isGuideVisible() || settingsOpen) {
             playbackErrorDeferred = true;
             return;
         }

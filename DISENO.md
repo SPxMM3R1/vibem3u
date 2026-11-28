@@ -2,8 +2,8 @@
 
 > Adoptada por el usuario el 2026-10-13 («déjalo incorporar al proyecto como línea oficial de
 > diseño»). Nació con el selector «Fuentes y calidades» de la 0.5.95 y se extendió en mockups a
-> la Guía y a Opciones. Todo diseño nuevo del estilo **moderno** sigue estas reglas; el estilo
-> clásico (0.5.40) no se toca. Desde la 0.5.98 todas las pantallas del moderno siguen esta línea.
+> la Guía y a Opciones. Todo diseño nuevo sigue estas reglas. Desde la 0.5.98 todas las pantallas siguen esta línea;
+> el estilo clásico (0.5.40) se borró en la 0.6.77.
 >
 > El proceso no cambia: todo cambio visual se muestra primero como mockup (imagen, sobre un
 > fotograma real de canal) y solo se implementa con «aplícalo» del usuario.
@@ -19,7 +19,7 @@ Referencias aprobadas en `docs/diseno/`:
 | OSD | `osd.jpg` (app) | implementado (0.5.96) |
 | Escenas (salir, actualización, papelera, Premium, GitHub, token vencido) | `*-app.jpg` | implementado (0.5.98) |
 | Papelera de un canal con respaldos | `papelera-respaldos.jpg` (mockup) · `papelera-respaldos-app.jpg` (app) | implementado (0.6.57): tres acciones, foco inicial en Cancelar y una línea tenue debajo que explica la opción marcada |
-| Avisos (mejor calidad, recordatorio) y MediaFlow | `recordatorio-app.jpg`, `mediaflow-app.jpg` | implementado (0.5.98) |
+| Avisos (mejor calidad, recordatorio) | `recordatorio-app.jpg` | implementado (0.5.98; MediaFlow se retiró en la 0.6.77) |
 | Pantalla de error, ajuste del logo, avisos breves, «CONECTANDO» | `error-app.jpg`, `logo-ajuste-app.jpg`, `aviso-app.jpg` | implementado (0.5.99) |
 
 En la app no hay desenfoque detrás del texto (Android no puede desenfocar el video de un
@@ -42,7 +42,7 @@ mockups.
 4. **Mismo código visual en toda la app** (ver «Estados»). Quien aprende el selector ya sabe
    usar la Guía y Opciones.
 
-Colores de texto: blancos con transparencia (`minimal_muted` = #9EFFFFFF para lo secundario). El gris azulado `osd_muted` es del estilo anterior y solo queda en el clásico.
+Colores de texto: blancos con transparencia (`minimal_muted` = #9EFFFFFF para lo secundario). El gris azulado `osd_muted` es del estilo anterior.
 
 ## Estados (iguales en todas las pantallas)
 
@@ -114,7 +114,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - **Selector — proveedores (0.6.60, mockups «B3» aprobados: «me encanta», «Aplícalo»)**: un canal con versiones de TvVoo (como respaldo o como canal TvVoo) usa las pantallas de siempre a la izquierda y separa los proveedores: al centro sus señales directas en barras bajo «LISTA M3U» (o «HIGHFLY» si la principal la entrega Highfly), con punto verde si una suena y el detalle de la marcada en una línea debajo («Respaldo 07 de 11 · 720p · 4.9 Mbps · 60 fps»); a la derecha, tras una línea divisoria, «TVVOO · 3 VERSIONES» con una versión por renglón. En TvVoo no se muestra bitrate ni nombre (son la misma señal): calidad grande («1080p») y, al lado, fps y país de la versión («50 fps · Reino Unido»); «Sin señal» tenue si no responde, «Probando…» mientras consulta. Tres a la vista (190 dp de ancho fijo); con más se desplazan con el foco al centro, el encabezado pasa a «TVVOO · 4 DE 7», la línea divisoria muestra un tramo claro con la posición y hay flechas ⌃ ⌄ fijas a la derecha, solo del lado donde queda algo. Antes estos canales usaban la escala vieja y no mostraban sus respaldos directos (ESPN 3 tenía 11). Flechas: ◀▶ dan la vuelta señales → versiones → calidades → acciones; ▲▼ recorre versiones y calidades. Al abrir, el foco va a lo que suena.
 - **Selector — pistas de las barras (0.6.60, pedido del usuario: «que las horizontales queden a una distancia fija, en los bordes, tal como en la vertical»)**: con más de 10 señales directas, bajo las barras va una línea fina con el tramo claro de lo visible y ‹ › en sus dos bordes, a ancho fijo (con proveedores, 158 dp: el mismo de la línea de detalle; las 10 barras se reparten en ese ancho). Cada flecha aparece solo si queda algo de ese lado. Con 10 o menos no hay pistas y las barras van juntas a la izquierda. Reemplaza los bordes esfumados de la 0.6.55.
 - **Selector — números de las pantallas sin solaparse (0.6.61, foto del usuario de Al Jazeera: «no queda bien, se solapa»; mockup aprobado con «Si»)**: el número de una pantalla se escribe solo si ningún borde de una pantalla más chica lo cruza (antes solo se comparaba con el número de la pantalla de arriba, y con 1080/720/480/360/240 el borde de la 360 atravesaba «480p»). Las que quedan sin número siguen dibujadas y elegibles; su número aparece al marcarlas (o si es la que suena) sobre un fondo oscuro pequeño (negro al 72 %, esquinas de 1,5 dp). Mockup `pantallas-sin-solape.jpg`, app `pantallas-sin-solape-app.jpg`. Desde la 0.6.62 (foto del usuario de Mega 002, con dos pistas 1080: «en la foto se ven 2», opción «1»): una sola pantalla por resolución (la elegida o, si no, la de mayor bitrate; «Auto» sigue usando todas), y un número tampoco se escribe si choca con otro visible; el de la que suena siempre se ve. App `pantallas-dos-1080-app.jpg`.
-- **Opciones elegibles** (calidades, versiones, Moderno|Clásico, Estándar|Invertidos): texto en
+- **Opciones elegibles** (calidades, versiones, Estándar|Invertidos): texto en
   línea con su detalle debajo; pasan a otra línea si no caben (`minimalRow`). ◀ ▶ recorre la
   fila; ▲ ▼ salta a la opción más cercana de la línea vecina.
 - **Filas de ajuste**: título + descripción; la acción o el valor a la derecha como texto
@@ -147,6 +147,6 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 ## Al implementar
 
 - Generar vistas desde un único bloque/generador por pantalla, como el bloque «Selector moderno
-  minimalista» de `MainActivity`; mantener los IDs que comparte con el clásico.
+  minimalista» de `MainActivity`.
 - Medir sobre fotogramas reales y claros (TVN, Mega) antes de entregar.
 - Probar foco y navegación con el control en el emulador `VibeTV`.

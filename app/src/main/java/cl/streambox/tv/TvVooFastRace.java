@@ -30,10 +30,9 @@ import java.util.concurrent.TimeUnit;
  *   <li>los que contestan pasan, en orden de llegada, a la prueba completa (segmento real),
  *       que además lee la resolución del video;</li>
  *   <li>al abrir ({@link Mode#PLAY}, 0.5.87) gana la primera versión de la lista (la elegida a
- *       mano en el selector o, si no hay, la del editor) apenas entrega un enlace NoFreeze (no
- *       vence); si tarda, se espera {@link #QUALITY_WINDOW_MILLIS} y abre la primera aceptada,
- *       NoFreeze antes que Clean. La mejor calidad ya no retrasa la apertura: la ofrece después
- *       el aviso de calidad superior.</li>
+ *       mano en el selector o, si no hay, la del editor) apenas entrega video; si tarda, se
+ *       espera {@link #QUALITY_WINDOW_MILLIS} y abre la primera aceptada. La mejor calidad no
+ *       retrasa la apertura: la ofrece después el aviso de calidad superior.</li>
  * </ol>
  * <p>{@link Mode#SCAN} recorre todo y devuelve un informe por versión para el selector. Con
  * {@code stopAboveHeight} (aviso de calidad superior, 0.5.87) no espera a las versiones que no
@@ -59,14 +58,11 @@ final class TvVooFastRace {
         final String alias;
         final int aliasIndex;
         final URI published;
-        final boolean noFreeze;
 
         Link(String alias, int aliasIndex, URI published) {
             this.alias = alias;
             this.aliasIndex = aliasIndex;
             this.published = published;
-            String host = published == null || published.getHost() == null ? "" : published.getHost();
-            this.noFreeze = host.endsWith("hayd.uk") && String.valueOf(published.getPath()).startsWith("/live/");
         }
     }
 
@@ -139,13 +135,12 @@ final class TvVooFastRace {
 
     private TvVooFastRace() {}
 
-    /** Mejor de dos aceptados: calidad, versión elegida, NoFreeze y luego rapidez. */
+    /** Mejor de dos aceptados: calidad, versión elegida y luego rapidez. */
     static int compare(Accepted left, Accepted right) {
         int quality = Long.compare(right.score(), left.score());
         if (quality != 0) return quality;
         int version = Integer.compare(left.link.aliasIndex, right.link.aliasIndex);
         if (version != 0) return version;
-        if (left.link.noFreeze != right.link.noFreeze) return left.link.noFreeze ? -1 : 1;
         return Long.compare(left.respondedMillis, right.respondedMillis);
     }
 
@@ -305,7 +300,7 @@ final class TvVooFastRace {
                         && aliasQueue.isEmpty() && lightQueue.isEmpty() && fullQueue.isEmpty();
                 if (mode == Mode.PLAY && !accepted.isEmpty()) {
                     long waited = millisSince(started) - firstAcceptedAt;
-                    if (idle || hasPreferredNoFreeze(accepted) || waited >= QUALITY_WINDOW_MILLIS) break;
+                    if (idle || preferredAccepted(accepted) != null || waited >= QUALITY_WINDOW_MILLIS) break;
                 }
                 if (upgrade) {
                     if (hasAbove(accepted, Math.max(stopAboveHeight, TOP_HEIGHT - 1))) break;
@@ -402,29 +397,18 @@ final class TvVooFastRace {
         return new Result(chosen, new ArrayList<>(reports.values()), lastError);
     }
 
-    /**
-     * Al abrir: la primera versión de la lista (NoFreeze antes que Clean); si no respondió,
-     * el primer NoFreeze aceptado o, si no hay, el primero aceptado.
-     */
+    /** Al abrir: la primera versión de la lista si respondió; si no, la primera aceptada. */
     static Accepted firstToPlay(List<Accepted> accepted) {
-        Accepted preferred = null;
-        for (Accepted candidate : accepted) {
-            if (candidate.link.aliasIndex != 0) continue;
-            if (candidate.link.noFreeze) return candidate;
-            if (preferred == null) preferred = candidate;
-        }
+        Accepted preferred = preferredAccepted(accepted);
         if (preferred != null) return preferred;
-        for (Accepted candidate : accepted) {
-            if (candidate.link.noFreeze) return candidate;
-        }
         return accepted.isEmpty() ? null : accepted.get(0);
     }
 
-    private static boolean hasPreferredNoFreeze(List<Accepted> accepted) {
+    private static Accepted preferredAccepted(List<Accepted> accepted) {
         for (Accepted candidate : accepted) {
-            if (candidate.link.aliasIndex == 0 && candidate.link.noFreeze) return true;
+            if (candidate.link.aliasIndex == 0) return candidate;
         }
-        return false;
+        return null;
     }
 
     private static boolean hasAbove(List<Accepted> accepted, int height) {

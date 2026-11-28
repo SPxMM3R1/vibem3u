@@ -16,7 +16,6 @@ public final class ResolvedPlaybackSource {
     /** Non-secret provider variant, for example the TvVoo alias that won. */
     private final String variantId;
     private final String mimeType;
-    private final URI mediaFlowOrigin;
     private final long expiresAtMillis;
     private final boolean dynamicallyResolved;
 
@@ -28,7 +27,6 @@ public final class ResolvedPlaybackSource {
             String stableSourceId,
             String variantId,
             String mimeType,
-            URI mediaFlowOrigin,
             long expiresAtMillis,
             boolean dynamicallyResolved
     ) {
@@ -49,7 +47,6 @@ public final class ResolvedPlaybackSource {
         this.mimeType = mimeType == null || AppStrings.isBlank(mimeType)
                 ? null
                 : mimeType.trim();
-        this.mediaFlowOrigin = mediaFlowOrigin;
         this.expiresAtMillis = Math.max(0L, expiresAtMillis);
         this.dynamicallyResolved = dynamicallyResolved;
     }
@@ -60,7 +57,6 @@ public final class ResolvedPlaybackSource {
                 channel.getStreamUri(),
                 ChannelRequestHeaders.from(channel),
                 ChannelRequestHeaders.userAgent(channel, userAgent),
-                null,
                 null,
                 null,
                 null,
@@ -81,7 +77,6 @@ public final class ResolvedPlaybackSource {
                 requestHeaders,
                 userAgent,
                 resolverId,
-                null,
                 null,
                 null,
                 null,
@@ -126,13 +121,12 @@ public final class ResolvedPlaybackSource {
                 stableSourceId,
                 variantId,
                 null,
-                null,
                 expiresAtMillis,
                 true
         );
     }
 
-    /** Dynamic source with explicit MIME and a trusted MediaFlow origin. */
+    /** Dynamic source with an explicit MIME type. */
     public static ResolvedPlaybackSource dynamic(
             String resolverId,
             String stableSourceId,
@@ -141,8 +135,7 @@ public final class ResolvedPlaybackSource {
             String userAgent,
             long expiresAtMillis,
             String variantId,
-            String mimeType,
-            URI mediaFlowOrigin
+            String mimeType
     ) {
         return new ResolvedPlaybackSource(
                 playbackUri,
@@ -152,7 +145,6 @@ public final class ResolvedPlaybackSource {
                 stableSourceId,
                 variantId,
                 mimeType,
-                mediaFlowOrigin,
                 expiresAtMillis,
                 true
         );
@@ -169,7 +161,6 @@ public final class ResolvedPlaybackSource {
                 ChannelRequestHeaders.from(channel),
                 ChannelRequestHeaders.userAgent(channel, userAgent),
                 resolverId,
-                null,
                 null,
                 null,
                 null,
@@ -217,19 +208,6 @@ public final class ResolvedPlaybackSource {
 
     public boolean hasMimeType() {
         return mimeType != null;
-    }
-
-    /** Trusted origin used by MediaFlow extraction and playback policy. */
-    public URI getMediaFlowOriginUri() {
-        return mediaFlowOrigin;
-    }
-
-    public String getMediaFlowOrigin() {
-        return mediaFlowOrigin == null ? "" : mediaFlowOrigin.toString();
-    }
-
-    public boolean isMediaFlow() {
-        return mediaFlowOrigin != null;
     }
 
     public long getExpiresAtMillis() {

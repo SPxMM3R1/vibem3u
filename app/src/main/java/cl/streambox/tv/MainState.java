@@ -277,11 +277,10 @@ abstract class MainState extends Activity {
     TextView detailNextTitle;
     TextView detailAfterLabel;
     TextView detailAfterTitle;
-    /** Guía activa (moderna o clásica, según {@link UiStyle}). */
+    /** Guía activa. */
     View guideView;
     GuideSurface guideSurface;
     /** Estilo con que se creó esta pantalla; si cambia en Opciones, se recarga. */
-    boolean classicUi;
     EpgGuideNavigator guideNavigator;
     /** Filas de la guía: índices en {@link #channels} según el filtro de categoría. */
     final List<Integer> guideRows = new ArrayList<>();
@@ -508,7 +507,7 @@ abstract class MainState extends Activity {
 
     final Runnable hideOverlay = () -> {
         // Moderno (2026-11-14, animaciones B): baja y se funde; se oculta al terminar.
-        if (!classicUi && channelOverlay.getVisibility() == View.VISIBLE && !exiting) {
+        if (channelOverlay.getVisibility() == View.VISIBLE && !exiting) {
             animateOsdOut();
             return;
         }
@@ -539,9 +538,7 @@ abstract class MainState extends Activity {
             Date nowDate = new Date();
             String currentTime = new SimpleDateFormat("HH:mm", Locale.getDefault())
                     .format(nowDate);
-            if (classicUi) {
-                clock.setText(currentTime);
-            } else if (osdClockTime != null && osdClockDate != null) {
+            if (osdClockTime != null && osdClockDate != null) {
                 String date = new SimpleDateFormat("EEEE d 'de' MMMM", Locale.forLanguageTag("es-CL"))
                         .format(nowDate);
                 if (!date.isEmpty()) {
@@ -888,15 +885,6 @@ abstract class MainState extends Activity {
         };
     }
 
-    static String initials(String name) {
-        if (name == null || AppStrings.isBlank(name)) return "TV";
-        StringBuilder result = new StringBuilder(2);
-        for (String word : name.trim().split("\\s+")) {
-            if (!word.isEmpty()) result.append(Character.toUpperCase(word.charAt(0)));
-            if (result.length() == 2) break;
-        }
-        return result.length() == 0 ? "TV" : result.toString();
-    }
     static final int NOTICE_OK = 0;
     static final int NOTICE_REMINDER = 3;
     static final int NOTICE_WARN = 1;

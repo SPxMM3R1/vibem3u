@@ -136,7 +136,6 @@ public final class SettingsActivity extends Activity {
     @Nullable private TextView playlistTwoLabel;
     private EditText highflyManifestUrlInput;
     private TextView errorText;
-    private View mediaFlowSettingsButton;
     private Switch invertChannelKeys;
     private Switch normalizeVolume;
     private Switch autoReconnect;
@@ -163,7 +162,6 @@ public final class SettingsActivity extends Activity {
      */
     private int providersTab = -1;
     private int updatesTab = TAB_UPDATES;
-    private boolean classicUi;
     private TextView currentChannelName;
     private LinearLayout qualityOptionsContainer;
     private TextView qualityStatus;
@@ -247,19 +245,7 @@ public final class SettingsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        classicUi = UiStyle.isClassic(this);
-        setContentView(classicUi ? R.layout.classic_activity_settings : R.layout.activity_settings);
-        if (classicUi) {
-            // El clásico oscurecía el video detrás del panel (el moderno usa su propio fondo).
-            getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
-            getWindow().setDimAmount(0.66f);
-        }
-        View styleModern = findViewById(R.id.ui_style_modern);
-        View styleClassic = findViewById(R.id.ui_style_classic);
-        styleModern.setSelected(!classicUi);
-        styleClassic.setSelected(classicUi);
-        styleModern.setOnClickListener(view -> setUiStyle(false));
-        styleClassic.setOnClickListener(view -> setUiStyle(true));
+        setContentView(R.layout.activity_settings);
         bindPremiumSection();
         bindSystemLinks();
         bindSoftwareMp2();
@@ -268,11 +254,9 @@ public final class SettingsActivity extends Activity {
 
         settingsRoot = findViewById(R.id.settings_root);
         settingsPanel = findViewById(R.id.settings_panel);
-        if (!classicUi) {
-            installMinimalFocus();
-            // Animaciones B: el menú entra desde la izquierda con resorte.
-            Motion.enterFromSide(settingsPanel, 0L, -24f * getResources().getDisplayMetrics().density);
-        }
+        installMinimalFocus();
+        // Animaciones B: el menú entra desde la izquierda con resorte.
+        Motion.enterFromSide(settingsPanel, 0L, -24f * getResources().getDisplayMetrics().density);
         settingsRoot.addOnLayoutChangeListener((view, left, top, right, bottom,
                                                  oldLeft, oldTop, oldRight, oldBottom) ->
                 updateSettingsPanelWidth()
@@ -301,7 +285,6 @@ public final class SettingsActivity extends Activity {
         playlistTwoLabel = findViewById(R.id.playlist_2_label);
         highflyManifestUrlInput = findViewById(R.id.highfly_manifest_url);
         errorText = findViewById(R.id.url_error);
-        mediaFlowSettingsButton = findViewById(R.id.mediaflow_settings_button);
         invertChannelKeys = findViewById(R.id.invert_channel_keys);
         normalizeVolume = findViewById(R.id.normalize_volume);
         autoReconnect = findViewById(R.id.auto_reconnect);
@@ -365,15 +348,13 @@ public final class SettingsActivity extends Activity {
         invertChannelKeys.setChecked(prefs.getBoolean(KEY_INVERT_CHANNEL_KEYS, false));
         normalizeVolume.setChecked(prefs.getBoolean(KEY_NORMALIZE_VOLUME, false));
         autoReconnect.setChecked(prefs.getBoolean(KEY_AUTO_RECONNECT, true));
-        if (!classicUi) {
-            normalizeVolume.setText(twoLine(getString(R.string.normalize_volume),
-                    getString(R.string.normalize_volume_description)));
-            autoReconnect.setText(twoLine(getString(R.string.settings_auto_reconnect),
-                    getString(R.string.settings_auto_reconnect_description)));
-            // Mismo aire entre título y descripción que las demás filas de Opciones (0.5.94).
-            for (TextView twoLineRow : new TextView[] {normalizeVolume, autoReconnect, subtitlesStatus, subtitlesSwitch}) {
-                if (twoLineRow != null) twoLineRow.setLineSpacing(dp(3), 1f);
-            }
+        normalizeVolume.setText(twoLine(getString(R.string.normalize_volume),
+                getString(R.string.normalize_volume_description)));
+        autoReconnect.setText(twoLine(getString(R.string.settings_auto_reconnect),
+                getString(R.string.settings_auto_reconnect_description)));
+        // Mismo aire entre título y descripción que las demás filas de Opciones (0.5.94).
+        for (TextView twoLineRow : new TextView[] {normalizeVolume, autoReconnect, subtitlesStatus, subtitlesSwitch}) {
+            if (twoLineRow != null) twoLineRow.setLineSpacing(dp(3), 1f);
         }
         // Los interruptores se guardan al instante; las listas, con Guardar.
         normalizeVolume.setOnCheckedChangeListener((button, checked) ->
@@ -386,8 +367,7 @@ public final class SettingsActivity extends Activity {
                 setChannelKeysInverted(true));
         updateChannelKeysSelection();
         TextView versionText = findViewById(R.id.current_version);
-        versionText.setText(getString(classicUi ? R.string.current_version
-                : R.string.settings_updated_title, BuildConfig.VERSION_NAME));
+        versionText.setText(getString(R.string.settings_updated_title, BuildConfig.VERSION_NAME));
         bindSystemStatus(getIntent());
         initializeCurrentChannelOptions(getIntent());
         bindSignalInfo(getIntent());
@@ -397,12 +377,6 @@ public final class SettingsActivity extends Activity {
         });
         bindLogoSizeRow(getIntent());
         initializeResolverOptions(getIntent());
-        mediaFlowSettingsButton.setOnClickListener(view -> {
-            // Moderno (0.5.98): MediaFlow es translúcido sobre el video; Opciones se oculta
-            // mientras tanto para que no se vea debajo. Vuelve en onResume.
-            if (!classicUi && settingsRoot != null) settingsRoot.setVisibility(View.INVISIBLE);
-            startActivity(new Intent(this, MediaFlowSettingsActivity.class));
-        });
 
         // Cancelar deshace lo escrito en las listas; no cierra Opciones.
         cancelButton.setOnClickListener(v -> revertPlaylistFields());
@@ -488,7 +462,7 @@ public final class SettingsActivity extends Activity {
      * del usuario, 0.6.13). Las demás pestañas conservan los 390 dp.
      */
     private void alignPlaylistRowsWithLastTab() {
-        if (classicUi || settingsContent == null || tabs.length == 0) return;
+        if (settingsContent == null || tabs.length == 0) return;
         TextView lastTab = tabs[tabs.length - 1];
         settingsContent.post(() -> {
             int[] tab = new int[2];
@@ -502,7 +476,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private void applyContentWidth() {
-        if (classicUi || settingsContent == null || tabPages == null) return;
+        if (settingsContent == null || tabPages == null) return;
         boolean lists = tabPages[selectedTabIndex].getId() == R.id.tab_page_source;
         int width = lists && listsColumnWidth > 0 ? listsColumnWidth : dp(390);
         ViewGroup.LayoutParams params = settingsContent.getLayoutParams();
@@ -529,14 +503,6 @@ public final class SettingsActivity extends Activity {
 
     private void persistToggle(String key, boolean value) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(key, value).apply();
-    }
-
-    private void setUiStyle(boolean classic) {
-        if (classic == classicUi) return;
-        UiStyle.setClassic(this, classic);
-        // Se recarga Opciones con el nuevo estilo, en la misma pestaña.
-        getIntent().putExtra(EXTRA_INITIAL_TAB, selectedTabIndex);
-        recreate();
     }
 
     private void setChannelKeysInverted(boolean inverted) {
@@ -589,50 +555,43 @@ public final class SettingsActivity extends Activity {
         String video = safeString(intent.getStringExtra(EXTRA_SIGNAL_VIDEO));
         String codecs = safeString(intent.getStringExtra(EXTRA_SIGNAL_CODECS));
         String unavailable = getString(R.string.settings_signal_unavailable);
-        if (classicUi) {
-            ((TextView) findViewById(R.id.signal_video))
-                    .setText(AppStrings.isBlank(video) ? unavailable : video);
-            ((TextView) findViewById(R.id.signal_codecs))
-                    .setText(AppStrings.isBlank(codecs) ? unavailable : codecs);
-        } else {
-            // «1920 × 1080 · 50 FPS» y «H.264 · AAC · 8,0 Mbps», como en el OSD.
-            String[] picture = video.split(" · ");
-            String[] codec = codecs.split(" · ");
-            setSignalCell(R.id.signal_resolution, picture, 0);
-            setSignalCell(R.id.signal_frame_rate, picture, 1);
-            setSignalCell(R.id.signal_video, codec, 0);
-            setSignalCell(R.id.signal_codecs, codec, 1);
-            String audioLanguage = safeString(intent.getStringExtra(EXTRA_SIGNAL_AUDIO_LANGUAGE));
-            TextView audioCell = findViewById(R.id.signal_codecs);
-            if (audioCell != null && !audioLanguage.isEmpty() && !isUnavailable(codec, 1)) {
-                audioCell.setText(codec[1].trim() + " · " + audioLanguage);
-            }
-            setSignalCell(R.id.signal_bitrate, codec, 2);
-            setSignalText(R.id.signal_format, intent.getStringExtra(EXTRA_SIGNAL_FORMAT));
-            setSignalText(R.id.signal_resolver, intent.getStringExtra(EXTRA_SIGNAL_RESOLVER));
-            String backup = safeString(intent.getStringExtra(EXTRA_SIGNAL_BACKUP));
-            View backupCell = findViewById(R.id.signal_backup_cell);
-            if (backupCell != null) {
-                // Sin respaldo no se muestra; INVISIBLE conserva la columna del resolutor.
-                backupCell.setVisibility(backup.isEmpty() ? View.INVISIBLE : View.VISIBLE);
-                setSignalText(R.id.signal_backup, backup);
-            }
-            // Decodificadores (0.6.48, mockup aprobado): «Hardware · MediaTek» y, al lado en
-            // chico, el nombre técnico. Sin dato, la fila no se muestra.
-            setDecoderCell(R.id.signal_video_decoder_cell, R.id.signal_video_decoder,
-                    intent.getStringExtra(EXTRA_SIGNAL_VIDEO_DECODER));
-            setDecoderCell(R.id.signal_audio_decoder_cell, R.id.signal_audio_decoder,
-                    intent.getStringExtra(EXTRA_SIGNAL_AUDIO_DECODER));
-            // Sin ningún dato: una sola línea (mockup aprobado 0.6.02).
-            boolean noData = isUnavailable(picture, 0) && isUnavailable(picture, 1)
-                    && isUnavailable(codec, 0) && isUnavailable(codec, 1) && isUnavailable(codec, 2);
-            findViewById(R.id.signal_info_grid).setVisibility(noData ? View.GONE : View.VISIBLE);
-            findViewById(R.id.signal_info_empty).setVisibility(noData ? View.VISIBLE : View.GONE);
+        // «1920 × 1080 · 50 FPS» y «H.264 · AAC · 8,0 Mbps», como en el OSD.
+        String[] picture = video.split(" · ");
+        String[] codec = codecs.split(" · ");
+        setSignalCell(R.id.signal_resolution, picture, 0);
+        setSignalCell(R.id.signal_frame_rate, picture, 1);
+        setSignalCell(R.id.signal_video, codec, 0);
+        setSignalCell(R.id.signal_codecs, codec, 1);
+        String audioLanguage = safeString(intent.getStringExtra(EXTRA_SIGNAL_AUDIO_LANGUAGE));
+        TextView audioCell = findViewById(R.id.signal_codecs);
+        if (audioCell != null && !audioLanguage.isEmpty() && !isUnavailable(codec, 1)) {
+            audioCell.setText(codec[1].trim() + " · " + audioLanguage);
         }
+        setSignalCell(R.id.signal_bitrate, codec, 2);
+        setSignalText(R.id.signal_format, intent.getStringExtra(EXTRA_SIGNAL_FORMAT));
+        setSignalText(R.id.signal_resolver, intent.getStringExtra(EXTRA_SIGNAL_RESOLVER));
+        String backup = safeString(intent.getStringExtra(EXTRA_SIGNAL_BACKUP));
+        View backupCell = findViewById(R.id.signal_backup_cell);
+        if (backupCell != null) {
+            // Sin respaldo no se muestra; INVISIBLE conserva la columna del resolutor.
+            backupCell.setVisibility(backup.isEmpty() ? View.INVISIBLE : View.VISIBLE);
+            setSignalText(R.id.signal_backup, backup);
+        }
+        // Decodificadores (0.6.48, mockup aprobado): «Hardware · MediaTek» y, al lado en
+        // chico, el nombre técnico. Sin dato, la fila no se muestra.
+        setDecoderCell(R.id.signal_video_decoder_cell, R.id.signal_video_decoder,
+                intent.getStringExtra(EXTRA_SIGNAL_VIDEO_DECODER));
+        setDecoderCell(R.id.signal_audio_decoder_cell, R.id.signal_audio_decoder,
+                intent.getStringExtra(EXTRA_SIGNAL_AUDIO_DECODER));
+        // Sin ningún dato: una sola línea (mockup aprobado 0.6.02).
+        boolean noData = isUnavailable(picture, 0) && isUnavailable(picture, 1)
+                && isUnavailable(codec, 0) && isUnavailable(codec, 1) && isUnavailable(codec, 2);
+        findViewById(R.id.signal_info_grid).setVisibility(noData ? View.GONE : View.VISIBLE);
+        findViewById(R.id.signal_info_empty).setVisibility(noData ? View.VISIBLE : View.GONE);
         int visibility = hasCurrentChannel ? View.VISIBLE : View.GONE;
         findViewById(R.id.signal_info_card).setVisibility(visibility);
         // En el clásico el botón vive en su tarjeta; en el moderno la fila es el botón.
-        (classicUi ? (View) openSourceSelectorButton.getParent() : openSourceSelectorButton)
+        (openSourceSelectorButton)
                 .setVisibility(visibility);
     }
 
@@ -641,7 +600,7 @@ public final class SettingsActivity extends Activity {
         View row = findViewById(R.id.logo_size_row);
         if (row == null) return;
         String logoKey = intent.getStringExtra(EXTRA_CHANNEL_LOGO_KEY);
-        if (classicUi || !hasCurrentChannel || AppStrings.isBlank(logoKey)) {
+        if (!hasCurrentChannel || AppStrings.isBlank(logoKey)) {
             row.setVisibility(View.GONE);
             return;
         }
@@ -719,12 +678,9 @@ public final class SettingsActivity extends Activity {
         if (settingsRoot == null || settingsPanel == null || settingsRoot.getWidth() <= 0) return;
         // Moderno (0.5.96): pantalla completa con la columna a la izquierda (el layout fija
         // 390 dp para el contenido); clásico: ancho de pantalla con márgenes.
-        int width = classicUi
-                ? OverlayPanelWidth.resolveWidthPx(
-                        settingsRoot.getWidth(), getResources().getDisplayMetrics().density)
-                : settingsRoot.getWidth();
-        int gravity = classicUi ? Gravity.CENTER : Gravity.TOP | Gravity.START;
-        if (!classicUi && settingsPanel.getPaddingStart() != dp(48)) {
+        int width = settingsRoot.getWidth();
+        int gravity = Gravity.TOP | Gravity.START;
+        if (settingsPanel.getPaddingStart() != dp(48)) {
             settingsPanel.setPaddingRelative(dp(48), 0, dp(36), 0);
         }
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) settingsPanel.getLayoutParams();
@@ -762,7 +718,7 @@ public final class SettingsActivity extends Activity {
             programmeTitle.setVisibility(AppStrings.isBlank(programme) ? View.GONE : View.VISIBLE);
             currentChannelName.setVisibility(View.GONE);
         }
-        if (!classicUi && !hasCurrentChannel) {
+        if (!hasCurrentChannel) {
             findViewById(R.id.current_channel_playback_card).setVisibility(View.GONE);
         }
 
@@ -787,10 +743,8 @@ public final class SettingsActivity extends Activity {
         renderQualityOptions();
 
         subtitlesAvailable = intent.getBooleanExtra(EXTRA_SUBTITLES_AVAILABLE, false);
-        if (!classicUi) {
-            subtitlesStatus.setText(twoLine(getString(R.string.settings_subtitles_title),
-                    getString(R.string.subtitles_waiting_for_text)));
-        }
+        subtitlesStatus.setText(twoLine(getString(R.string.settings_subtitles_title),
+                getString(R.string.subtitles_waiting_for_text)));
         subtitlesSwitch.setVisibility(subtitlesAvailable ? View.VISIBLE : View.GONE);
         subtitlesStatus.setVisibility(subtitlesAvailable ? View.GONE : View.VISIBLE);
         if (subtitlesAvailable) {
@@ -811,7 +765,7 @@ public final class SettingsActivity extends Activity {
         if (row == null || container == null) return;
         ArrayList<String> labels = intent.getStringArrayListExtra(EXTRA_AUDIO_LABELS);
         ArrayList<String> keys = intent.getStringArrayListExtra(EXTRA_AUDIO_KEYS);
-        boolean valid = !classicUi && labels != null && keys != null
+        boolean valid = labels != null && keys != null
                 && labels.size() > 1 && labels.size() == keys.size();
         row.setVisibility(valid ? View.VISIBLE : View.GONE);
         container.removeAllViews();
@@ -845,7 +799,7 @@ public final class SettingsActivity extends Activity {
         View row = findViewById(R.id.settings_audio_sync_row);
         TextView action = findViewById(R.id.settings_audio_sync_action);
         if (row == null || action == null) return;
-        if (classicUi || !hasCurrentChannel) {
+        if (!hasCurrentChannel) {
             row.setVisibility(View.GONE);
             return;
         }
@@ -863,7 +817,7 @@ public final class SettingsActivity extends Activity {
         Button on = findViewById(R.id.software_mp2_on);
         Button off = findViewById(R.id.software_mp2_off);
         TextView status = findViewById(R.id.software_mp2_status);
-        if (on == null || off == null || classicUi) return;
+        if (on == null || off == null) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_SOFTWARE_MP2, true);
@@ -891,7 +845,7 @@ public final class SettingsActivity extends Activity {
         Button on = findViewById(R.id.video_tunneling_on);
         Button off = findViewById(R.id.video_tunneling_off);
         TextView status = findViewById(R.id.video_tunneling_status);
-        if (on == null || off == null || classicUi) return;
+        if (on == null || off == null) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_VIDEO_TUNNELING, false);
@@ -993,31 +947,7 @@ public final class SettingsActivity extends Activity {
     }
 
     private Button createQualityOptionButton(String text) {
-        if (!classicUi) return createQualityChip(text);
-        Button button = new Button(this);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                getResources().getDimensionPixelSize(R.dimen.settings_control_height)
-        );
-        params.bottomMargin = dp(6);
-        button.setLayoutParams(params);
-        button.setId(View.generateViewId());
-        button.setBackgroundResource(classicUi
-                ? R.drawable.classic_settings_section_card : R.drawable.settings_section_card);
-        button.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        button.setIncludeFontPadding(false);
-        button.setMinHeight(0);
-        button.setMinWidth(0);
-        button.setPadding(dp(12), 0, dp(12), 0);
-        button.setTextColor(getColorStateList(classicUi
-                ? R.color.classic_focus_option_text : R.color.focus_option_text));
-        button.setTextSize(
-                TypedValue.COMPLEX_UNIT_PX,
-                getResources().getDimension(R.dimen.settings_control_text_size)
-        );
-        button.setAllCaps(false);
-        button.setText(text);
-        return button;
+        return createQualityChip(text);
     }
 
     /**
@@ -1028,10 +958,6 @@ public final class SettingsActivity extends Activity {
     /** Margen, relleno y el punto verde de «en uso» que se suma al texto de cada opción. */
     private static final int QUALITY_CHIP_EXTRA_DP = 20 + 10 + 16;
     private void addQualityOption(Button option) {
-        if (classicUi) {
-            qualityOptionsContainer.addView(option);
-            return;
-        }
         addWrappedOption(qualityOptionsContainer, option);
     }
 
@@ -1087,32 +1013,20 @@ public final class SettingsActivity extends Activity {
     private void updateQualityOptionLabels() {
         if (automaticQualityButton != null) {
             // Moderno: lo elegido lo marca el punto verde, sin «✓».
-            automaticQualityButton.setText(
-                    (automaticQuality && classicUi ? "\u2713 " : "")
-                            + getString(R.string.stream_quality_automatic)
-            );
+            automaticQualityButton.setText(getString(R.string.stream_quality_automatic));
         }
         if (automaticQualityButton != null) automaticQualityButton.setSelected(automaticQuality);
         for (int index = 0; index < qualityOptionButtons.size(); index++) {
-            qualityOptionButtons.get(index).setText(
-                    (index == selectedQualityIndex && classicUi ? "\u2713 " : "")
-                            + qualityLabels.get(index)
-            );
+            qualityOptionButtons.get(index).setText(qualityLabels.get(index));
             qualityOptionButtons.get(index).setSelected(!automaticQuality
                     && index == selectedQualityIndex);
         }
     }
 
     private void updateSubtitleSwitchLabel() {
-        if (!classicUi) {
-            subtitlesSwitch.setText(twoLine(getString(R.string.settings_subtitles_title),
-                    getString(subtitlesSwitch.isChecked()
-                            ? R.string.settings_subtitles_on : R.string.settings_subtitles_off)));
-            return;
-        }
-        subtitlesSwitch.setText(subtitlesSwitch.isChecked()
-                ? R.string.subtitles_enabled
-                : R.string.subtitles_disabled);
+        subtitlesSwitch.setText(twoLine(getString(R.string.settings_subtitles_title),
+                getString(subtitlesSwitch.isChecked()
+                        ? R.string.settings_subtitles_on : R.string.settings_subtitles_off)));
     }
 
     private void updatePlaybackFirstFocus() {
@@ -1143,16 +1057,12 @@ public final class SettingsActivity extends Activity {
         for (int index = 0; index < tabs.length; index++) {
             boolean selected = index == safeIndex;
             tabs[index].setSelected(selected);
-            if (classicUi) {
-                tabs[index].setTextColor(getColor(selected ? R.color.cyan : R.color.muted));
-            } else {
-                tabs[index].setTextColor(getColorStateList(R.color.settings_tab_text));
-                tabs[index].setTypeface(null, selected ? android.graphics.Typeface.BOLD
-                        : android.graphics.Typeface.NORMAL);
-            }
+            tabs[index].setTextColor(getColorStateList(R.color.settings_tab_text));
+            tabs[index].setTypeface(null, selected ? android.graphics.Typeface.BOLD
+                    : android.graphics.Typeface.NORMAL);
             boolean pageAppears = selected && tabPages[index].getVisibility() != View.VISIBLE;
             tabPages[index].setVisibility(selected ? View.VISIBLE : View.GONE);
-            if (!classicUi && pageAppears && tabPages[index] instanceof android.view.ViewGroup) {
+            if (pageAppears && tabPages[index] instanceof android.view.ViewGroup) {
                 // Animaciones B: las filas de la pestaña nueva suben escalonadas.
                 android.view.ViewGroup page = (android.view.ViewGroup) tabPages[index];
                 View rows = page.getChildCount() == 1 && page.getChildAt(0) instanceof android.view.ViewGroup
@@ -1196,22 +1106,18 @@ public final class SettingsActivity extends Activity {
         for (ProgramReminder reminder : reminders) {
             Button item = new Button(this);
             // Fila del estilo de la Guía, con la campana cyan del recordatorio.
-            item.setBackgroundResource(classicUi
-                    ? R.drawable.classic_focus_button : R.drawable.focus_button);
-            item.setTextColor(getColorStateList(classicUi
-                    ? R.color.classic_focus_button_text : R.color.settings_row_title));
-            int side = Math.round((classicUi ? 14 : 0) * density);
+            item.setBackgroundResource(R.drawable.focus_button);
+            item.setTextColor(getColorStateList(R.color.settings_row_title));
+            int side = Math.round((0) * density);
             item.setPadding(side, 0, side, 0);
-            if (!classicUi) {
-                // Recordatorio: anillo cian sin relleno (DISENO.md).
-                android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-                ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                ring.setStroke(Math.max(1, Math.round(1.5f * density)), 0xFF00B8D9);
-                int size = Math.round(6 * density);
-                ring.setBounds(0, 0, size, size);
-                item.setCompoundDrawablesRelative(ring, null, null, null);
-                item.setCompoundDrawablePadding(Math.round(9 * density));
-            }
+            // Recordatorio: anillo cian sin relleno (DISENO.md).
+            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            ring.setStroke(Math.max(1, Math.round(1.5f * density)), 0xFF00B8D9);
+            int size = Math.round(6 * density);
+            ring.setBounds(0, 0, size, size);
+            item.setCompoundDrawablesRelative(ring, null, null, null);
+            item.setCompoundDrawablePadding(Math.round(9 * density));
             item.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
                     getResources().getDimension(R.dimen.settings_action_text_size));
             item.setAllCaps(false);
@@ -1227,13 +1133,12 @@ public final class SettingsActivity extends Activity {
                 ReminderAlerts.remove(this, reminder.id());
                 refreshReminderList();
             });
-            if (!classicUi) item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
             android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    classicUi ? (int) getResources().getDimension(R.dimen.settings_action_height)
-                            : Math.round(36 * density));
-            params.topMargin = Math.round((classicUi ? 6 : 0) * density);
-            params.bottomMargin = Math.round((classicUi ? 0 : 4) * density);
+                    Math.round(36 * density));
+            params.topMargin = Math.round((0) * density);
+            params.bottomMargin = Math.round((4) * density);
             list.addView(item, params);
         }
         if (focusedIndex >= 0) {
@@ -1289,7 +1194,7 @@ public final class SettingsActivity extends Activity {
             case TAB_GENERAL:
                 return normalizeVolume;
             case TAB_INTERFACE:
-                return findViewById(classicUi ? R.id.ui_style_classic : R.id.ui_style_modern);
+                return findViewById(R.id.channel_keys_standard);
             case TAB_REMINDERS: {
                 LinearLayout list = findViewById(R.id.reminders_list);
                 return list != null && list.getChildCount() > 0
@@ -1333,30 +1238,16 @@ public final class SettingsActivity extends Activity {
         resolverGroupsContainer.removeAllViews();
         resolverGroupSwitches.clear();
 
-        if (!classicUi) {
-            // Una fila por proveedor (0.5.90, mockup aprobado): nombre y, debajo, sus canales.
-            // 38 dp + 4 dp (0.6.09): el usuario prefirió el espacio original entre interruptores.
-            for (ResolverDefinition definition : resolverCatalog.getProviders()) {
-                Switch groupSwitch = createResolverGroupSwitch(definition);
-                LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
-                row.bottomMargin = dp(4);
-                resolverGroupsContainer.addView(groupSwitch, row);
-                resolverGroupSwitches.put(definition.getId(), groupSwitch);
-            }
-            return;
-        }
-        View previous = urlInput2;
+        // Una fila por proveedor (0.5.90, mockup aprobado): nombre y, debajo, sus canales.
+        // 38 dp + 4 dp (0.6.09): el usuario prefirió el espacio original entre interruptores.
         for (ResolverDefinition definition : resolverCatalog.getProviders()) {
             Switch groupSwitch = createResolverGroupSwitch(definition);
-            resolverGroupsContainer.addView(groupSwitch);
+            LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
+            row.bottomMargin = dp(4);
+            resolverGroupsContainer.addView(groupSwitch, row);
             resolverGroupSwitches.put(definition.getId(), groupSwitch);
-            previous.setNextFocusDownId(groupSwitch.getId());
-            groupSwitch.setNextFocusUpId(previous.getId());
-            previous = groupSwitch;
         }
-        previous.setNextFocusDownId(highflyManifestUrlInput.getId());
-        highflyManifestUrlInput.setNextFocusUpId(previous.getId());
     }
 
     private Switch createResolverGroupSwitch(ResolverDefinition definition) {
@@ -1368,48 +1259,32 @@ public final class SettingsActivity extends Activity {
         );
         params.topMargin = dp(7);
         groupSwitch.setLayoutParams(params);
-        groupSwitch.setBackgroundResource(classicUi
-                ? R.drawable.classic_settings_section_card : R.drawable.settings_section_card);
+        groupSwitch.setBackgroundResource(R.drawable.settings_section_card);
         groupSwitch.setFocusable(true);
         groupSwitch.setGravity(Gravity.CENTER_VERTICAL);
-        groupSwitch.setPadding(classicUi ? dp(12) : 0, 0, classicUi ? dp(12) : 0, 0);
+        groupSwitch.setPadding(0, 0, 0, 0);
         groupSwitch.setShowText(false);
         Integer storedCount = resolverGroupCounts.get(definition.getId());
         int channelCount = storedCount == null ? 0 : storedCount;
-        if (classicUi) {
-            groupSwitch.setTextColor(getColor(R.color.white));
-            groupSwitch.setTextSize(
-                    TypedValue.COMPLEX_UNIT_PX,
-                    getResources().getDimension(R.dimen.settings_control_text_size)
-            );
-            groupSwitch.setText(getResources().getQuantityString(
-                    R.plurals.resolver_group_channels,
-                    channelCount,
-                    definition.getDisplayName(),
-                    channelCount
-            ));
-            groupSwitch.setThumbTintList(getColorStateList(R.color.cyan));
-        } else {
-            // Nombre a 11.5 sp y, debajo, «N canales» a 8.5 sp en gris (oscuro con foco).
-            String name = providerDisplayName(definition);
-            String count = getResources().getQuantityString(
-                    R.plurals.resolver_group_count, channelCount, channelCount);
-            android.text.SpannableString text = new android.text.SpannableString(name + "\n" + count);
-            int start = name.length() + 1;
-            text.setSpan(new android.text.style.RelativeSizeSpan(8.5f / 11.5f), start, text.length(), 0);
-            text.setSpan(new android.text.style.ForegroundColorSpan(0), start, text.length(), 0);
-            groupSwitch.setText(text);
-            groupSwitch.setTextColor(getColorStateList(R.color.settings_row_title));
-            groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-            groupSwitch.setLineSpacing(dp(2), 1f);
-            groupSwitch.setThumbResource(R.drawable.settings_switch_thumb);
-            groupSwitch.setTrackResource(R.drawable.settings_switch_track);
-            groupSwitch.setSwitchMinWidth(dp(26));
-            groupSwitch.setThumbTintList(null);
-            groupSwitch.setTrackTintList(null);
-            groupSwitch.setOnFocusChangeListener((view, focused) -> tintProviderCount(groupSwitch, focused));
-            tintProviderCount(groupSwitch, false);
-        }
+        // Nombre a 11.5 sp y, debajo, «N canales» a 8.5 sp en gris (oscuro con foco).
+        String name = providerDisplayName(definition);
+        String count = getResources().getQuantityString(
+                R.plurals.resolver_group_count, channelCount, channelCount);
+        android.text.SpannableString text = new android.text.SpannableString(name + "\n" + count);
+        int start = name.length() + 1;
+        text.setSpan(new android.text.style.RelativeSizeSpan(8.5f / 11.5f), start, text.length(), 0);
+        text.setSpan(new android.text.style.ForegroundColorSpan(0), start, text.length(), 0);
+        groupSwitch.setText(text);
+        groupSwitch.setTextColor(getColorStateList(R.color.settings_row_title));
+        groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        groupSwitch.setLineSpacing(dp(2), 1f);
+        groupSwitch.setThumbResource(R.drawable.settings_switch_thumb);
+        groupSwitch.setTrackResource(R.drawable.settings_switch_track);
+        groupSwitch.setSwitchMinWidth(dp(26));
+        groupSwitch.setThumbTintList(null);
+        groupSwitch.setTrackTintList(null);
+        groupSwitch.setOnFocusChangeListener((view, focused) -> tintProviderCount(groupSwitch, focused));
+        tintProviderCount(groupSwitch, false);
         groupSwitch.setChecked(resolverPreferences.isEnabled(definition));
         return groupSwitch;
     }
@@ -1421,7 +1296,7 @@ public final class SettingsActivity extends Activity {
      */
     private void renderAdultChannels() {
         LinearLayout container = findViewById(R.id.adult_channels_container);
-        if (container == null || classicUi) return;
+        if (container == null) return;
         container.removeAllViews();
         boolean unlocked = AdultChannels.isUnlocked(this);
         View row = settingsActionRow(
@@ -1452,7 +1327,7 @@ public final class SettingsActivity extends Activity {
      * Highfly Premium y Avanzado; izquierda desde esa columna vuelve al primer proveedor.
      */
     private void linkProviderColumns() {
-        if (classicUi || resolverGroupsContainer == null) return;
+        if (resolverGroupsContainer == null) return;
         View target = findViewById(R.id.premium_account_row);
         if (target == null || target.getVisibility() != View.VISIBLE) {
             target = findViewById(R.id.highfly_manifest_url);
@@ -1467,7 +1342,7 @@ public final class SettingsActivity extends Activity {
         }
         if (firstProvider == null) return;
         int[] rightColumn = {R.id.premium_account_row, R.id.premium_region_row,
-                R.id.highfly_manifest_url, R.id.mediaflow_settings_button};
+                R.id.highfly_manifest_url};
         for (int id : rightColumn) {
             View view = findViewById(id);
             if (view != null) view.setNextFocusLeftId(firstProvider.getId());
@@ -1483,7 +1358,7 @@ public final class SettingsActivity extends Activity {
     private void renderHiddenChannels() {
         TextView title = findViewById(R.id.hidden_channels_title);
         LinearLayout container = findViewById(R.id.hidden_channels_container);
-        if (title == null || container == null || classicUi) return;
+        if (title == null || container == null) return;
         java.util.List<ChannelVisibility.Entry> hidden = new ChannelVisibility(this).hiddenEntries();
         container.removeAllViews();
         int visibility = hidden.isEmpty() ? View.GONE : View.VISIBLE;
@@ -1516,7 +1391,7 @@ public final class SettingsActivity extends Activity {
                 int index = container.indexOfChild(view);
                 renderHiddenChannels();
                 View next = container.getChildAt(Math.min(index, container.getChildCount() - 1));
-                if (next == null) next = classicUi ? findViewById(R.id.premium_account_row) : urlInput2;
+                if (next == null) next = urlInput2;
                 if (next != null) next.requestFocus();
             });
             container.addView(row);
@@ -1615,7 +1490,6 @@ public final class SettingsActivity extends Activity {
 
     /** Rebote corto cuando ◀ ▶ ▲ ▼ no tiene a dónde ir: «no hay más hacia allá». */
     private void bumpFocus(int keyCode) {
-        if (classicUi) return;
         View focused = getCurrentFocus();
         float step = 5f * getResources().getDisplayMetrics().density;
         if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT) Motion.bump(focused, -step, 0f);
@@ -2030,7 +1904,7 @@ public final class SettingsActivity extends Activity {
 
     private void refreshSystemLinks() {
         LinearLayout container = findViewById(R.id.system_links_container);
-        if (container == null || classicUi) return;
+        if (container == null) return;
         container.removeAllViews();
         GitHubCredentialStore githubStore = new GitHubCredentialStore(this);
         boolean githubLinked = githubStore.linked();
@@ -2094,10 +1968,8 @@ public final class SettingsActivity extends Activity {
             TextView chip = new TextView(this);
             chip.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
-            chip.setBackgroundResource(classicUi
-                    ? R.drawable.classic_segment_option : R.drawable.segment_option);
-            chip.setTextColor(getColorStateList(classicUi
-                    ? R.color.classic_segment_option_text : R.color.segment_option_text));
+            chip.setBackgroundResource(R.drawable.segment_option);
+            chip.setTextColor(getColorStateList(R.color.segment_option_text));
             chip.setGravity(Gravity.CENTER);
             chip.setIncludeFontPadding(false);
             chip.setPadding(dp(9), 0, dp(9), 0);

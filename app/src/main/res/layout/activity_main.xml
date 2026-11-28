@@ -105,7 +105,7 @@
     <!-- OSD con el lenguaje de la Guía: pantalla completa, degradado abajo a la izquierda,
          logo con tamaño óptico, título grande, descripción, avance y «Después». Los datos
          técnicos van chicos abajo a la derecha. -->
-    <!-- El contenido lo infla MainActivity según el estilo: osd_modern o classic_osd. -->
+    <!-- El contenido (osd_modern) lo infla MainActivity. -->
     <FrameLayout
         android:id="@+id/channel_overlay"
         android:layout_width="match_parent"
@@ -118,19 +118,6 @@
         android:id="@+id/guide_overlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:focusable="false"
-        android:visibility="gone" />
-
-    <!-- Guía clásica (0.5.40): se usa en vez de la moderna si el estilo es clásico. -->
-    <cl.streambox.tv.EpgGuideClassicView
-        android:id="@+id/guide_overlay_classic"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:layout_marginStart="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginTop="24dp"
-        android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="@dimen/channel_overlay_edge_margin"
-        android:background="@drawable/classic_panel_background"
         android:focusable="false"
         android:visibility="gone" />
 

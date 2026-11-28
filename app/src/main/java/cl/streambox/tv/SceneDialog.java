@@ -81,7 +81,7 @@ final class SceneDialog {
                         : android.graphics.Typeface.NORMAL));
     }
 
-    /** Lo mismo para acciones fuera de una escena (aviso de calidad, MediaFlow). */
+    /** Lo mismo para acciones fuera de una escena (aviso de calidad). */
     static void boldWhenFocused(View... views) {
         for (View view : views) {
             if (view == null) continue;

@@ -99,23 +99,19 @@ public final class TvVooQualityTest {
     }
 
     @Test
-    public void sameQualityKeepsTheEditorVersionAndPrefersNoFreeze() throws IOException {
+    public void sameQualityKeepsTheEditorVersion() throws IOException {
         Map<String, List<URI>> links = new HashMap<>();
-        links.put("elegida", Arrays.asList(
-                URI.create("http://1.1.1.1/sunshine/a.m3u8"),
-                URI.create("https://tvvoo.hayd.uk/live/manifest.m3u8?url=x")));
+        links.put("elegida", Collections.singletonList(URI.create("http://1.1.1.1/sunshine/a.m3u8")));
         links.put("hermana", Collections.singletonList(URI.create("http://1.1.1.2/b.m3u8")));
         VideoSampleInfo hd = new VideoSampleInfo(1280, 720, 25, "h264");
         Map<String, VideoSampleInfo> quality = new HashMap<>();
         quality.put("http://1.1.1.1/sunshine/a.m3u8", hd);
-        quality.put("https://tvvoo.hayd.uk/live/manifest.m3u8?url=x", hd);
         quality.put("http://1.1.1.2/b.m3u8", hd);
 
         TvVooFastRace.Result result = run(TvVooFastRace.Mode.PLAY, Arrays.asList("elegida", "hermana"),
                 links, Collections.emptyMap(), quality);
 
         assertEquals("elegida", result.chosen.link.alias);
-        assertTrue(result.chosen.link.noFreeze);
     }
 
     @Test

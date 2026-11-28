@@ -103,8 +103,8 @@ abstract class MainGuide extends MainOverlays {
         }
         // Moderno (0.5.99): la carga del canal no se trasluce detrás de la Guía; desde la 0.6.00
         // tampoco el OSD (se veía tenue bajo la grilla).
-        if (!classicUi && loadingPanel != null) loadingPanel.setAlpha(0f);
-        if (!classicUi) hideOverlay.run();
+        if (loadingPanel != null) loadingPanel.setAlpha(0f);
+        hideOverlay.run();
         mainHandler.removeCallbacks(hideProgrammeDetailWithOverlay);
         hideProgrammeDetail.run();
         mainHandler.removeCallbacks(hideOverlay);
@@ -297,7 +297,7 @@ abstract class MainGuide extends MainOverlays {
                 if (!down) return true;
                 if (guideNavigator.moveRow(-1)) {
                     guideSurface.refresh(System.currentTimeMillis());
-                } else if (event.getRepeatCount() == 0 && guideFilters.size() > 1 && !classicUi) {
+                } else if (event.getRepeatCount() == 0 && guideFilters.size() > 1) {
                     // Arriba desde el primer canal: foco a los filtros de categoría.
                     guideFiltersFocused = true;
                     guideSurface.refresh(System.currentTimeMillis());
@@ -430,33 +430,15 @@ abstract class MainGuide extends MainOverlays {
         refreshReminderIds();
         if (guideView instanceof EpgGuideView) ((EpgGuideView) guideView).invalidateScene();
         guideSurface.refresh(System.currentTimeMillis());
-        if (classicUi) {
-            Toast.makeText(this, added
-                    ? getString(R.string.reminder_added, programme.getTitle(),
-                            ReminderAlerts.when(programme.getStartMillis()))
-                    : getString(R.string.reminder_removed), Toast.LENGTH_SHORT).show();
-        } else {
-            showNotice(NOTICE_REMINDER, R.string.notice_reminder, added
-                    ? getString(R.string.notice_reminder_added, programme.getTitle(),
-                            ReminderAlerts.when(programme.getStartMillis()))
-                    : getString(R.string.notice_reminder_removed), false);
-        }
+        showNotice(NOTICE_REMINDER, R.string.notice_reminder, added
+                ? getString(R.string.notice_reminder_added, programme.getTitle(),
+                        ReminderAlerts.when(programme.getStartMillis()))
+                : getString(R.string.notice_reminder_removed), false);
     }
 
     void showProgrammeDetail() {
         if (channels.isEmpty() || channelIndex < 0 || channelIndex >= channels.size()) return;
-        if (!classicUi) {
-            showOsdDescription();
-            return;
-        }
-        mainHandler.removeCallbacks(hideProgrammeDetailWithOverlay);
-        // El detalle se apoya sobre el OSD: ambos quedan visibles y se cierran juntos.
-        showOverlay(true);
-        // El detalle toma el lugar del bloque del OSD; los datos técnicos siguen visibles.
-        if (osdHero != null) osdHero.setVisibility(View.INVISIBLE);
-        programmeDetailOverlay.setVisibility(View.VISIBLE);
-        updateProgrammeDetail();
-        mainHandler.postDelayed(hideProgrammeDetailWithOverlay, PROGRAMME_DETAIL_TIMEOUT_MS);
+        showOsdDescription();
     }
 
     /** Moderno: OK abre la descripción en el mismo OSD; sin descripción no pasa nada. */

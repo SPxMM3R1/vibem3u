@@ -381,7 +381,7 @@ abstract class MainPlayback extends MainState {
     /**
      * Precarga de vecinos (0.5.85; solo directos desde la 0.6.74): con el canal estable deja
      * abierta la conexión del anterior y del siguiente. Los canales con resolutor
-     * (TvVoo/Vavoo, MediaFlow, Meganoticias…) no se resuelven por adelantado: cada uno son
+     * (TvVoo/Vavoo, Meganoticias…) no se resuelven por adelantado: cada uno son
      * varios segundos de red y CPU que competían con el canal en pantalla, casi siempre se
      * descartaban, y en Vavoo sumaban pedidos desde la misma IP. Pedido del usuario
      * (2026-11-24): «debería ser solo para directos».
@@ -773,10 +773,8 @@ abstract class MainPlayback extends MainState {
     boolean isExpiredTvVooCleanSource() {
         ResolvedPlaybackSource source = currentPlaybackSource;
         if (source == null || !"tvvoo".equalsIgnoreCase(source.getResolverId())) return false;
-        URI uri = source.getPlaybackUri();
-        String host = uri == null || uri.getHost() == null ? "" : uri.getHost();
-        boolean noFreeze = host.endsWith("hayd.uk");
-        return !noFreeze && SystemClock.elapsedRealtime() - currentSourceStartedElapsedRealtime
+        // Todas las fuentes Vavoo son del CDN y vencen (el «NoFreeze» del addon ya no existe).
+        return SystemClock.elapsedRealtime() - currentSourceStartedElapsedRealtime
                 >= TVVOO_CLEAN_LIFETIME_MS;
     }
 
@@ -1078,7 +1076,7 @@ abstract class MainPlayback extends MainState {
             pendingDirectBackupIndex = tvvooBackupActive ? directBackupIndex : -1;
         }
         // A first watchdog/decoder recovery recreates ExoPlayer but keeps the
-        // validated TvVoo/MediaFlow source in the process-only coordinator
+        // validated TvVoo source in the process-only coordinator
         // cache so the new player can attach to it immediately.
         discardCurrentPlaybackSource();
         playbackChannel = null;
@@ -1412,7 +1410,10 @@ abstract class MainPlayback extends MainState {
                 for (ResolvedPlaybackCandidate row : rows) {
                     if (!row.isAvailable() || row.getSource() == null) continue;
                     if (row.getQualityHeight() <= currentHeight) continue;
-                    if (row.getVariantId().equals(current.getVariantId())) continue;
+                    // La misma versión sí cuenta si trae otra copia de más calidad (0.6.77:
+                    // el índice live2 tiene varias copias por nombre, p. ej. Eurosport 2 ES
+                    // en 1080p y en 720p); la altura mayor ya descarta la fuente actual.
+                    if (row.getSource().getPlaybackUri().equals(current.getPlaybackUri())) continue;
                     if (skip.contains(row.getVariantId())) continue;
                     if (best == null || row.getQualityHeight() > best.getQualityHeight()) best = row;
                 }
@@ -1420,11 +1421,8 @@ abstract class MainPlayback extends MainState {
                 if (best != null) {
                     long measureStarted = SystemClock.elapsedRealtime();
                     // Prueba exigente: dos segmentos completos, bien por sobre tiempo real.
-                    HlsStreamValidator.Sustained sustained = new HlsStreamValidator(
-                            new TokenHttpClient(4_000, 10_000)).measureSustained(
-                            best.getSource().getPlaybackUri(),
-                            best.getSource().getRequestHeaders(),
-                            context);
+                    HlsStreamValidator.Sustained sustained = measureSustainedWithRetry(
+                            best.getSource(), context);
                     String timing = " · búsqueda " + scanMs + " ms, prueba "
                             + (SystemClock.elapsedRealtime() - measureStarted) + " ms";
                     if (sustained.speed < QUALITY_UPGRADE_MIN_SPEED) {
@@ -1457,6 +1455,32 @@ abstract class MainPlayback extends MainState {
                 });
             }
         });
+    }
+
+    /**
+     * Prueba de aguante con un reintento (0.6.77): un corte aislado de un nodo de Vavoo no
+     * debe descartar una fuente que acababa de validarse en la búsqueda.
+     */
+    static HlsStreamValidator.Sustained measureSustainedWithRetry(
+            ResolvedPlaybackSource source,
+            ResolutionContext context
+    ) throws java.io.IOException {
+        java.io.IOException last = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (attempt > 0) {
+                context.check();
+                SystemClock.sleep(800L);
+            }
+            try {
+                return new HlsStreamValidator(new TokenHttpClient(4_000, 10_000)).measureSustained(
+                        source.getPlaybackUri(), source.getRequestHeaders(), context);
+            } catch (java.io.IOException error) {
+                Log.i(QUALITY_TAG, "prueba de aguante, intento " + (attempt + 1) + ": "
+                        + error.getClass().getSimpleName());
+                last = error;
+            }
+        }
+        throw last;
     }
 
     boolean showQualityUpgrade(
@@ -1730,8 +1754,8 @@ abstract class MainPlayback extends MainState {
         try {
             mediaSource = mediaSourceFor(channel, source);
         } catch (java.io.IOException error) {
-            // A bad MediaFlow origin/configuration must fail this source
-            // cleanly; never hand an unguarded URL to Media3.
+            // Una fuente que no se puede armar falla limpia; nunca se le entrega a
+            // Media3 una URL sin validar.
             currentPlaybackSource = null;
             activePlaybackSourceRequestId = NO_RESOLUTION_REQUEST;
             handleResolutionFailure(
@@ -1767,7 +1791,7 @@ abstract class MainPlayback extends MainState {
         String userAgent = AppStrings.isBlank(source.getUserAgent())
                 ? PLAYER_USER_AGENT
                 : source.getUserAgent();
-        OkHttpClient playbackClient = MediaFlowPlaybackClient.forSource(source);
+        OkHttpClient playbackClient = SharedHttpClient.get();
         OkHttpDataSource.Factory dataSourceFactory =
                 new OkHttpDataSource.Factory(playbackClient).setUserAgent(userAgent)
                         .setTransferListener(mediaTransferProgress);
@@ -1846,7 +1870,7 @@ abstract class MainPlayback extends MainState {
         setStatus("ERROR", R.color.red);
         codecInfo.setText(PlaybackDiagnosticCode.display(lastPlaybackDiagnosticCode));
         hideLoadingState();
-        if (!classicUi && playbackErrorOverlay != null) {
+        if (playbackErrorOverlay != null) {
             showPlaybackErrorScreen();
             return;
         }

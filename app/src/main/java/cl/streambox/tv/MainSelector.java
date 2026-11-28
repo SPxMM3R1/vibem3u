@@ -109,29 +109,25 @@ abstract class MainSelector extends MainGuide {
         hideProgrammeDetail.run();
         // Moderno: el selector flota a la derecha sin degradado inferior; la información del
         // canal abajo a la izquierda competiría con él, así que se oculta (0.5.95).
-        if (!classicUi) {
-            mainHandler.removeCallbacks(hideOverlay);
-            hideOverlay.run();
-        }
+        mainHandler.removeCallbacks(hideOverlay);
+        hideOverlay.run();
         sourceSelectorTitle.setText(getString(R.string.source_selector_title));
         // Moderno: «CALIDAD · 036 · TVN», con número y nombre como el OSD (0.6.22).
         minimalChannelLabel = String.format(Locale.ROOT, "%03d",
                 publishedPlaybackCatalog.numberFor(playbackChannel, channelIndex + 1))
                 + " · " + playbackChannel.getName();
-        sourceSelectorChannel.setText(classicUi ? playbackChannel.getName() : minimalChannelLabel);
+        sourceSelectorChannel.setText(minimalChannelLabel);
         sourceSelectorOverlay.setVisibility(View.VISIBLE);
-        if (!classicUi) {
-            // Animaciones B: la franja sube desde abajo con resorte.
-            Motion.enter(findViewById(R.id.source_selector_panel), 0, dp(28f));
-        }
+        // Animaciones B: la franja sube desde abajo con resorte.
+        Motion.enter(findViewById(R.id.source_selector_panel), 0, dp(28f));
         // Moderno: «Cargando…» o «Buffer insuficiente» suben a la zona libre, sobre la franja
         // del selector, en vez de quedar debajo de su texto (0.6.22: antes iba a la izquierda).
-        if (!classicUi && loadingPanel != null) {
+        if (loadingPanel != null) {
             View panel = findViewById(R.id.source_selector_panel);
             int height = panel != null && panel.getHeight() > 0 ? panel.getHeight() : dp(170);
             loadingPanel.setTranslationY(-height / 2f);
         }
-        sourceSelectorFixedHint = !classicUi && resolver instanceof TvVooStreamResolver;
+        sourceSelectorFixedHint = resolver instanceof TvVooStreamResolver;
         minimalFocusActions = false;
         minimalFocusOpening = true;
         if (resolver != null && supportsSourceSelector(resolver)) {
@@ -141,11 +137,11 @@ abstract class MainSelector extends MainGuide {
             // Antes reservaba 5 filas vacías y el panel se encogía al cargar.
             List<TvVooStreamResolver.PlannedVersion> planned = sourceSelectorFixedHint
                     ? ((TvVooStreamResolver) resolver).plannedVersions(versionsChannel) : null;
-            if (sourceSelectorFixedHint && minimalSelector()) {
+            if (sourceSelectorFixedHint) {
                 renderProviderPlaceholders(planned);
             } else if (planned != null && !planned.isEmpty()) {
                 renderSourcePlaceholders(planned);
-            } else if (!classicUi) {
+            } else {
                 renderLoadingPlaceholder(providerLabel(resolver));
             }
         } else {
@@ -155,13 +151,8 @@ abstract class MainSelector extends MainGuide {
 
     /** TvVoo moderno: el subtítulo no cambia y las filas no se mueven mientras carga. */
     boolean sourceSelectorFixedHint;
-    static final int SOURCE_ROW_HEIGHT_DP = 42;
-    /** Calidades agrupadas bajo su fuente (0.5.90): una sola línea, algo más bajas. */
-    static final int SOURCE_QUALITY_ROW_HEIGHT_DP = 32;
     /** Acciones de «Este canal»: van después de las opciones en sourceCandidateViews. */
     final List<Runnable> sourceActionRunnables = new ArrayList<>();
-    static final int SOURCE_ROW_GAP_DP = 4;
-    static final int SOURCE_ROWS_VISIBLE = 5;
 
     // ------------------------------------------------------------------------------------
     // Selector moderno minimalista (0.5.95; escenario abajo desde la 0.6.22): texto flotante
@@ -177,9 +168,6 @@ abstract class MainSelector extends MainGuide {
     final List<Integer> minimalItemLine = new ArrayList<>();
     int minimalLineCount;
 
-    boolean minimalSelector() {
-        return !classicUi;
-    }
 
     void beginMinimalSelector() {
         sourceSelectorOptions.removeAllViews();
@@ -2258,55 +2246,22 @@ abstract class MainSelector extends MainGuide {
     /** Una fila por versión conocida, con «Probando…», en el mismo lugar que tendrá al final. */
     void renderSourcePlaceholders(List<TvVooStreamResolver.PlannedVersion> versions) {
         if (versions == null || versions.isEmpty() || !isSourceSelectorVisible()) return;
-        if (minimalSelector()) {
-            List<String> names = new ArrayList<>();
-            List<Boolean> preferred = new ArrayList<>();
-            for (TvVooStreamResolver.PlannedVersion version : versions) {
-                names.add(version.name);
-                preferred.add(version.preferred);
-            }
-            renderMinimalPlaceholders(names, preferred, getString(R.string.source_selector_testing_versions));
-            return;
+        List<String> names = new ArrayList<>();
+        List<Boolean> preferred = new ArrayList<>();
+        for (TvVooStreamResolver.PlannedVersion version : versions) {
+            names.add(version.name);
+            preferred.add(version.preferred);
         }
-        sourceSelectorOptions.removeAllViews();
-        sourceCandidateViews.clear();
-        sourceActionRunnables.clear();
-        sourceSelectorStatus.setText(R.string.source_selector_versions_hint);
-        for (int index = 0; index < versions.size(); index++) {
-            TvVooStreamResolver.PlannedVersion version = versions.get(index);
-            View row = sceneRow(version.name, getString(R.string.source_selector_consulting_row), "—",
-                    getString(R.string.source_selector_testing), false, true, version.preferred);
-            sourceSelectorOptions.addView(row, sourceRowParams(index));
-            sourceCandidateViews.add(row);
-        }
-        addChannelActionRows();
-        fitSourceSelectorList(versions.size());
-        sourceCandidateFocusIndex = 0;
-        sourceCandidateViews.get(0).requestFocus();
+        renderMinimalPlaceholders(names, preferred, getString(R.string.source_selector_testing_versions));
     }
 
     /** Highfly y otros: una fila «Consultando…» del proveedor y las acciones del canal. */
     void renderLoadingPlaceholder(String provider) {
         if (!isSourceSelectorVisible() || sourceCandidateTask == null) return;
-        if (minimalSelector()) {
-            renderMinimalPlaceholders(
-                    java.util.Collections.singletonList(getString(R.string.source_selector_provider_signal, provider)),
-                    java.util.Collections.singletonList(false),
-                    getString(R.string.source_selector_catalog_of, provider));
-            return;
-        }
-        sourceSelectorOptions.removeAllViews();
-        sourceCandidateViews.clear();
-        sourceActionRunnables.clear();
-        View row = sceneRow(getString(R.string.source_selector_provider_signal, provider),
-                getString(R.string.source_selector_consulting_row), "",
-                getString(R.string.source_selector_testing), false, true, false);
-        sourceSelectorOptions.addView(row, sourceRowParams(0));
-        sourceCandidateViews.add(row);
-        addChannelActionRows();
-        fitSourceSelectorList(sourceCandidateViews.size());
-        sourceCandidateFocusIndex = 0;
-        row.requestFocus();
+        renderMinimalPlaceholders(
+                java.util.Collections.singletonList(getString(R.string.source_selector_provider_signal, provider)),
+                java.util.Collections.singletonList(false),
+                getString(R.string.source_selector_catalog_of, provider));
     }
 
     static String providerLabel(StreamResolver resolver) {
@@ -2316,13 +2271,6 @@ abstract class MainSelector extends MainGuide {
         return AppStrings.isBlank(id) ? "" : id;
     }
 
-    LinearLayout.LayoutParams sourceRowParams(int index) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(SOURCE_ROW_HEIGHT_DP));
-        params.setMargins(0, index == 0 ? 0 : dp(SOURCE_ROW_GAP_DP), 0, 0);
-        return params;
-    }
-
     /**
      * La lista mide lo que ocupa de verdad (rótulos «Calidades de…» y «Este canal»
      * incluidos), hasta el alto de 5 filas; más, se desplaza. Antes contaba 42 dp por fila
@@ -2330,77 +2278,13 @@ abstract class MainSelector extends MainGuide {
      */
     void fitSourceSelectorList(int ignoredRows) {
         View scroll = findViewById(R.id.source_selector_scroll);
-        if (scroll == null || classicUi) return;
-        if (minimalSelector()) {
-            ViewGroup.LayoutParams wrap = scroll.getLayoutParams();
-            wrap.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-            scroll.setLayoutParams(wrap);
-            scroll.setVerticalFadingEdgeEnabled(false);
-            View hint = findViewById(R.id.source_selector_more_hint);
-            if (hint != null) hint.setVisibility(View.GONE);
-            return;
-        }
-        int max = dp(SOURCE_ROWS_VISIBLE * SOURCE_ROW_HEIGHT_DP + (SOURCE_ROWS_VISIBLE - 1) * SOURCE_ROW_GAP_DP);
-        int width = scroll.getWidth();
-        if (width <= 0) {
-            View panel = findViewById(R.id.source_selector_panel);
-            int panelWidth = panel != null && panel.getWidth() > 0 ? panel.getWidth()
-                    : panel != null ? panel.getLayoutParams().width : dp(560);
-            width = panelWidth - (panel != null ? panel.getPaddingLeft() + panel.getPaddingRight() : 0);
-        }
-        sourceSelectorOptions.measure(
-                View.MeasureSpec.makeMeasureSpec(Math.max(1, width), View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        ViewGroup.LayoutParams params = scroll.getLayoutParams();
-        params.height = Math.max(dp(SOURCE_ROW_HEIGHT_DP), Math.min(max, sourceSelectorOptions.getMeasuredHeight()));
-        scroll.setLayoutParams(params);
-        scroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> refreshSourceSelectorMoreHint());
-        // Tras el próximo layout (0.5.94): la fila enfocada al abrir quedaba bajo el difuminado
-        // y la pista «Mueve el control…» se calculaba antes de medir y no aparecía.
-        scroll.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                scroll.getViewTreeObserver().removeOnPreDrawListener(this);
-                revealFocusedSourceRow(scroll);
-                refreshSourceSelectorMoreHint();
-                return true;
-            }
-        });
-    }
-
-    /** Deja la fila enfocada entera a la vista, fuera de los bordes difuminados. */
-    void revealFocusedSourceRow(View scroll) {
-        View focused = scroll.findFocus();
-        if (!(scroll instanceof ViewGroup) || focused == null || focused == scroll) return;
-        android.graphics.Rect rect = new android.graphics.Rect();
-        focused.getDrawingRect(rect);
-        ((ViewGroup) scroll).offsetDescendantRectToMyCoords(focused, rect);
-        int fade = scroll.getVerticalFadingEdgeLength();
-        int top = scroll.getScrollY();
-        int bottom = top + scroll.getHeight();
-        if (rect.bottom > bottom - fade) {
-            scroll.scrollTo(0, rect.bottom - scroll.getHeight() + fade);
-        } else if (top > 0 && rect.top < top + fade) {
-            scroll.scrollTo(0, Math.max(0, rect.top - fade));
-        }
-    }
-
-    /**
-     * Degradado y pista «hay más opciones» mientras la lista pueda bajar. Al llegar al final se
-     * ocultan: el degradado taparía la última fila. En clásico no se muestran (0.5.82).
-     */
-    void refreshSourceSelectorMoreHint() {
-        View scroll = findViewById(R.id.source_selector_scroll);
-        View fade = findViewById(R.id.source_selector_more_fade);
-        TextView hint = findViewById(R.id.source_selector_more_hint);
-        if (scroll == null || hint == null) return;
-        // El difuminado ya no es una vista con color encima (sobre video claro se veía como una
-        // banda sólida, 0.5.94): es el borde nativo del ScrollView, que vuelve transparentes las
-        // filas y solo aparece del lado hacia donde queda contenido.
-        if (fade != null) fade.setVisibility(View.GONE);
-        scroll.setVerticalFadingEdgeEnabled(!classicUi);
-        scroll.setFadingEdgeLength(dp(42));
-        hint.setVisibility(!classicUi && scroll.canScrollVertically(1) ? View.VISIBLE : View.GONE);
+        if (scroll == null) return;
+        ViewGroup.LayoutParams wrap = scroll.getLayoutParams();
+        wrap.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        scroll.setLayoutParams(wrap);
+        scroll.setVerticalFadingEdgeEnabled(false);
+        View hint = findViewById(R.id.source_selector_more_hint);
+        if (hint != null) hint.setVisibility(View.GONE);
     }
 
     static boolean supportsSourceSelector(StreamResolver resolver) {
@@ -2567,7 +2451,7 @@ abstract class MainSelector extends MainGuide {
             if (principalByState && "direct-principal".equals(candidate.getVariantId())) current = true;
             playbackOptions.add(PlaybackOption.source(candidate, current));
         }
-        if (minimalSelector() && playbackChannel != null) appendQualityOptions(playbackChannel);
+        if (playbackChannel != null) appendQualityOptions(playbackChannel);
         int available = 0;
         for (ResolvedPlaybackCandidate candidate : sourceCandidates) {
             if (candidate.isAvailable()) available++;
@@ -2579,110 +2463,6 @@ abstract class MainSelector extends MainGuide {
                 : getString(R.string.source_selector_ready_count, available)
                 : getString(R.string.source_selector_versions_count, available,
                         sourceCandidates.size()));
-    }
-
-    /** Fila «escena» del selector: nombre (+ «PRINCIPAL»), detalle, calidad y estado. */
-    View sceneOptionRow(PlaybackOption option) {
-        ResolvedPlaybackCandidate candidate = option.sourceCandidate;
-        boolean available = candidate == null || candidate.isAvailable();
-        String stateText = option.selected ? getString(R.string.source_selector_in_use)
-                : available ? getString(R.string.source_selector_available)
-                : getString(R.string.source_selector_no_signal);
-        return sceneRow(option.label, option.detail,
-                candidate == null ? "" : candidate.getQuality(), stateText,
-                option.selected, available, candidate != null && candidate.isPreferred());
-    }
-
-    View sceneRow(String label, String detailText, String qualityText, String stateText,
-                          boolean selected, boolean available, boolean preferred) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundResource(R.drawable.scene_row);
-        row.setPadding(dp(13), dp(7), dp(13), dp(7));
-        row.setMinimumHeight(dp(42));
-        row.setFocusable(true);
-        row.setFocusableInTouchMode(true);
-        if (!available) row.setAlpha(0.42f);
-
-        LinearLayout text = new LinearLayout(this);
-        text.setOrientation(LinearLayout.VERTICAL);
-        text.setDuplicateParentStateEnabled(true);
-        LinearLayout titleLine = new LinearLayout(this);
-        titleLine.setOrientation(LinearLayout.HORIZONTAL);
-        titleLine.setGravity(Gravity.CENTER_VERTICAL);
-        titleLine.setDuplicateParentStateEnabled(true);
-        TextView title = new TextView(this);
-        title.setText(label);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        title.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
-                android.graphics.Typeface.NORMAL));
-        title.setTextColor(getColorStateList(R.color.scene_row_title));
-        title.setIncludeFontPadding(false);
-        title.setSingleLine(true);
-        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setDuplicateParentStateEnabled(true);
-        titleLine.addView(title);
-        if (preferred) {
-            TextView badge = new TextView(this);
-            badge.setText(R.string.source_selector_your_version);
-            badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7.5f);
-            badge.setLetterSpacing(0.08f);
-            badge.setTextColor(getColorStateList(R.color.scene_row_detail));
-            badge.setBackgroundResource(R.drawable.scene_badge);
-            badge.setPadding(dp(5), dp(1), dp(5), dp(1));
-            badge.setIncludeFontPadding(false);
-            badge.setDuplicateParentStateEnabled(true);
-            LinearLayout.LayoutParams badgeParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            badgeParams.setMarginStart(dp(6));
-            titleLine.addView(badge, badgeParams);
-        }
-        text.addView(titleLine);
-        if (!AppStrings.isBlank(detailText)) {
-            TextView detail = new TextView(this);
-            detail.setText(detailText);
-            detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-            detail.setTextColor(getColorStateList(R.color.scene_row_detail));
-            detail.setIncludeFontPadding(false);
-            detail.setSingleLine(true);
-            detail.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            detail.setDuplicateParentStateEnabled(true);
-            LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            detailParams.topMargin = dp(3);
-            text.addView(detail, detailParams);
-        }
-        row.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        if (!AppStrings.isBlank(qualityText)) {
-            TextView quality = new TextView(this);
-            quality.setText(qualityText);
-            quality.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-            quality.setTextColor(getColorStateList(R.color.scene_row_title));
-            quality.setIncludeFontPadding(false);
-            quality.setDuplicateParentStateEnabled(true);
-            LinearLayout.LayoutParams qualityParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            qualityParams.setMarginStart(dp(10));
-            row.addView(quality, qualityParams);
-        }
-
-        if (AppStrings.isBlank(stateText)) return row;
-        TextView state = new TextView(this);
-        state.setText(stateText);
-        state.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
-        // Con foco la fila es blanca: el chip pasa a tonos oscuros para leerse (0.5.92).
-        state.setTextColor(getColorStateList(selected ? R.color.scene_chip_text_ok : R.color.scene_chip_text));
-        state.setBackgroundResource(selected ? R.drawable.scene_chip_ok : R.drawable.scene_chip);
-        state.setDuplicateParentStateEnabled(true);
-        state.setPadding(dp(7), dp(3), dp(7), dp(3));
-        state.setIncludeFontPadding(false);
-        LinearLayout.LayoutParams stateParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        stateParams.setMarginStart(dp(10));
-        row.addView(state, stateParams);
-        return row;
     }
 
     void renderDirectQualitySelector(Channel channel) {
@@ -2712,7 +2492,7 @@ abstract class MainSelector extends MainGuide {
             }
         }
         List<VideoTrackOption> qualities = appendQualityOptions(channel);
-        if (playbackOptions.isEmpty() && !classicUi) {
+        if (playbackOptions.isEmpty()) {
             renderPlaybackOptions(getString(R.string.source_selector_no_options));
             return;
         }
@@ -2784,7 +2564,7 @@ abstract class MainSelector extends MainGuide {
                 ? Collections.emptyList()
                 : collectVideoTrackOptions(player.getCurrentTracks());
         VideoTrackOption selected = selectedQualityOption(channel, qualities);
-        if (!classicUi) qualities = onePerHeight(qualities, selected);
+        qualities = onePerHeight(qualities, selected);
         if (qualities.size() > 1) {
             boolean automatic = playbackPreferences != null
                     && playbackPreferences.isAutomaticQuality(channel);
@@ -2841,118 +2621,7 @@ abstract class MainSelector extends MainGuide {
     }
 
     void renderPlaybackOptions(String status) {
-        if (minimalSelector()) {
-            renderMinimalOptions(status);
-            return;
-        }
-        sourceSelectorOptions.removeAllViews();
-        sourceCandidateViews.clear();
-        sourceActionRunnables.clear();
-        sourceSelectorCloseFocused = false;
-        // Calidades bajo su fuente (0.5.90): con fuentes arriba, las calidades van con sangría,
-        // una línea a la izquierda y el rótulo «Calidades de <fuente en uso>».
-        boolean groupQualities = false;
-        String inUseSource = "";
-        boolean anySource = false;
-        boolean anyQuality = false;
-        for (PlaybackOption option : playbackOptions) {
-            if (option.sourceCandidate != null) {
-                anySource = true;
-                if (option.selected) inUseSource = option.label;
-            } else {
-                anyQuality = true;
-            }
-        }
-        // Siempre que haya calidades (0.5.91): también en canales de una sola señal, sin fuentes arriba.
-        groupQualities = !classicUi && anyQuality;
-        LinearLayout qualityGroup = null;
-        for (int index = 0; index < playbackOptions.size(); index++) {
-            final int candidateIndex = index;
-            PlaybackOption playbackOption = playbackOptions.get(index);
-            if (!classicUi) {
-                boolean grouped = groupQualities && playbackOption.sourceCandidate == null;
-                if (grouped && qualityGroup == null) {
-                    qualityGroup = sourceQualityGroup(inUseSource);
-                    LinearLayout.LayoutParams groupParams = new LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                    groupParams.setMargins(0, dp(SOURCE_ROW_GAP_DP), 0, 0);
-                    sourceSelectorOptions.addView((View) qualityGroup.getParent(), groupParams);
-                }
-                View row = sceneOptionRow(playbackOption);
-                row.setOnFocusChangeListener((view, focused) -> {
-                    if (focused) {
-                        sourceCandidateFocusIndex = candidateIndex;
-                        sourceSelectorCloseFocused = false;
-                    }
-                });
-                row.setOnClickListener(view -> selectPlaybackOption(candidateIndex));
-                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT
-                );
-                rowParams.setMargins(0, index == 0 ? 0 : dp(SOURCE_ROW_GAP_DP), 0, 0);
-                rowParams.height = dp(grouped ? SOURCE_QUALITY_ROW_HEIGHT_DP : SOURCE_ROW_HEIGHT_DP);
-                if (grouped) qualityGroup.addView(row, rowParams);
-                else sourceSelectorOptions.addView(row, rowParams);
-                sourceCandidateViews.add(row);
-                continue;
-            }
-            TextView option = new TextView(this);
-            String detail = playbackOption.detail;
-            String label = (playbackOption.selected ? "✓ " : "") + playbackOption.label;
-            option.setText(AppStrings.isBlank(detail) ? label : label + "\n" + detail);
-            option.setTextColor(getColorStateList(classicUi
-                    ? R.color.classic_focus_option_text : R.color.focus_option_text));
-            option.setTextSize(
-                    TypedValue.COMPLEX_UNIT_PX,
-                    getResources().getDimension(R.dimen.settings_control_text_size)
-            );
-            option.setGravity(Gravity.CENTER_VERTICAL);
-            option.setIncludeFontPadding(false);
-            option.setLineSpacing(0f, 0.95f);
-            // Moderno: fila con velo cyan; clásico: botón plano de 0.5.40.
-            option.setBackgroundResource(classicUi
-                    ? R.drawable.classic_focus_button : R.drawable.settings_section_card);
-            option.setPadding(dp(14), dp(6), dp(14), dp(6));
-            option.setFocusable(true);
-            option.setFocusableInTouchMode(true);
-            option.setMinHeight(dp(44));
-            option.setOnFocusChangeListener((view, focused) -> {
-                if (focused) {
-                    sourceCandidateFocusIndex = candidateIndex;
-                    sourceSelectorCloseFocused = false;
-                }
-            });
-            option.setOnClickListener(view -> selectPlaybackOption(candidateIndex));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            params.setMargins(0, index == 0 ? 0 : dp(5), 0, 0);
-            sourceSelectorOptions.addView(option, params);
-            sourceCandidateViews.add(option);
-        }
-        if (!classicUi) addChannelActionRows();
-        sourceSelectorStatus.setText(status);
-        if (!classicUi) fitSourceSelectorList(sourceCandidateViews.size());
-        if (!sourceCandidateViews.isEmpty()) {
-            // El foco parte en la fila en uso, si la hay.
-            int focusIndex = 0;
-            for (int index = 0; index < playbackOptions.size(); index++) {
-                if (playbackOptions.get(index).selected) {
-                    focusIndex = index;
-                    break;
-                }
-            }
-            sourceCandidateFocusIndex = Math.min(focusIndex, sourceCandidateViews.size() - 1);
-            sourceCandidateViews.get(sourceCandidateFocusIndex).requestFocus();
-            View last = sourceCandidateViews.get(sourceCandidateViews.size() - 1);
-            last.setNextFocusDownId(sourceSelectorCloseButton.getId());
-            sourceSelectorCloseButton.setNextFocusUpId(last.getId());
-        } else {
-            sourceSelectorCloseFocused = true;
-            sourceSelectorCloseButton.requestFocus();
-        }
+        renderMinimalOptions(status);
     }
     void moveSourceSelectorFocus(int delta) {
         if (!isSourceSelectorVisible()) return;
@@ -2990,92 +2659,13 @@ abstract class MainSelector extends MainGuide {
         }
     }
 
-    /** Contenedor de calidades con sangría: línea a la izquierda, rótulo y filas (0.5.90). */
-    LinearLayout sourceQualityGroup(String sourceLabel) {
-        LinearLayout outer = new LinearLayout(this);
-        outer.setOrientation(LinearLayout.HORIZONTAL);
-        outer.setPadding(dp(9), 0, 0, 0);
-        View guide = new View(this);
-        guide.setBackgroundColor(0x73FFFFFF);
-        LinearLayout.LayoutParams guideParams = new LinearLayout.LayoutParams(
-                dp(1), LinearLayout.LayoutParams.MATCH_PARENT);
-        guideParams.setMarginEnd(dp(10));
-        guideParams.bottomMargin = dp(6);
-        outer.addView(guide, guideParams);
-        LinearLayout column = new LinearLayout(this);
-        column.setOrientation(LinearLayout.VERTICAL);
-        TextView header = sourceSectionHeader(AppStrings.isBlank(sourceLabel)
-                ? getString(R.string.source_selector_qualities_title)
-                : getString(R.string.source_selector_qualities_of, sourceLabel));
-        column.addView(header);
-        outer.addView(column, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        return column;
-    }
-
-    TextView sourceSectionHeader(String text) {
-        TextView header = new TextView(this);
-        header.setText(text.toUpperCase(Locale.forLanguageTag("es-CL")));
-        header.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
-        header.setLetterSpacing(0.1f);
-        header.setTextColor(getColor(R.color.osd_muted));
-        header.setIncludeFontPadding(false);
-        header.setPadding(0, dp(4), 0, dp(4));
-        return header;
-    }
-
-    /**
-     * «Este canal» al final del selector (0.5.90): ocultar en esta TV o enviar a la papelera de
-     * Lista M3U. Sus filas siguen a las opciones en {@link #sourceCandidateViews}.
-     */
-    void addChannelActionRows() {
-        Channel channel = playbackChannel != null ? playbackChannel
-                : channels.isEmpty() ? null : channels.get(Math.max(0, Math.min(channelIndex, channels.size() - 1)));
-        if (channel == null) return;
-        TextView header = sourceSectionHeader(getString(R.string.channel_actions_title));
-        LinearLayout.LayoutParams headerParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        headerParams.topMargin = dp(12);
-        sourceSelectorOptions.addView(header, headerParams);
-        addChannelActionRow(getString(R.string.channel_hide_title), getString(R.string.channel_hide_detail),
-                false, () -> hideChannelOnThisTv(channel));
-        addChannelActionRow(getString(R.string.channel_trash_title), getString(R.string.channel_trash_detail),
-                true, () -> confirmTrashChannel(channel));
-    }
-
-    void addChannelActionRow(String title, String detail, boolean danger, Runnable action) {
-        View row = sceneRow(title, detail, "›", "", false, true, false);
-        if (danger) {
-            TextView titleView = (TextView) ((ViewGroup) ((ViewGroup) ((ViewGroup) row).getChildAt(0))
-                    .getChildAt(0)).getChildAt(0);
-            titleView.setTextColor(getColorStateList(R.color.channel_trash_title));
-        }
-        final int rowIndex = sourceCandidateViews.size();
-        row.setOnFocusChangeListener((view, focused) -> {
-            if (focused) {
-                sourceCandidateFocusIndex = rowIndex;
-                sourceSelectorCloseFocused = false;
-            }
-        });
-        row.setOnClickListener(view -> action.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(SOURCE_ROW_HEIGHT_DP));
-        params.setMargins(0, dp(SOURCE_ROW_GAP_DP), 0, 0);
-        sourceSelectorOptions.addView(row, params);
-        sourceCandidateViews.add(row);
-        sourceActionRunnables.add(action);
-    }
-
     void hideChannelOnThisTv(Channel channel) {
         String key = PublishedPlaybackCatalog.editorRowKey(channel);
         if (AppStrings.isBlank(key)) key = "m3u:" + PlaybackPreferences.channelIdentity(channel);
         channelVisibility.hide(key, channel.getName(), System.currentTimeMillis());
         closePlaybackSourceSelector();
-        if (classicUi) {
-            Toast.makeText(this, getString(R.string.channel_hidden_toast, channel.getName()), Toast.LENGTH_SHORT).show();
-        } else {
-            showNotice(NOTICE_OK, R.string.notice_this_tv,
-                    getString(R.string.notice_channel_hidden, channel.getName()), false);
-        }
+        showNotice(NOTICE_OK, R.string.notice_this_tv,
+                getString(R.string.notice_channel_hidden, channel.getName()), false);
         reapplyChannelList();
     }
 
