@@ -76,6 +76,8 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   primera copia de cada versión; la búsqueda de calidad y el selector piden todas. `TvVooFastRace`
   abre con la versión del editor o la primera aceptada. Enlaces del CDN (IP o dominio rotativo,
   `/sunshine/`) por HTTP, se guardan 8 min; conservar el esquema que entrega el proveedor.
+  `VavooLive2Store` guarda en disco solo datos públicos (id live2 por versión, 24 h; índice
+  reducido): nunca URL resueltas ni tokens. Nada de `String.replaceAll` por entrada del índice.
 - Highfly abre primero el enlace de `data/highfly-live.json`; Premium va antes que la gratuita y
   un 401/403 de Premium no se reintenta.
 - `ResolverCatalog` rechaza todo el catálogo si un host no está en su lista permitida: agregar el

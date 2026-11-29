@@ -5,8 +5,14 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.82** (`versionCode` 291), tag `v0.6.82`. La app se actualiza sola desde GitHub Releases.
+- **0.6.83** (`versionCode` 292), tag `v0.6.83`. La app se actualiza sola desde GitHub Releases.
 - Contenido reciente que conviene conocer:
+  - 0.6.83: Vavoo abre rápido en frío. Guarda en disco el id live2 de cada versión (abre sin
+    índice) y el índice reducido ya normalizado; las expresiones se compilan una vez; si un
+    dominio de `/live/resolve` no contesta en 0,8 s se pregunta al siguiente a la vez. Emulador,
+    DAZN F1 tras abrir la app: de 15 s a 3,1 s para resolver (18 → 5,9 s hasta la imagen); solo
+    con índice en disco 5,0 s; id guardado muerto 5,6 s; primera vez tras instalar 9,2 s. Con la
+    app abierta sigue en ~3 s (pedir enlace + lista + 32 KB, en serie).
   - 0.6.82: al zapear, el cuadro con el canal nuevo en el OSD se dibuja antes de guardar el
     canal y armar la fuente; los logos quedan subidos a la GPU desde el hilo de fondo. Se quitó
     la sombra difusa que aparecía arriba a la izquierda del OSD (la sombra del reloj se ubicaba
@@ -46,8 +52,6 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
-- Guardar el índice `live2` de Vavoo en disco: la primera apertura Vavoo tras abrir la app tarda
-  ~14 s en el emulador (baja 1,4 MB); las siguientes 2–3 s.
 - En pausa por decisión del usuario: mascotas (Pixi y Ghosty) y animación de inicio.
 
 ## Entorno

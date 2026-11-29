@@ -31,7 +31,31 @@ final class VavooSessionClient {
     private static final Set<String> LIVE2_HOSTS = setOf("vavoo.to", "voltop.net", "vavoo.net");
     private static final Set<String> V2_HOSTS = setOf("voltop.net", "vavoo.net", "kool.to", "geil.to");
     private static final int MAX_LIVE2_INDEX_BYTES = 8 * 1024 * 1024;
+    /** Índice «fresco»: se usa sin más. */
     private static final long LIVE2_REUSE_MS = 60 * 60 * 1000L;
+    /**
+     * Índice viejo pero usable (0.6.83): se abre con él y se renueva en segundo plano. Si
+     * ninguna copia suya resuelve, se baja el índice nuevo y se prueba una vez más.
+     */
+    private static final long LIVE2_STALE_MS = 24L * 60L * 60L * 1000L;
+    /**
+     * Si un dominio no contesta en este tiempo se le pregunta al siguiente a la vez (0.6.83).
+     * Medición 2026-11-29: /live/resolve contesta en ~1 s; antes un dominio lento retenía la
+     * apertura hasta su timeout antes de probar el siguiente.
+     */
+    static final long HEDGE_DELAY_MS = 800L;
+    /** Dominio de /live/resolve que contestó primero la última vez: se le pregunta primero. */
+    private static volatile int preferredV2Base = 0;
+    private static final java.util.concurrent.ThreadPoolExecutor WORKERS =
+            // Sin cola: un pedido colgado no debe dejar esperando a la consulta de respaldo.
+            // Los hilos se crean al pedirlos y mueren a los 30 s sin uso.
+            new java.util.concurrent.ThreadPoolExecutor(0, 32, 30, java.util.concurrent.TimeUnit.SECONDS,
+                    new java.util.concurrent.SynchronousQueue<>(), runnable -> {
+                        Thread thread = new Thread(runnable, "vibem3u-vavoo");
+                        thread.setDaemon(true);
+                        thread.setPriority(Thread.NORM_PRIORITY - 1);
+                        return thread;
+                    });
     private static final java.util.regex.Pattern PLAY3_ID =
             java.util.regex.Pattern.compile("/live2/play3/(\\d+)");
     private static final java.util.regex.Pattern COPY_SUFFIX =
@@ -47,8 +71,10 @@ final class VavooSessionClient {
     // aperturas. Es el índice público y una marca de tiempo, nada secreto.
     private static final Object LIVE2_LOCK = new Object();
     private static final Object LIVE2_DOWNLOAD_LOCK = new Object();
+    private static final Object LIVE2_DISK_LOCK = new Object();
     private static List<CatalogEntry> live2Entries;
     private static long live2LoadedAt;
+    private static boolean live2Refreshing;
 
     VavooSessionClient(ResolverDefinition definition) {
         this(definition, new TokenHttpClient());
@@ -80,6 +106,13 @@ final class VavooSessionClient {
      * (comprobado otra vez el 2026-11-28). Cada búsqueda la intentaba primero y perdía
      * segundos antes de llegar aquí.</p>
      *
+     * <p>Orden (0.6.83, pedido «que abran rápido y con pocos recursos»):</p>
+     * <ol>
+     *   <li>ids guardados de la versión ({@link VavooLive2Store}): sin índice;</li>
+     *   <li>índice en memoria o en disco, aunque tenga horas (se renueva en segundo plano);</li>
+     *   <li>si ninguna copia del índice viejo resuelve, el índice recién bajado.</li>
+     * </ol>
+     *
      * <p>Si {@code sink} devuelve {@code false} se siguen resolviendo las demás copias (el
      * índice trae varias por nombre, a veces de distinta calidad); la búsqueda de calidad
      * las necesita todas. Con alguna copia entregada no se lanza error aunque otras fallen.</p>
@@ -98,59 +131,226 @@ final class VavooSessionClient {
                 ? ResolutionProgressListener.NONE
                 : listener;
         deadline.check();
+        int maximum = definition.getIntConfig("maxResolveCandidates", 8, 1, 12);
+        VavooLive2Store store = VavooLive2Store.active();
+        // El atajo es por versión: solo cuando se resuelve un alias exacto (TvVoo).
+        String learnKey = store != null && exactAliasOnly && aliases != null && aliases.size() == 1
+                ? VavooLive2Store.aliasKey(aliases.get(0))
+                : "";
+        IOException firstError = null;
+
+        if (!learnKey.isEmpty()) {
+            List<String> remembered = store.ids(learnKey, System.currentTimeMillis());
+            if (!remembered.isEmpty()) {
+                progress.onProgress(ResolutionProgress.of(
+                        ResolutionStage.CATALOG_MATCHING,
+                        "live2 · ids guardados=" + remembered.size()
+                ));
+                Attempt attempt = resolveIds(channel, remembered, maximum, progress, deadline, sink);
+                if (attempt.winner != null) store.promoteId(learnKey, attempt.winner);
+                if (attempt.finished) return true;
+                if (attempt.delivered > 0) return false;
+                // Ninguno sirvió: la versión cambió de id. Se busca en el índice.
+                store.forgetIds(learnKey);
+                firstError = attempt.error;
+            }
+        }
+
         progress.onProgress(ResolutionProgress.of(
                 ResolutionStage.CATALOG_REQUEST,
                 "Índice live2 de Vavoo"
         ));
-        List<CatalogEntry> entries = live2Index(deadline);
-        List<CatalogEntry> matches = rankedMatches(channel, aliases, entries);
+        Live2Snapshot snapshot = live2Index(deadline, false);
+        List<CatalogEntry> matches = rankedMatches(channel, aliases, snapshot.entries);
+        Attempt attempt = attemptMatches(channel, matches, snapshot, maximum, progress, deadline, sink);
+        if (attempt.delivered == 0 && !snapshot.downloadedNow
+                && System.currentTimeMillis() - snapshot.loadedAt >= LIVE2_REUSE_MS) {
+            // Índice viejo: puede que el canal haya cambiado de id. Una vez más con el nuevo.
+            if (attempt.error != null && firstError == null) firstError = attempt.error;
+            snapshot = live2Index(deadline, true);
+            matches = rankedMatches(channel, aliases, snapshot.entries);
+            attempt = attemptMatches(channel, matches, snapshot, maximum, progress, deadline, sink);
+        }
+        if (attempt.delivered > 0 && !learnKey.isEmpty()) {
+            List<String> learned = new ArrayList<>();
+            if (attempt.winner != null) learned.add(attempt.winner);
+            for (CatalogEntry match : matches) {
+                if (learned.size() >= maximum) break;
+                if (!learned.contains(match.id)) learned.add(match.id);
+            }
+            store.rememberIds(learnKey, learned, System.currentTimeMillis());
+        }
+        if (attempt.finished) return true;
+        if (attempt.delivered > 0) return false;
+        if (matches.isEmpty()) throw new IOException("El canal no aparece en el índice live2.");
+        throw new IOException("Vavoo no entregó una fuente reproducible.",
+                attempt.error != null ? attempt.error : firstError);
+    }
+
+    private Attempt attemptMatches(
+            Channel channel,
+            List<CatalogEntry> matches,
+            Live2Snapshot snapshot,
+            int maximum,
+            ResolutionProgressListener progress,
+            ResolutionDeadline deadline,
+            CandidateSink sink
+    ) throws IOException {
         progress.onProgress(ResolutionProgress.of(
                 ResolutionStage.CATALOG_MATCHING,
-                "live2 · coincidencias=" + matches.size() + " de " + entries.size()
+                "live2 · coincidencias=" + matches.size() + " de " + snapshot.entries.size()
         ));
-        if (matches.isEmpty()) throw new IOException("El canal no aparece en el índice live2.");
-        int maximum = definition.getIntConfig("maxResolveCandidates", 8, 1, 12);
+        if (matches.isEmpty()) return new Attempt();
+        List<String> ids = new ArrayList<>();
+        for (CatalogEntry match : matches) ids.add(match.id);
+        return resolveIds(channel, ids, maximum, progress, deadline, sink);
+    }
+
+    /** Resuelve las copias en orden y las entrega al {@code sink}. */
+    private Attempt resolveIds(
+            Channel channel,
+            List<String> ids,
+            int maximum,
+            ResolutionProgressListener progress,
+            ResolutionDeadline deadline,
+            CandidateSink sink
+    ) throws IOException {
+        Attempt attempt = new Attempt();
         int attempted = 0;
-        int delivered = 0;
-        IOException firstError = null;
-        for (CatalogEntry match : matches) {
+        int total = Math.min(ids.size(), maximum);
+        for (String id : ids) {
             if (attempted++ >= maximum) break;
             deadline.check();
             progress.onProgress(ResolutionProgress.counted(
                     ResolutionStage.SOURCE_REQUEST,
                     attempted,
-                    Math.min(matches.size(), maximum),
-                    "live2 · resolución " + attempted + " · id=" + match.id
+                    total,
+                    "live2 · resolución " + attempted + " · id=" + id
             ));
             try {
-                URI candidate = resolveLive2(match.id, deadline);
+                URI candidate = resolveLive2(id, deadline);
                 if (candidate == null) continue;
-                delivered++;
-                if (sink.onCandidate(candidate, match.id)) {
-                    rememberWinningIdentity(channel, match.id);
-                    return true;
+                attempt.delivered++;
+                if (attempt.winner == null) attempt.winner = id;
+                if (sink.onCandidate(candidate, id)) {
+                    attempt.winner = id;
+                    attempt.finished = true;
+                    rememberWinningIdentity(channel, id);
+                    return attempt;
                 }
             } catch (IOException error) {
-                if (firstError == null) firstError = error;
+                if (attempt.error == null) attempt.error = error;
             }
         }
-        if (delivered > 0) return false;
-        throw new IOException("Vavoo no entregó una fuente reproducible.", firstError);
+        return attempt;
     }
 
-    private List<CatalogEntry> live2Index(ResolutionDeadline deadline) throws IOException {
+    private static final class Attempt {
+        int delivered;
+        boolean finished;
+        String winner;
+        IOException error;
+    }
+
+    static final class Live2Snapshot {
+        final List<CatalogEntry> entries;
+        final long loadedAt;
+        /** Bajado de la red durante esta búsqueda (no vale la pena volver a bajarlo). */
+        final boolean downloadedNow;
+
+        Live2Snapshot(List<CatalogEntry> entries, long loadedAt, boolean downloadedNow) {
+            this.entries = entries;
+            this.loadedAt = loadedAt;
+            this.downloadedNow = downloadedNow;
+        }
+    }
+
+    /**
+     * Índice live2: memoria, si no disco, si no red. Uno de menos de una hora se usa tal cual;
+     * uno de menos de un día también, y se renueva en segundo plano. {@code forceNetwork}
+     * baja uno nuevo (salvo que otro hilo lo haya bajado mientras se esperaba).
+     */
+    private Live2Snapshot live2Index(ResolutionDeadline deadline, boolean forceNetwork) throws IOException {
+        Live2Snapshot snapshot = memorySnapshot();
+        if (snapshot == null) snapshot = diskSnapshot();
+        if (!forceNetwork && snapshot != null) {
+            long age = System.currentTimeMillis() - snapshot.loadedAt;
+            if (age >= 0 && age < LIVE2_REUSE_MS) return snapshot;
+            if (age >= 0 && age < LIVE2_STALE_MS) {
+                refreshInBackground();
+                return snapshot;
+            }
+        }
+        long seen = snapshot == null ? 0L : snapshot.loadedAt;
         // Un solo hilo baja el índice (~1,4 MB); los alias en paralelo esperan y lo reutilizan.
         synchronized (LIVE2_DOWNLOAD_LOCK) {
-            return live2IndexLocked(deadline);
+            Live2Snapshot again = memorySnapshot();
+            if (again != null && again.loadedAt > seen
+                    && System.currentTimeMillis() - again.loadedAt < LIVE2_REUSE_MS) {
+                return new Live2Snapshot(again.entries, again.loadedAt, true);
+            }
+            return downloadLive2(deadline);
         }
     }
 
-    private List<CatalogEntry> live2IndexLocked(ResolutionDeadline deadline) throws IOException {
+    private static Live2Snapshot memorySnapshot() {
         synchronized (LIVE2_LOCK) {
-            if (live2Entries != null && System.currentTimeMillis() - live2LoadedAt < LIVE2_REUSE_MS) {
-                return live2Entries;
+            return live2Entries == null ? null : new Live2Snapshot(live2Entries, live2LoadedAt, false);
+        }
+    }
+
+    /** Índice del disco; un solo hilo lo lee y los demás lo toman de memoria. */
+    private static Live2Snapshot diskSnapshot() {
+        VavooLive2Store store = VavooLive2Store.active();
+        if (store == null) return null;
+        synchronized (LIVE2_DISK_LOCK) {
+            Live2Snapshot loaded = memorySnapshot();
+            if (loaded != null) return loaded;
+            VavooLive2Store.Snapshot disk = store.readIndex();
+            if (disk == null) return null;
+            synchronized (LIVE2_LOCK) {
+                if (live2Entries == null) {
+                    live2Entries = disk.entries;
+                    live2LoadedAt = disk.loadedAt;
+                }
+                return new Live2Snapshot(live2Entries, live2LoadedAt, false);
             }
         }
+    }
+
+    private void refreshInBackground() {
+        synchronized (LIVE2_LOCK) {
+            if (live2Refreshing) return;
+            live2Refreshing = true;
+        }
+        try {
+            WORKERS.execute(() -> {
+                ResolutionDeadline budget = new ResolutionDeadline(20_000);
+                try (ResolutionContext.Scope ignored = new ResolutionContext(20_000).activate()) {
+                    synchronized (LIVE2_DOWNLOAD_LOCK) {
+                        Live2Snapshot current = memorySnapshot();
+                        if (current == null
+                                || System.currentTimeMillis() - current.loadedAt >= LIVE2_REUSE_MS) {
+                            downloadLive2(budget);
+                        }
+                    }
+                } catch (IOException | RuntimeException ignored) {
+                    // Se usa el índice viejo; la próxima apertura lo intentará de nuevo.
+                } finally {
+                    synchronized (LIVE2_LOCK) {
+                        live2Refreshing = false;
+                    }
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException error) {
+            synchronized (LIVE2_LOCK) {
+                live2Refreshing = false;
+            }
+        }
+    }
+
+    /** Llamar con {@code LIVE2_DOWNLOAD_LOCK} tomado. */
+    private Live2Snapshot downloadLive2(ResolutionDeadline deadline) throws IOException {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("User-Agent", "VAVOO/2.6");
         headers.put("Accept", "application/json");
@@ -164,11 +364,20 @@ final class VavooSessionClient {
                 List<CatalogEntry> parsed = parseLive2(new String(body, StandardCharsets.UTF_8));
                 if (parsed.isEmpty()) continue;
                 List<CatalogEntry> immutable = Collections.unmodifiableList(parsed);
+                long now = System.currentTimeMillis();
                 synchronized (LIVE2_LOCK) {
                     live2Entries = immutable;
-                    live2LoadedAt = System.currentTimeMillis();
+                    live2LoadedAt = now;
                 }
-                return immutable;
+                VavooLive2Store store = VavooLive2Store.active();
+                if (store != null) {
+                    try {
+                        WORKERS.execute(() -> store.writeIndex(immutable, now));
+                    } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                        // Solo se pierde la copia en disco.
+                    }
+                }
+                return new Live2Snapshot(immutable, now, true);
             } catch (IOException error) {
                 failure = error;
             }
@@ -179,11 +388,9 @@ final class VavooSessionClient {
     /**
      * Entradas play3 del índice, sin el sufijo « (n)» del nombre.
      *
-     * <p>Se recorre el array objeto por objeto en vez de construir un
-     * {@code JSONArray} completo. El índice real ronda 1,4 MB y 9.500
-     * entradas; el árbol JSON completo se sumaba a la lista final y podía
-     * provocar GC intenso en una TV de 2 GB. Aquí el árbol solo contiene un
-     * objeto a la vez.</p>
+     * <p>Lectura directa de los campos {@code url}, {@code name} y {@code group} de cada objeto
+     * (0.6.83). Antes se armaba un {@code JSONObject} por cada una de las ~10.000 entradas, y
+     * antes aún el árbol completo; en una TV de 2 GB eso era CPU y GC al abrir.</p>
      */
     static List<CatalogEntry> parseLive2(String text) throws IOException {
         if (text == null) throw new IOException("Índice live2 vacío.");
@@ -193,59 +400,130 @@ final class VavooSessionClient {
             throw new IOException("Índice live2 inválido.");
         }
         List<CatalogEntry> result = new ArrayList<>();
-        int index = arrayStart + 1;
         int end = source.length() - 1;
-        try {
-            while (index < end) {
-                while (index < end
-                        && (Character.isWhitespace(source.charAt(index))
-                        || source.charAt(index) == ',')) {
-                    index++;
+        int[] cursor = {arrayStart + 1};
+        while (true) {
+            skipSeparators(source, cursor, end);
+            if (cursor[0] >= end) break;
+            if (source.charAt(cursor[0]) != '{') throw new IOException("Índice live2 inválido.");
+            cursor[0]++;
+            String url = "";
+            String name = "";
+            String group = "";
+            while (true) {
+                skipSeparators(source, cursor, end);
+                if (cursor[0] >= end) throw new IOException("Índice live2 inválido.");
+                char current = source.charAt(cursor[0]);
+                if (current == '}') {
+                    cursor[0]++;
+                    break;
                 }
-                if (index >= end) break;
-                if (source.charAt(index) != '{') {
-                    throw new JSONException("objeto live2 esperado");
+                if (current != '"') throw new IOException("Índice live2 inválido.");
+                String key = readJsonString(source, cursor, end);
+                skipWhitespace(source, cursor, end);
+                if (cursor[0] >= end || source.charAt(cursor[0]) != ':') {
+                    throw new IOException("Índice live2 inválido.");
                 }
-                int objectStart = index;
-                int depth = 0;
-                boolean inString = false;
-                boolean escaped = false;
-                for (; index < end; index++) {
-                    char current = source.charAt(index);
-                    if (inString) {
-                        if (escaped) escaped = false;
-                        else if (current == '\\') escaped = true;
-                        else if (current == '"') inString = false;
-                    } else if (current == '"') {
-                        inString = true;
-                    } else if (current == '{') {
-                        depth++;
-                    } else if (current == '}') {
-                        depth--;
-                        if (depth == 0) {
-                            index++;
-                            break;
-                        }
-                    }
+                cursor[0]++;
+                skipWhitespace(source, cursor, end);
+                if (cursor[0] < end && source.charAt(cursor[0]) == '"') {
+                    String value = readJsonString(source, cursor, end);
+                    if ("url".equals(key)) url = value;
+                    else if ("name".equals(key)) name = value;
+                    else if ("group".equals(key)) group = value;
+                } else {
+                    skipJsonValue(source, cursor, end);
                 }
-                if (depth != 0) throw new JSONException("objeto live2 incompleto");
-                JSONObject item = new JSONObject(source.substring(objectStart, index));
-                java.util.regex.Matcher matcher = PLAY3_ID.matcher(item.optString("url", ""));
-                if (!matcher.find()) continue;
-                String name = COPY_SUFFIX.matcher(item.optString("name", ""))
-                        .replaceFirst("")
-                        .trim();
-                String group = item.optString("group", "").trim();
-                if (AppStrings.isBlank(name)) continue;
-                result.add(new CatalogEntry(matcher.group(1), name, baseCountry(group), group));
             }
-            return result;
-        } catch (JSONException error) {
-            throw new IOException("Índice live2 inválido.", error);
+            java.util.regex.Matcher matcher = PLAY3_ID.matcher(url);
+            if (!matcher.find()) continue;
+            String cleanName = COPY_SUFFIX.matcher(name).replaceFirst("").trim();
+            if (AppStrings.isBlank(cleanName)) continue;
+            String cleanGroup = group.trim();
+            result.add(new CatalogEntry(matcher.group(1), cleanName, baseCountry(cleanGroup), cleanGroup));
+        }
+        return result;
+    }
+
+    private static void skipWhitespace(String source, int[] cursor, int end) {
+        while (cursor[0] < end && Character.isWhitespace(source.charAt(cursor[0]))) cursor[0]++;
+    }
+
+    private static void skipSeparators(String source, int[] cursor, int end) {
+        while (cursor[0] < end
+                && (Character.isWhitespace(source.charAt(cursor[0])) || source.charAt(cursor[0]) == ',')) {
+            cursor[0]++;
         }
     }
 
-    /** Libera el índice estático cuando Android avisa de presión de memoria. */
+    /** Lee una cadena JSON que empieza en el cursor (en la comilla) y deja el cursor después. */
+    private static String readJsonString(String source, int[] cursor, int end) throws IOException {
+        int index = cursor[0] + 1;
+        StringBuilder value = null;
+        int runStart = index;
+        while (index < end) {
+            char current = source.charAt(index);
+            if (current == '"') {
+                cursor[0] = index + 1;
+                if (value == null) return source.substring(runStart, index);
+                return value.append(source, runStart, index).toString();
+            }
+            if (current != '\\') {
+                index++;
+                continue;
+            }
+            if (value == null) value = new StringBuilder();
+            value.append(source, runStart, index);
+            if (index + 1 >= end) break;
+            char escape = source.charAt(index + 1);
+            index += 2;
+            switch (escape) {
+                case 'n': value.append('\n'); break;
+                case 't': value.append('\t'); break;
+                case 'r': value.append('\r'); break;
+                case 'b': value.append('\b'); break;
+                case 'f': value.append('\f'); break;
+                case 'u':
+                    if (index + 4 > end) throw new IOException("Índice live2 inválido.");
+                    try {
+                        value.append((char) Integer.parseInt(source.substring(index, index + 4), 16));
+                    } catch (NumberFormatException error) {
+                        throw new IOException("Índice live2 inválido.", error);
+                    }
+                    index += 4;
+                    break;
+                default: value.append(escape); break;
+            }
+            runStart = index;
+        }
+        throw new IOException("Índice live2 inválido.");
+    }
+
+    /** Salta un valor que no es cadena (número, literal u objeto/array anidado). */
+    private static void skipJsonValue(String source, int[] cursor, int end) throws IOException {
+        int depth = 0;
+        while (cursor[0] < end) {
+            char current = source.charAt(cursor[0]);
+            if (current == '"') {
+                readJsonString(source, cursor, end);
+                continue;
+            }
+            if (current == '{' || current == '[') depth++;
+            else if (current == '}' || current == ']') {
+                if (depth == 0) return;
+                depth--;
+            } else if (current == ',' && depth == 0) {
+                return;
+            }
+            cursor[0]++;
+        }
+        throw new IOException("Índice live2 inválido.");
+    }
+
+    /**
+     * Libera el índice en memoria cuando Android avisa de presión de memoria. La copia en
+     * disco y los ids guardados quedan: la próxima apertura no vuelve a la red por esto.
+     */
     static void clearMemoryCaches() {
         synchronized (LIVE2_LOCK) {
             live2Entries = null;
@@ -253,36 +531,125 @@ final class VavooSessionClient {
         }
     }
 
+    /** Solo pruebas: vuelve al primer dominio de /live/resolve. */
+    static void resetPreferredBaseForTests() {
+        preferredV2Base = 0;
+    }
+
+    /**
+     * Pide el enlace de una copia. Empieza por el dominio que contestó primero la última vez;
+     * si no contesta en {@link #HEDGE_DELAY_MS} (o falla), se pregunta al siguiente a la vez y
+     * gana el primero que entregue una URL válida. Los demás se cancelan.
+     */
     private URI resolveLive2(String id, ResolutionDeadline deadline) throws IOException {
         if (!id.matches("\\d{1,20}")) throw new IOException("Id live2 inválido.");
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("User-Agent", "MediaHubMX/2");
         headers.put("Accept", "application/json");
+        int count = V2_BASES.length;
+        int first = Math.floorMod(preferredV2Base, count);
+        ResolutionContext parent = ResolutionContext.current();
+        java.util.concurrent.ExecutorCompletionService<Hedge> done =
+                new java.util.concurrent.ExecutorCompletionService<>(WORKERS);
+        List<ResolutionContext> children = new ArrayList<>();
+        int launched = 0;
+        int finished = 0;
         IOException failure = null;
-        for (String base : V2_BASES) {
-            deadline.check();
-            try {
+        try {
+            launched = launchResolve(done, children, parent, deadline, id, headers, (first + launched) % count, launched);
+            while (finished < launched) {
+                deadline.check();
+                long wait = launched < count
+                        ? Math.min(HEDGE_DELAY_MS, deadline.remainingMillis())
+                        : deadline.remainingMillis();
+                java.util.concurrent.Future<Hedge> next =
+                        done.poll(Math.max(1L, wait), java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (next == null) {
+                    if (launched < count) {
+                        launched = launchResolve(done, children, parent, deadline, id, headers,
+                                (first + launched) % count, launched);
+                    }
+                    continue;
+                }
+                finished++;
+                Hedge result = next.get();
+                if (result.uri != null) {
+                    preferredV2Base = result.base;
+                    return result.uri;
+                }
+                if (failure == null) failure = result.error;
+                if (launched < count) {
+                    launched = launchResolve(done, children, parent, deadline, id, headers,
+                            (first + launched) % count, launched);
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Solicitud cancelada.", interrupted);
+        } catch (java.util.concurrent.ExecutionException error) {
+            throw new IOException("No se pudo completar la solicitud Vavoo.", error.getCause());
+        } finally {
+            for (ResolutionContext child : children) child.cancel();
+        }
+        throw new IOException("La vía live2 no resolvió el canal.", failure);
+    }
+
+    private int launchResolve(
+            java.util.concurrent.ExecutorCompletionService<Hedge> done,
+            List<ResolutionContext> children,
+            ResolutionContext parent,
+            ResolutionDeadline deadline,
+            String id,
+            Map<String, String> headers,
+            int baseIndex,
+            int launched
+    ) throws IOException {
+        deadline.check();
+        long remaining = Math.max(1L, deadline.remainingMillis());
+        ResolutionContext context = parent == null ? new ResolutionContext(remaining) : parent.child(remaining);
+        children.add(context);
+        String base = V2_BASES[baseIndex];
+        java.util.concurrent.Callable<Hedge> task = () -> {
+            try (ResolutionContext.Scope ignored = context.activate()) {
+                context.check();
                 String url = base + "/live/resolve?url="
                         + java.net.URLEncoder.encode(base + "/live/play/" + id, StandardCharsets.UTF_8.name());
-                byte[] body = withDeadline(deadline, () -> httpClient.getPublicOnHosts(
-                        url, headers, MAX_RESOLVE_BYTES, null, V2_HOSTS).getBody());
+                byte[] body = httpClient.getPublicOnHosts(
+                        url, headers, MAX_RESOLVE_BYTES, null, V2_HOSTS).getBody();
                 JSONObject object = new JSONObject(new String(body, StandardCharsets.UTF_8).trim());
                 String candidate = object.optString("url", "").trim();
                 URI uri = AppStrings.isBlank(candidate) ? null : URI.create(candidate);
                 if (uri != null && uri.getHost() != null
                         && ("https".equalsIgnoreCase(uri.getScheme())
                         || "http".equalsIgnoreCase(uri.getScheme()))) {
-                    return uri;
+                    return new Hedge(baseIndex, uri, null);
                 }
+                return new Hedge(baseIndex, null, new IOException("Vavoo no entregó un enlace."));
             } catch (IOException error) {
-                failure = error;
-            } catch (JSONException | IllegalArgumentException error) {
-                failure = new IOException("Vavoo devolvió una fuente inválida.", error);
+                return new Hedge(baseIndex, null, error);
+            } catch (Exception error) {
+                return new Hedge(baseIndex, null, new IOException("Vavoo devolvió una fuente inválida.", error));
             }
+        };
+        try {
+            done.submit(task);
+        } catch (java.util.concurrent.RejectedExecutionException error) {
+            throw new IOException("Sin hilos libres para consultar Vavoo.", error);
         }
-        throw new IOException("La vía live2 no resolvió el canal.", failure);
+        return launched + 1;
     }
 
+    private static final class Hedge {
+        final int base;
+        final URI uri;
+        final IOException error;
+
+        Hedge(int base, URI uri, IOException error) {
+            this.base = base;
+            this.uri = uri;
+            this.error = error;
+        }
+    }
     void clear() {
         synchronized (stateLock) {
             winningIdentityByChannel.clear();
@@ -438,7 +805,7 @@ final class VavooSessionClient {
                 attribute(channel, "x-resolver-number")
         );
         if (AppStrings.isBlank(declaredNumber)) declaredNumber = extractNumber(name);
-        return declaredNumber.replaceAll("[^0-9]", "");
+        return digitsOnly(declaredNumber);
     }
 
     /** Package-visible for resolver contract tests; uses the same production rule. */
@@ -454,7 +821,7 @@ final class VavooSessionClient {
         String declaredNumber = channelNumber == null ? "" : channelNumber.trim();
         if (AppStrings.isBlank(declaredNumber)) declaredNumber = extractNumber(channelName);
         return AppStrings.isBlank(declaredNumber)
-                || declaredNumber.replaceAll("[^0-9]", "")
+                || digitsOnly(declaredNumber)
                 .equals(extractNumber(candidateName));
     }
 
@@ -545,7 +912,7 @@ final class VavooSessionClient {
                 : channel.getName().trim().toLowerCase(Locale.ROOT));
     }
 
-    private static String baseCountry(String group) {
+    static String baseCountry(String group) {
         if (group == null) return "";
         String result = group.trim();
         for (String separator : new String[]{"➾", "⟾", "->", "→", "»", "›"}) {
@@ -555,29 +922,68 @@ final class VavooSessionClient {
         return result;
     }
 
+    /*
+     * Expresiones compiladas una sola vez (0.6.83). Antes {@code String.replaceAll} compilaba
+     * cada una en cada llamada: ~10.000 entradas × 2 nombres × 5 expresiones al preparar el
+     * índice, ~11 s en el emulador recién abierto (medido: 14 s para resolver DAZN F1 con el
+     * índice ya en disco).
+     */
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
+    private static final java.util.regex.Pattern SOURCE_SUFFIX =
+            java.util.regex.Pattern.compile("(?i)\\s*\\.[bcs]\\s*$");
+    private static final java.util.regex.Pattern RELAXED_GROUP =
+            java.util.regex.Pattern.compile("(?i)\\([^)]*(backup|local|event)[^)]*\\)");
+    private static final java.util.regex.Pattern RELAXED_WORDS =
+            java.util.regex.Pattern.compile("(?i)\\b(fhd|uhd|hd|sd|hevc|h265|raw|4k|backup|local)\\b");
+    private static final java.util.regex.Pattern NON_ALNUM = java.util.regex.Pattern.compile("[^a-z0-9]+");
+    private static final java.util.regex.Pattern NON_DIGIT = java.util.regex.Pattern.compile("[^0-9]");
+    private static final java.util.regex.Pattern FIRST_NUMBER =
+            java.util.regex.Pattern.compile("(?:^|\\D)(\\d+)(?:\\D|$)");
+    /** Pocos países distintos en el índice: se normalizan una vez. */
+    private static final java.util.concurrent.ConcurrentHashMap<String, String> COUNTRY_KEYS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    static String digitsOnly(String value) {
+        return value == null ? "" : NON_DIGIT.matcher(value).replaceAll("");
+    }
+
     private static String normalizedName(String value, boolean relaxed) {
         if (value == null) return "";
-        String result = Normalizer.normalize(value, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}+", "")
-                .replaceAll("(?i)\\s*\\.[bcs]\\s*$", "")
-                .toLowerCase(Locale.ROOT);
+        // En ASCII la forma NFD es la misma y no hay marcas: se evita Normalizer.
+        String result = isAscii(value)
+                ? value
+                : MARKS.matcher(Normalizer.normalize(value, Normalizer.Form.NFD)).replaceAll("");
+        result = SOURCE_SUFFIX.matcher(result).replaceAll("").toLowerCase(Locale.ROOT);
         if (relaxed) {
-            result = result
-                    .replaceAll("(?i)\\([^)]*(backup|local|event)[^)]*\\)", " ")
-                    .replaceAll("(?i)\\b(fhd|uhd|hd|sd|hevc|h265|raw|4k|backup|local)\\b", " ");
+            result = RELAXED_GROUP.matcher(result).replaceAll(" ");
+            result = RELAXED_WORDS.matcher(result).replaceAll(" ");
         }
-        return result.replaceAll("[^a-z0-9]+", "").trim();
+        return NON_ALNUM.matcher(result).replaceAll("").trim();
+    }
+
+    private static boolean isAscii(String value) {
+        for (int index = 0; index < value.length(); index++) {
+            if (value.charAt(index) > 127) return false;
+        }
+        return true;
     }
 
     private static String extractNumber(String value) {
         if (value == null) return "";
-        java.util.regex.Matcher matcher = java.util.regex.Pattern
-                .compile("(?:^|\\D)(\\d+)(?:\\D|$)")
-                .matcher(value);
+        java.util.regex.Matcher matcher = FIRST_NUMBER.matcher(value);
         return matcher.find() ? matcher.group(1) : "";
     }
 
     private static String countryKey(String value) {
+        if (value == null) return "";
+        String cached = COUNTRY_KEYS.get(value);
+        if (cached != null) return cached;
+        String computed = computeCountryKey(value);
+        if (COUNTRY_KEYS.size() < 512) COUNTRY_KEYS.put(value, computed);
+        return computed;
+    }
+
+    private static String computeCountryKey(String value) {
         String key = normalizedName(value, false);
         return switch (key) {
             case "uk", "gb", "greatbritain", "unitedkingdom" -> "unitedkingdom";
@@ -636,7 +1042,7 @@ final class VavooSessionClient {
             this.country = country == null ? "" : countryKey(country);
             this.number = number == null || AppStrings.isBlank(number)
                     ? extractNumber(name)
-                    : number.replaceAll("[^0-9]", "");
+                    : digitsOnly(number);
             this.countryDeclared = !AppStrings.isBlank(this.country);
             this.numberDeclared = !AppStrings.isBlank(this.number);
         }
@@ -664,6 +1070,21 @@ final class VavooSessionClient {
         final String number;
         final boolean backupOrLocal;
         final boolean hd;
+
+        /** Entrada del disco con los campos ya calculados ({@link VavooLive2Store}). */
+        CatalogEntry(String id, String name, String country, String group, String exactName,
+                String relaxedName, String countryKey, String number, boolean backupOrLocal, boolean hd) {
+            this.id = id;
+            this.name = name;
+            this.country = country;
+            this.group = group;
+            this.exactName = exactName;
+            this.relaxedName = relaxedName;
+            this.countryKey = countryKey;
+            this.number = number;
+            this.backupOrLocal = backupOrLocal;
+            this.hd = hd;
+        }
 
         CatalogEntry(String id, String name, String country, String group) {
             this.id = id;

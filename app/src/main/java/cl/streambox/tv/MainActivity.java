@@ -117,6 +117,8 @@ public final class MainActivity extends MainSelector {
         // Install the process-local alias learning store before any resolver
         // can be used. It persists aliases only, never resolved URLs/tokens.
         new TvVooSourceHistory(this);
+        // Ids live2 e índice reducido de Vavoo en disco (públicos; sin URL firmadas ni tokens).
+        VavooLive2Store.install(new VavooLive2Store(getFilesDir()));
         // Deja disponible el token Premium cifrado para el resolutor de Highfly.
         HighflyPremiumCredentialStore.getInstance(this);
         reloadResolverRegistry();

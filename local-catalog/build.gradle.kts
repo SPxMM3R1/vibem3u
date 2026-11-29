@@ -52,6 +52,7 @@ val resolverFiles = listOf(
     "TvVooSourceHistory.java",
     "TvVooStreamResolver.java",
     "VavooSessionClient.java",
+    "VavooLive2Store.java",
     "VideoSampleInfo.java",
 )
 
