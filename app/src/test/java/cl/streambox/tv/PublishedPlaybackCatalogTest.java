@@ -195,6 +195,23 @@ public final class PublishedPlaybackCatalogTest {
     }
 
     @Test
+    public void publishedLogoWinsOverPlaylistTvgLogo() throws Exception {
+        String edited = document().replace(
+                "\"order\":1,\"number\":10,\"state\":\"active\"",
+                "\"order\":1,\"number\":10,\"state\":\"active\","
+                        + "\"logoPath\":\"logos/old-tvn.png\","
+                        + "\"logoOverride\":\"logos/wordmark-tvn.png\"");
+        PublishedPlaybackCatalog catalog = PublishedPlaybackCatalog.parse(edited);
+        Channel tvn = new Channel("TVN", URI.create("https://example.org/tvn.m3u8"),
+                URI.create("https://example.org/m3u-tvn.png"), "Nacionales",
+                Collections.singletonMap("tvg-id", "0104"));
+
+        Channel played = catalog.applyToPlayback(Collections.singletonList(tvn)).get(0);
+
+        assertTrue(played.getLogoUri().toString().endsWith("logos/wordmark-tvn.png"));
+    }
+
+    @Test
     public void rejectsUnsafeCustomDisplayName() throws Exception {
         assertInvalid(document().replace(
                 "\"name\":\"TVN\"",

@@ -54,6 +54,42 @@ final class LogoFit {
             Collections.synchronizedMap(new WeakHashMap<>());
     private static final Map<String, Float> USER_SCALES = new ConcurrentHashMap<>();
     /**
+     * Logos monocromáticos oscuros (por ejemplo el wordmark negro de Discovery): sobre el video
+     * y el OSD oscuro se ven negros sobre negro. Se detectan una vez y se dibujan en blanco.
+     */
+    private static final Map<Bitmap, Boolean> DARK_INK =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** ¿El logo es casi todo tinta oscura y sin color (un wordmark negro)? */
+    static boolean isDarkMonochrome(Bitmap bitmap) {
+        if (bitmap == null || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return false;
+        Boolean cached = DARK_INK.get(bitmap);
+        if (cached != null) return cached;
+        int ink = 0;
+        int dark = 0;
+        int chromaMax = 0;
+        int stepX = Math.max(1, bitmap.getWidth() / 40);
+        int stepY = Math.max(1, bitmap.getHeight() / 40);
+        for (int y = 0; y < bitmap.getHeight(); y += stepY) {
+            for (int x = 0; x < bitmap.getWidth(); x += stepX) {
+                int pixel = bitmap.getPixel(x, y);
+                if ((pixel >>> 24) < 48) continue;
+                int red = (pixel >> 16) & 0xFF;
+                int green = (pixel >> 8) & 0xFF;
+                int blue = pixel & 0xFF;
+                int chroma = Math.max(red, Math.max(green, blue))
+                        - Math.min(red, Math.min(green, blue));
+                if (chroma > chromaMax) chromaMax = chroma;
+                int luminance = (red * 299 + green * 587 + blue * 114) / 1000;
+                ink++;
+                if (luminance < 72) dark++;
+            }
+        }
+        boolean result = ink >= 8 && dark * 10 >= ink * 9 && chromaMax < 40;
+        DARK_INK.put(bitmap, result);
+        return result;
+    }
+    /**
      * Familias exactas (0.6.19): «espn.svg», «espn-2.png»… comparten lienzo y marca y solo
      * cambia el número. Se recortan al lienzo completo (las esquinas llevan un punto casi
      * transparente) y la tinta se mide solo en la marca común (la parte izquierda), así
@@ -97,8 +133,7 @@ final class LogoFit {
     }
 
     /** Recorte {izquierda, arriba, derecha, abajo} (exclusivo) sin bordes transparentes, o null. */
-    static int[] opaqueBounds(int[] argb, int width, int height) {
-        return opaqueBounds(argb, width, height, ALPHA_THRESHOLD);
+    static int[] opaqueBounds(int[] argb, int width, int height) {        return opaqueBounds(argb, width, height, ALPHA_THRESHOLD);
     }
 
     static int[] opaqueBounds(int[] argb, int width, int height, int alphaThreshold) {

@@ -232,6 +232,10 @@ final class PublishedPlaybackCatalog {
             if (matches != null) {
                 for (Channel channel : matches) {
                     Channel named = withDisplayName(channel, row.displayName);
+                    // El layout publicado es la autoridad del logo: su logoPath/logoOverride
+                    // reemplaza al tvg-logo de la M3U (antes se conservaba el de la lista y el
+                    // editor no podía cambiar ninguno).
+                    named = withLogo(named, row.logo);
                     Channel preferred = preferredChannels.get(row.preferredM3u);
                     if (preferred != null) named = TvVooBackup.withPreferredStream(named, preferred);
                     if (!row.backupm3u.isEmpty()) {
@@ -259,6 +263,25 @@ final class PublishedPlaybackCatalog {
                 displayName,
                 channel.getStreamUri(),
                 channel.getLogoUri(),
+                channel.getGroup(),
+                channel.getAttributes()
+        );
+    }
+
+    /** Aplica el logo publicado (logoPath o logoOverride) sobre el canal, si es válido. */
+    private static Channel withLogo(Channel channel, String logo) {
+        if (channel == null || AppStrings.isBlank(logo)) return channel;
+        java.net.URI uri;
+        try {
+            uri = java.net.URI.create(logo);
+        } catch (IllegalArgumentException invalid) {
+            return channel;
+        }
+        if (uri.equals(channel.getLogoUri())) return channel;
+        return new Channel(
+                channel.getName(),
+                channel.getStreamUri(),
+                uri,
                 channel.getGroup(),
                 channel.getAttributes()
         );

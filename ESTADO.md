@@ -5,8 +5,13 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.83** (`versionCode` 292), tag `v0.6.83`. La app se actualiza sola desde GitHub Releases.
+- **0.6.84** (`versionCode` 293), tag `v0.6.84`. La app se actualiza sola desde GitHub Releases.
 - Contenido reciente que conviene conocer:
+  - 0.6.84: el logo publicado del layout (`logoPath`/`logoOverride`) manda sobre el `tvg-logo`
+    de la M3U; los wordmarks monocromáticos oscuros se dibujan en blanco (Discovery ya con su
+    wordmark). Pendiente en Lista M3U: publicar el logo actualizado de Golden; su fila 58 sigue
+    apuntando al `GOLDEN HD` viejo (`logos/lista2/765f1257f5fd.png`) y el nuevo
+    `logos/catalogue/golden-mx.png` ya existe.
   - 0.6.83: Vavoo abre rápido en frío. Guarda en disco el id live2 de cada versión (abre sin
     índice) y el índice reducido ya normalizado; las expresiones se compilan una vez; si un
     dominio de `/live/resolve` no contesta en 0,8 s se pregunta al siguiente a la vez. Emulador,

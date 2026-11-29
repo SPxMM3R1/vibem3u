@@ -692,6 +692,7 @@ abstract class MainOverlays extends MainPlayback {
             displayedLogoBitmap = null;
             displayedLogoKey = null;
             channelLogo.setImageDrawable(null);
+            channelLogo.setColorFilter(null);
             displayedLogoIdentity = "";
             if (hasLogo) {
                 // Con logo, el recuadro queda vacío hasta que llega (caché: unos cuadros).
@@ -777,6 +778,12 @@ abstract class MainOverlays extends MainPlayback {
         sizeModernLogo(bitmap);
         channelLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
         channelLogo.setImageBitmap(bitmap);
+        // Un wordmark negro sobre el OSD oscuro no se ve: se dibuja en blanco, conservando
+        // la forma (la transparencia del bitmap).
+        channelLogo.setColorFilter(LogoFit.isDarkMonochrome(bitmap)
+                ? new android.graphics.PorterDuffColorFilter(android.graphics.Color.WHITE,
+                        android.graphics.PorterDuff.Mode.SRC_IN)
+                : null);
         channelLogo.setVisibility(View.VISIBLE);
         channelLogoFallback.setVisibility(View.GONE);
         displayedLogoIdentity = expectedIdentity;

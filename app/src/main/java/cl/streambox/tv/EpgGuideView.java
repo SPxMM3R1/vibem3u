@@ -102,6 +102,10 @@ public final class EpgGuideView extends View implements GuideSurface {
     private float nowLineTop = Float.NaN;
     private float nowLineBottom = Float.NaN;
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    /** Wordmarks negros: se dibujan en blanco para que se vean sobre la Guía oscura. */
+    private static final android.graphics.PorterDuffColorFilter WHITE_LOGO_FILTER =
+            new android.graphics.PorterDuffColorFilter(0xFFFFFFFF,
+                    android.graphics.PorterDuff.Mode.SRC_IN);
     private final RectF rect = new RectF();
     private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
@@ -1158,8 +1162,7 @@ public final class EpgGuideView extends View implements GuideSurface {
      */
     private float drawBitmapFit(Canvas canvas, Bitmap bitmap, float x, float y, float bandHeight,
                                 float area, float maxWidth, float maxHeight, boolean center) {
-        if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;
-        float[] size = LogoFit.opticalSize(bitmap, area, maxWidth, maxHeight);
+        if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;        float[] size = LogoFit.opticalSize(bitmap, area, maxWidth, maxHeight);
         float drawWidth = size[0];
         float drawHeight = size[1];
         // Un logo agrandado a mano (o por tinta) no puede salirse de su franja ni de su celda.
@@ -1169,7 +1172,10 @@ public final class EpgGuideView extends View implements GuideSurface {
         float drawLeft = center ? x + (maxWidth - drawWidth) / 2f : x;
         float drawTop = y + (bandHeight - drawHeight) / 2f;
         rect.set(drawLeft, drawTop, drawLeft + drawWidth, drawTop + drawHeight);
+        boolean darkWordmark = LogoFit.isDarkMonochrome(bitmap);
+        if (darkWordmark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
         canvas.drawBitmap(bitmap, null, rect, bitmapPaint);
+        if (darkWordmark) bitmapPaint.setColorFilter(null);
         return drawWidth;
     }
 

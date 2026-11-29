@@ -66,7 +66,9 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   `data-guide-of` (guías compartidas). La instantánea guardada no se vuelve a normalizar
   (`EpgProgramme.fromSnapshot`). La combinación corre en `epgMergeExecutor`.
 - Logos: `ChannelLogoCache` ≥ 2× los logos publicados; `LogoFit` recorta y aplica tamaño óptico;
-  `EXACT_FAMILIES` (ESPN, TNT Sports, Eurosport) miden igual; `-uhd` = normal + caja UHD.
+  `EXACT_FAMILIES` (ESPN, TNT Sports, Eurosport) miden igual; `-uhd` = normal + caja UHD. El logo
+  del layout publicado (`logoPath`/`logoOverride`) manda sobre el `tvg-logo` de la M3U; los
+  wordmarks monocromáticos oscuros se dibujan en blanco para que se vean sobre el OSD/Guía.
 
 ## Reproducción
 
