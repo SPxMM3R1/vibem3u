@@ -349,6 +349,8 @@ public final class EpgGuideView extends View implements GuideSurface {
     private long sceneRevision;
     /** Filas visibles de la escena, cada una grabada aparte (ver {@link #rowNode}). */
     private final java.util.HashMap<Integer, RowNode> rowNodes = new java.util.HashMap<>();
+    /** «Ahora» con que se graban las filas: cambia una vez por minuto (ver {@link #rowNode}). */
+    private long rowClockMillis = Long.MIN_VALUE;
 
     /** Al abrir la Guía: las filas suben escalonadas y el detalle entra desde la izquierda. */
     public void playOpenAnimation() {
@@ -567,6 +569,10 @@ public final class EpgGuideView extends View implements GuideSurface {
     private RenderNode rowNode(int row, float width, float rowHeight, float rowPitch, float left,
                                float right, float gridLeft, float gridWidth, long windowStart,
                                long windowEnd) {
+        // Las filas usan una hora fija por minuto: la Guía llama a refresh() en cada paso y con
+        // la hora exacta en la clave se volvían a grabar todas. Así todas las filas de un mismo
+        // minuto marcan el mismo «ahora» aunque se hayan grabado en momentos distintos.
+        if (rowClockMillis / 60_000L != nowMillis / 60_000L) rowClockMillis = nowMillis;
         long key = rowKey(row, width, windowStart, windowEnd);
         RowNode cached = rowNodes.get(row);
         if (cached != null && cached.key == key) return cached.node;
@@ -580,10 +586,13 @@ public final class EpgGuideView extends View implements GuideSurface {
         // Sombras de texto y bloques pueden salir apenas del alto de la fila.
         cached.node.setClipToBounds(false);
         RecordingCanvas recording = cached.node.beginRecording(w, h);
+        long liveNow = nowMillis;
+        nowMillis = rowClockMillis;
         try {
             drawRow(recording, row, 0f, rowHeight, left, right, gridLeft, gridWidth,
                     windowStart, windowEnd, false);
         } finally {
+            nowMillis = liveNow;
             cached.node.endRecording();
         }
         cached.key = key;
@@ -597,7 +606,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         key = 31 * key + (long) width;
         key = 31 * key + windowStart;
         key = 31 * key + windowEnd;
-        key = 31 * key + nowMillis;
+        key = 31 * key + rowClockMillis;
         key = 31 * key + sceneRevision;
         key = 31 * key + source.rowCount();
         key = 31 * key + source.selectedFilter();
