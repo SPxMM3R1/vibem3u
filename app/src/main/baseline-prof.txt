@@ -1,0 +1,32 @@
+# Perfil de arranque (0.6.85). ART compila por adelantado estas clases y métodos al instalar
+# (profileinstaller lo aplica también a la APK de GitHub Releases), en vez de interpretarlos y
+# compilarlos mientras se abre la app o se zapea. Reglas amplias a propósito: la app es chica y
+# todo su código está en el camino de abrir, mirar y cambiar canales.
+#
+# Al agregar una librería que se use al abrir un canal, sumar aquí su paquete.
+
+# La app
+HSPLcl/streambox/tv/**;->**(**)**
+Lcl/streambox/tv/**;
+
+# Reproductor (Media3/ExoPlayer: núcleo, HLS, DASH, OkHttp y vista)
+HSPLandroidx/media3/common/**;->**(**)**
+Landroidx/media3/common/**;
+HSPLandroidx/media3/exoplayer/**;->**(**)**
+Landroidx/media3/exoplayer/**;
+HSPLandroidx/media3/extractor/**;->**(**)**
+Landroidx/media3/extractor/**;
+HSPLandroidx/media3/container/**;->**(**)**
+Landroidx/media3/container/**;
+HSPLandroidx/media3/datasource/**;->**(**)**
+Landroidx/media3/datasource/**;
+HSPLandroidx/media3/decoder/**;->**(**)**
+Landroidx/media3/decoder/**;
+HSPLandroidx/media3/ui/**;->**(**)**
+Landroidx/media3/ui/**;
+
+# Red
+HSPLokhttp3/**;->**(**)**
+Lokhttp3/**;
+HSPLokio/**;->**(**)**
+Lokio/**;

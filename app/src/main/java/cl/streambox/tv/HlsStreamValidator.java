@@ -24,6 +24,12 @@ public final class HlsStreamValidator {
     private static final int MAX_PLAYLIST_DEPTH = 3;
 
     private final TokenHttpClient httpClient;
+    /**
+     * Lista raíz que la prueba liviana acaba de aceptar (0.6.85). Al abrir TvVoo/Vavoo la prueba
+     * completa del mismo enlace venía justo después y volvía a pedirla: un viaje de 0,3–1 s en
+     * serie antes del segmento. Se reutiliza una sola vez y solo por unos segundos.
+     */
+    private final RecentPlaylists<PlaylistResponse> recentRoots = new RecentPlaylists<>();
 
     public HlsStreamValidator() {
         this(new TokenHttpClient());
@@ -249,6 +255,7 @@ public final class HlsStreamValidator {
             throw new IOException("El HLS no publicó una fuente reproducible.");
         }
         cacheAccepted(Collections.singletonList(response), context);
+        recentRoots.put(recentKey(playbackUri, safeHeaders), response);
         progress.onProgress(ResolutionProgress.of(
                 ResolutionStage.HLS_PLAYLIST,
                 "HTTP " + response.statusCode + " · #EXTM3U válido · referencias "
@@ -284,7 +291,8 @@ public final class HlsStreamValidator {
                 ResolutionStage.HLS_PLAYLIST,
                 "GET " + SafePlaybackText.url(playbackUri) + " · esperando #EXTM3U"
         ));
-        PlaylistResponse root = loadPlaylist(playbackUri, safeHeaders, context);
+        PlaylistResponse root = recentRoots.take(recentKey(playbackUri, safeHeaders));
+        if (root == null) root = loadPlaylist(playbackUri, safeHeaders, context);
         progress.onProgress(ResolutionProgress.of(
                 ResolutionStage.HLS_PLAYLIST,
                 "HTTP " + root.statusCode + " · #EXTM3U válido · referencias "
@@ -473,6 +481,10 @@ public final class HlsStreamValidator {
                 playlistBody,
                 Arrays.asList(content.split("\\r?\\n"))
         );
+    }
+
+    private static String recentKey(URI uri, Map<String, String> headers) {
+        return uri + "\n" + headers;
     }
 
     private static void cacheAccepted(

@@ -174,6 +174,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         this.navigator = navigator;
         this.nowMillis = nowMillis;
         this.firstVisibleRow = Math.max(0, navigator.getRow() - 2);
+        // Otra fuente: las filas grabadas pueden ser de otros canales.
+        sceneRevision++;
         rowNumbers = null;
         windowRows = null;
         sceneKey = Long.MIN_VALUE;
@@ -345,6 +347,8 @@ public final class EpgGuideView extends View implements GuideSurface {
     private int sceneHeight;
     private long sceneKey = Long.MIN_VALUE;
     private long sceneRevision;
+    /** Filas visibles de la escena, cada una grabada aparte (ver {@link #rowNode}). */
+    private final java.util.HashMap<Integer, RowNode> rowNodes = new java.util.HashMap<>();
 
     /** Al abrir la Guía: las filas suben escalonadas y el detalle entra desde la izquierda. */
     public void playOpenAnimation() {
@@ -530,6 +534,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         drawAxis(target, gridLeft, gridWidth, axisBaseline, windowStart, windowEnd);
 
         liftedProgramme = null;
+        boolean reuseRows = target instanceof RecordingCanvas;
         for (int index = 0; index <= visibleRows; index++) {
             int row = firstVisibleRow + index;
             if (row >= source.rowCount()) break;
@@ -538,9 +543,94 @@ public final class EpgGuideView extends View implements GuideSurface {
             boolean peek = index == visibleRows;
             int saved = peek ? target.saveLayerAlpha(0, rowTop, width, height, PEEK_ALPHA) : -1;
             // Todos los bloques se dibujan normales; el del foco se pinta encima, en vivo.
-            drawRow(target, row, rowTop, rowHeight, left, right, gridLeft, gridWidth,
-                    windowStart, windowEnd, false);
+            if (reuseRows) {
+                RenderNode node = rowNode(row, width, rowHeight, rowPitch, left, right, gridLeft,
+                        gridWidth, windowStart, windowEnd);
+                int moved = target.save();
+                target.translate(0f, rowTop);
+                ((RecordingCanvas) target).drawRenderNode(node);
+                target.restoreToCount(moved);
+            } else {
+                drawRow(target, row, rowTop, rowHeight, left, right, gridLeft, gridWidth,
+                        windowStart, windowEnd, false);
+            }
             if (saved >= 0) target.restoreToCount(saved);
+        }
+        if (reuseRows) keepRowNodes(firstVisibleRow, firstVisibleRow + visibleRows);
+    }
+
+    /**
+     * Fila grabada en su propio {@link RenderNode} (0.6.85): al bajar una fila la escena se
+     * rehace reutilizando las filas que siguen visibles y solo graba la que entra. Antes se
+     * volvían a medir y armar los ~400 textos y bloques de todas las filas en cada paso.
+     */
+    private RenderNode rowNode(int row, float width, float rowHeight, float rowPitch, float left,
+                               float right, float gridLeft, float gridWidth, long windowStart,
+                               long windowEnd) {
+        long key = rowKey(row, width, windowStart, windowEnd);
+        RowNode cached = rowNodes.get(row);
+        if (cached != null && cached.key == key) return cached.node;
+        if (cached == null) {
+            cached = new RowNode(new RenderNode("guide-row"));
+            rowNodes.put(row, cached);
+        }
+        int w = (int) Math.ceil(width);
+        int h = (int) Math.ceil(rowPitch);
+        cached.node.setPosition(0, 0, w, h);
+        // Sombras de texto y bloques pueden salir apenas del alto de la fila.
+        cached.node.setClipToBounds(false);
+        RecordingCanvas recording = cached.node.beginRecording(w, h);
+        try {
+            drawRow(recording, row, 0f, rowHeight, left, right, gridLeft, gridWidth,
+                    windowStart, windowEnd, false);
+        } finally {
+            cached.node.endRecording();
+        }
+        cached.key = key;
+        return cached.node;
+    }
+
+    /** Todo lo que cambia lo que dibuja {@link #drawRow} sin foco. */
+    private long rowKey(int row, float width, long windowStart, long windowEnd) {
+        long key = 7L;
+        key = 31 * key + row;
+        key = 31 * key + (long) width;
+        key = 31 * key + windowStart;
+        key = 31 * key + windowEnd;
+        key = 31 * key + nowMillis;
+        key = 31 * key + sceneRevision;
+        key = 31 * key + source.rowCount();
+        key = 31 * key + source.selectedFilter();
+        key = 31 * key + (row == source.playingRow() ? 1 : 0);
+        key = 31 * key + Float.floatToIntBits(tileGrowY);
+        return key;
+    }
+
+    /** Suelta las filas que ya no se ven (la escena solo guarda las visibles). */
+    private void keepRowNodes(int firstRow, int lastRow) {
+        java.util.Iterator<java.util.Map.Entry<Integer, RowNode>> iterator =
+                rowNodes.entrySet().iterator();
+        while (iterator.hasNext()) {
+            java.util.Map.Entry<Integer, RowNode> entry = iterator.next();
+            int row = entry.getKey();
+            if (row < firstRow || row > lastRow) {
+                entry.getValue().node.discardDisplayList();
+                iterator.remove();
+            }
+        }
+    }
+
+    private void releaseRowNodes() {
+        for (RowNode cached : rowNodes.values()) cached.node.discardDisplayList();
+        rowNodes.clear();
+    }
+
+    private static final class RowNode {
+        final RenderNode node;
+        long key = Long.MIN_VALUE;
+
+        RowNode(RenderNode node) {
+            this.node = node;
         }
     }
 
@@ -687,6 +777,7 @@ public final class EpgGuideView extends View implements GuideSurface {
     private void releaseScene() {
         releaseOpeningScene();
         sceneNode.discardDisplayList();
+        releaseRowNodes();
         heroNode.discardDisplayList();
         heroKey = Long.MIN_VALUE;
         sceneRecorded = false;
