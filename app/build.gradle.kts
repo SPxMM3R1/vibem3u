@@ -30,8 +30,8 @@ android {
         minSdk = 29
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 293
-        versionName = "0.6.84"
+        versionCode = 294
+        versionName = "0.6.85"
         buildConfigField("boolean", "ENABLE_APP_UPDATES", "true")
         // Client ID pÃºblico de la app OAuth de VibeM3U para el Device Flow de GitHub (papelera
         // desde la TV, 0.5.90). No es un secreto; CI puede reemplazarlo con la variable del repo.
@@ -90,6 +90,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // QR de vinculaciÃ³n de Highfly Premium (solo el codificador, sin cÃ¡mara).
     implementation("com.google.zxing:core:3.5.3")
+    // Instala el perfil de arranque (src/main/baseline-prof.txt) también en la APK que se
+    // actualiza desde GitHub, sin Play Store: ART deja compilado lo que se usa al abrir y zapear.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")

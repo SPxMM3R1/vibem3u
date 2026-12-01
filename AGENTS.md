@@ -80,6 +80,8 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   `/sunshine/`) por HTTP, se guardan 8 min; conservar el esquema que entrega el proveedor.
   `VavooLive2Store` guarda en disco solo datos públicos (id live2 por versión, 24 h; índice
   reducido): nunca URL resueltas ni tokens. Nada de `String.replaceAll` por entrada del índice.
+- `HlsStreamValidator` reutiliza una vez, hasta 3 s, la lista raíz que bajó la prueba liviana
+  (`RecentPlaylists`) cuando la prueba completa pide el mismo enlace con los mismos encabezados.
 - Highfly abre primero el enlace de `data/highfly-live.json`; Premium va antes que la gratuita y
   un 401/403 de Premium no se reintenta.
 - `ResolverCatalog` rechaza todo el catálogo si un host no está en su lista permitida: agregar el
@@ -106,7 +108,9 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - Guía (`EpgGuideView`): escena estática en un `RenderNode` con capa en la GPU, detalle en otro
   `RenderNode`, apertura animando solo `setTranslationY` de nodos grabados. Nada de `Bitmap` por
   software, `Shader`, `Date`, `StaticLayout` ni `ellipsize` por cuadro; al cambiar contenido,
-  `invalidateScene()`. Medir con `dumpsys gfxinfo <pkg> framestats` sobre una APK release (el
+  `invalidateScene()`. Cada fila visible va en su propia `RenderNode` (`rowNode`/`rowKey`): todo
+  dato nuevo que cambie lo que dibuja `drawRow` entra en `rowKey`. La escena se dibuja sin el
+  hueco del bloque con foco (ahí van fondo y bloque sin texto); el bloque lo pinta `drawLiftedFocus`. Medir con `dumpsys gfxinfo <pkg> framestats` sobre una APK release (el
   recuento de cuadros tarde del emulador varía mucho entre corridas).
 - OSD: datos técnicos en dos filas (VIDEO y AUDIO); Opciones › Información de la señal lee
   `signalVideoSummary`/`signalCodecSummary`. No agregar trabajo por cuadro a la UI.
@@ -114,7 +118,10 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - Zapeo: `playChannel` deja en el primer cuadro solo lo visual; guardar el canal y
   `resolveAndPlay` van en `openPendingChannel` (post tras el dibujo, con control de generación).
   El reproductor viejo se detiene al instante. Logos con `LogoFit.trimForDisplay` (sube a la GPU
-  en el hilo de fondo).
+  en el hilo de fondo); los ya recortados quedan en `osdReadyLogos` y `prefetchNeighborLogos`
+  prepara los del anterior y el siguiente solo desde la caché local (nunca red).
+- Perfil de arranque: `app/src/main/baseline-prof.txt` (reglas por paquete) lo instala
+  `profileinstaller`. Una librería nueva que se use al abrir o zapear suma su paquete ahí.
 - Textos dentro de filas enfocables: color con estado (`ColorStateList`), no colores fijos.
 - `Motion.run` pone capa de hardware solo a vistas de hasta ¼ de la pantalla mientras animan; una
   capa casi de pantalla completa empeora la Hisense. Medir fluidez en la TV con la variante

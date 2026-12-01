@@ -114,6 +114,14 @@ abstract class MainState extends Activity {
     // EPG and logos so maintenance work cannot delay channel startup.
     final ExecutorService playbackExecutor = idlePool(2, "vibem3u-playback", false);
     final ExecutorService logoCacheExecutor = idlePool(2, "vibem3u-logos", false);
+    /**
+     * Logos del OSD ya recortados y subidos a la GPU (el actual, los vecinos y los recientes):
+     * al zapear se muestran en el mismo cuadro (0.6.85). Pocos y chicos.
+     */
+    final android.util.LruCache<String, android.graphics.Bitmap> osdReadyLogos =
+            new android.util.LruCache<>(12);
+    final java.util.Set<String> osdLogoPrefetching =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
     final ExecutorService resourceCacheExecutor = idlePool(1, "vibem3u-resources", false);
     /**
      * Guía (leer caché, descargar y mezclar ~3 MB de XML) y precarga de vecinos a baja prioridad:

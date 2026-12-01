@@ -30,6 +30,7 @@ val resolverFiles = listOf(
     "ProviderStreamParsers.java",
     "PublishedHighflyLinks.java",
     "PublishedTvVooVariants.java",
+    "RecentPlaylists.java",
     "ResolutionContext.java",
     "ResolutionDeadline.java",
     "ResolutionProgress.java",

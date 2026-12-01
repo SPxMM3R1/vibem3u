@@ -7,6 +7,12 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 - **0.6.84** (`versionCode` 293), tag `v0.6.84`. La app se actualiza sola desde GitHub Releases.
 - Contenido reciente que conviene conocer:
+  - 0.6.85 (en PR, sin publicar; falta CI y emulador): perfil de arranque
+    (`baseline-prof.txt` + `profileinstaller`); Vavoo no vuelve a pedir la lista que la prueba
+    liviana acaba de bajar (`RecentPlaylists`, 3 s, un uso); logos del OSD recortados en memoria
+    y los de los vecinos preparados antes (salen en el primer cuadro); Guía con una `RenderNode`
+    por fila (al bajar solo se graba la que entra) y sin el título doble del bloque con foco
+    (la escena traía el título normal bajo el destacado translúcido; ahora se recorta ese hueco). Buffer de inicio sin cambios (sigue en 1 s).
   - 0.6.84: el logo publicado del layout (`logoPath`/`logoOverride`) manda sobre el `tvg-logo`
     de la M3U; los wordmarks monocromáticos oscuros se dibujan en blanco (Discovery ya con su
     wordmark). Pendiente en Lista M3U: publicar el logo actualizado de Golden; su fila 58 sigue
@@ -22,17 +28,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
     canal y armar la fuente; los logos quedan subidos a la GPU desde el hilo de fondo. Se quitó
     la sombra difusa que aparecía arriba a la izquierda del OSD (la sombra del reloj se ubicaba
     con coordenadas de su columna desde la 0.6.80).
-  - 0.6.81: las animaciones de vistas chicas usan capa de hardware mientras duran (en la Hisense,
-    cuadros tarde al zapear de 316 a 234 de 600).
-  - 0.6.80: en el OSD, mientras no hay datos técnicos el reloj/fecha queda abajo (a la altura de
-    la fila de audio) y sube animado al aparecer las dos filas.
-  - 0.6.79: OSD técnico sin los rótulos VIDEO/AUDIO (solo los datos).
-  - 0.6.78: Guía con `RenderNode` (fluidez), barras finas de 1 dp,
-    menos trabajo en el hilo principal al cambiar de canal.
-  - 0.6.77: Vavoo solo por `live2`; búsqueda de mejor calidad con todas las copias y listas HLS
-    cortadas toleradas; se borraron MediaFlow y el modo clásico.
-  - 0.6.72–0.6.74: catálogo liviano (`data/app-layout.json`), guía guardada más rápida, solo los
-    vecinos directos se precalientan.
+  - 0.6.72–0.6.81: Guía con `RenderNode`, Vavoo solo por `live2`, catálogo liviano, capa de
+    hardware en animaciones chicas, OSD técnico en dos filas sin rótulos.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
@@ -41,8 +38,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   abrir un canal, no la CPU de la UI.
 - Guía: casi siempre en tiempo (GPU p50 ~5 ms); los tirones son al rehacer la escena al bajar.
 - Zapeo: cuadros tarde por el hilo principal ocupado al abrir el canal (p90 48 ms), por la subida
-  de imágenes nuevas (logo) y por la GPU (~10 ms). La 0.6.82 reparte la apertura en dos cuadros
-  y prepara el logo; falta medirla en la TV (solo si el usuario lo pide).
+  de imágenes nuevas (logo) y por la GPU (~10 ms). 0.6.82 y 0.6.85 sin medir en la TV: el
+  usuario prefirió no medirlas por ahora.
 - Con el OSD quieto la app no dibuja (0 cuadros): no hay redibujos innecesarios.
 
 ## Pendiente de verificar en la TV del usuario (Hisense)

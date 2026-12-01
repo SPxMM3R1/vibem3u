@@ -714,14 +714,35 @@ abstract class MainOverlays extends MainPlayback {
                 || logoRevalidatedThisSession.add(logoUri.toString());
         Future<?> previousTask = logoRequestTask;
         if (previousTask != null) previousTask.cancel(true);
+        // Logo ya recortado y subido a la GPU (el de un vecino o uno reciente, 0.6.85): se
+        // muestra en este mismo cuadro, sin leer el disco ni volver a recortarlo.
+        String displayKey = osdLogoKey(logoUri, targetWidthPx, targetHeightPx);
+        android.graphics.Bitmap ready = osdReadyLogos.get(displayKey);
+        if (ready != null && ready.isRecycled()) {
+            osdReadyLogos.remove(displayKey);
+            ready = null;
+        }
+        if (ready != null) {
+            showChannelLogo(ready, expectedIndex, expectedIdentity, requestGeneration);
+        }
+        prefetchNeighborLogos(targetWidthPx, targetHeightPx);
+        if (ready != null && !shouldRevalidate) {
+            logoRequestTask = null;
+            return;
+        }
+        android.graphics.Bitmap alreadyShown = ready;
         logoRequestTask = logoCacheExecutor.submit(() -> {
-            android.graphics.Bitmap cached = channelLogoCache.loadCached(
-                    logoUri,
-                    targetWidthPx,
-                    targetHeightPx
-            );
-            if (cached != null) {
+            android.graphics.Bitmap cached = alreadyShown;
+            if (cached == null) {
+                cached = channelLogoCache.loadCached(
+                        logoUri,
+                        targetWidthPx,
+                        targetHeightPx
+                );
+            }
+            if (cached != null && alreadyShown == null) {
                 android.graphics.Bitmap trimmedCached = LogoFit.trimForDisplay(cached, logoUri);
+                if (trimmedCached != null) osdReadyLogos.put(displayKey, trimmedCached);
                 mainHandler.post(() -> showChannelLogo(
                         trimmedCached,
                         expectedIndex,
@@ -739,6 +760,7 @@ abstract class MainOverlays extends MainPlayback {
                 );
                 if (cached != null && !refreshed.isChanged()) return;
                 android.graphics.Bitmap trimmedRefreshed = LogoFit.trimForDisplay(refreshed.getBitmap(), logoUri);
+                if (trimmedRefreshed != null) osdReadyLogos.put(displayKey, trimmedRefreshed);
                 mainHandler.post(() -> showChannelLogo(
                         trimmedRefreshed,
                         expectedIndex,
@@ -754,6 +776,46 @@ abstract class MainOverlays extends MainPlayback {
                 }
             }
         });
+    }
+
+    static String osdLogoKey(URI logoUri, int widthPx, int heightPx) {
+        return logoUri + "|" + widthPx + "x" + heightPx;
+    }
+
+    /**
+     * Deja listos (recortados y en la GPU) los logos del canal anterior y del siguiente, solo
+     * desde la caché local y en el hilo de fondo (0.6.85): al zapear, el logo aparece en el
+     * primer cuadro en vez de unos cuadros después. Nunca va a la red.
+     */
+    void prefetchNeighborLogos(int targetWidthPx, int targetHeightPx) {
+        if (channels.size() < 2 || exiting || resourcesReleased) return;
+        int size = channels.size();
+        for (int delta : new int[] {1, -1}) {
+            Channel neighbor = channels.get(((channelIndex + delta) % size + size) % size);
+            URI neighborLogo = neighbor == null ? null : neighbor.getLogoUri();
+            if (neighborLogo == null || !("http".equalsIgnoreCase(neighborLogo.getScheme())
+                    || "https".equalsIgnoreCase(neighborLogo.getScheme()))) continue;
+            String key = osdLogoKey(neighborLogo, targetWidthPx, targetHeightPx);
+            if (osdReadyLogos.get(key) != null || !osdLogoPrefetching.add(key)) continue;
+            try {
+                prefetchExecutor.submit(() -> {
+                    try {
+                        android.graphics.Bitmap cached = channelLogoCache.loadCached(
+                                neighborLogo, targetWidthPx, targetHeightPx);
+                        if (cached == null) return;
+                        android.graphics.Bitmap trimmed = LogoFit.trimForDisplay(cached, neighborLogo);
+                        if (trimmed != null) osdReadyLogos.put(key, trimmed);
+                    } catch (Exception ignored) {
+                        // Solo adelanta: el logo se carga igual al llegar al canal.
+                    } finally {
+                        osdLogoPrefetching.remove(key);
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException closed) {
+                osdLogoPrefetching.remove(key);
+                return;
+            }
+        }
     }
 
     void showChannelLogoFallback(int expectedIndex, String expectedIdentity,
