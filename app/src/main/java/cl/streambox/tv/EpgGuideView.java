@@ -107,6 +107,8 @@ public final class EpgGuideView extends View implements GuideSurface {
             new android.graphics.PorterDuffColorFilter(0xFFFFFFFF,
                     android.graphics.PorterDuff.Mode.SRC_IN);
     private final RectF rect = new RectF();
+    /** drawTile dibuja solo el fondo del bloque (el hueco del bloque con foco). */
+    private boolean tileBodyOnly;
     private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
     private final Typeface regular = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL);
@@ -464,7 +466,33 @@ public final class EpgGuideView extends View implements GuideSurface {
                 sceneRecorded = true;
                 sceneKey = key;
             }
-            canvas.drawRenderNode(sceneNode);
+            // La escena trae todos los bloques, también el que tiene foco, y ese se vuelve a
+            // pintar encima en vivo (levantado y en negrita). Su fondo es translúcido: se veía
+            // el título normal debajo del destacado («nombres dobles»). Se recorta el hueco del
+            // bloque con foco y ahí solo va el fondo; el bloque lo pone drawLiftedFocus.
+            updateLifted(focusedRow, rowsTop, rowHeight, rowPitch, gridLeft, gridWidth, windowStart);
+            if (liftedProgramme != null) {
+                rect.set(liftedLeft, liftedTop, liftedRight, liftedTop + liftedHeight);
+                int outside = canvas.save();
+                canvas.clipOutRect(rect);
+                canvas.drawRenderNode(sceneNode);
+                canvas.restoreToCount(outside);
+                int inside = canvas.save();
+                canvas.clipRect(rect);
+                drawBackground(canvas, width, height);
+                // El bloque como en la escena (fondo y tramo emitido), sin textos.
+                tileBodyOnly = true;
+                try {
+                    drawTile(canvas, liftedRow, liftedProgramme, liftedLeft, liftedRight, liftedTop,
+                            liftedHeight, false, liftedWindowStart, liftedGridLeft,
+                            liftedGridWidth);
+                } finally {
+                    tileBodyOnly = false;
+                }
+                canvas.restoreToCount(inside);
+            } else {
+                canvas.drawRenderNode(sceneNode);
+            }
         } else if (animatingOpen && canvas.isHardwareAccelerated()) {
             drawOpeningScene(canvas, width, height, left, right, axisBaseline, rowsTop, rowHeight,
                     rowPitch, gridLeft, gridWidth, windowStart, windowEnd, visibleRows);
@@ -1150,7 +1178,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             float textLeft = tileLeft + (startedBefore ? dp(9) : dp(7));
             float textWidth = tileRight - textLeft - dp(6);
             // Bloques angostos sin texto: dos letras y media hora cortada se encimaban.
-            if (textWidth < dp(34)) return;
+            if (tileBodyOnly || textWidth < dp(34)) return;
             String title = programme.getTitle();
             boolean reminded = source.hasReminder(row, programme);
             textPaint.setTextSize(sp(10));

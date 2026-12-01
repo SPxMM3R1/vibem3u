@@ -11,7 +11,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
     (`baseline-prof.txt` + `profileinstaller`); Vavoo no vuelve a pedir la lista que la prueba
     liviana acaba de bajar (`RecentPlaylists`, 3 s, un uso); logos del OSD recortados en memoria
     y los de los vecinos preparados antes (salen en el primer cuadro); Guía con una `RenderNode`
-    por fila (al bajar solo se graba la que entra). Buffer de inicio sin cambios (sigue en 1 s).
+    por fila (al bajar solo se graba la que entra) y sin el título doble del bloque con foco
+    (la escena traía el título normal bajo el destacado translúcido; ahora se recorta ese hueco). Buffer de inicio sin cambios (sigue en 1 s).
   - 0.6.84: el logo publicado del layout (`logoPath`/`logoOverride`) manda sobre el `tvg-logo`
     de la M3U; los wordmarks monocromáticos oscuros se dibujan en blanco (Discovery ya con su
     wordmark). Pendiente en Lista M3U: publicar el logo actualizado de Golden; su fila 58 sigue
