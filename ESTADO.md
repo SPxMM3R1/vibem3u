@@ -5,9 +5,9 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.84** (`versionCode` 293), tag `v0.6.84`. La app se actualiza sola desde GitHub Releases.
+- **0.6.85** (`versionCode` 294), tag `v0.6.85` (2026-12-01, tag pedido por el usuario; CI en verde, sin prueba en el emulador). La app se actualiza sola desde GitHub Releases.
 - Contenido reciente que conviene conocer:
-  - 0.6.85 (en PR, sin publicar; falta CI y emulador): perfil de arranque
+  - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque
     (`baseline-prof.txt` + `profileinstaller`); Vavoo no vuelve a pedir la lista que la prueba
     liviana acaba de bajar (`RecentPlaylists`, 3 s, un uso); logos del OSD recortados en memoria
     y los de los vecinos preparados antes (salen en el primer cuadro); Guía con una `RenderNode`
