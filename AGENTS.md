@@ -141,6 +141,8 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   logs `VibeM3U-Startup`, `VibeM3U-Quality`, `VibeM3U-Playback`. Cerrar el emulador al terminar.
 - Versión: solo sube el último número (0.6.78 → 0.6.79; tras .99, la serie siguiente con .00);
   otro salto lo decide el usuario. `versionCode` +1 en `app/build.gradle.kts`.
-- Publicar cuando CI y emulador estén bien, sin pedir otra confirmación: commit, `git tag vX.Y.Z`
-  y push del tag; el workflow «Publicar APK» crea el release. Verificar con `gh release view`.
+- Publicar: con CI y emulador bien y el visto bueno del usuario, se une a main el PR que sube
+  `versionName` (y `versionCode`). El workflow «Publicar APK» crea la etiqueta `vX.Y.Z` y el release
+  solo si no existían; no hace falta subir tags a mano. Una etiqueta subida a mano también publica.
+  Verificar con `gh release view`. Si la versión ya existe, el workflow no publica nada.
 - Commits en español con prefijo: `feat(osd)`, `fix(guia)`, `perf(...)`, `docs:`.
