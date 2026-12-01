@@ -24,10 +24,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: publicar-apk
-  cancel-in-progress: false
-
 jobs:
   decidir:
     name: Decidir si hay versión nueva
