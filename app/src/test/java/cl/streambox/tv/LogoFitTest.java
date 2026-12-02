@@ -162,4 +162,20 @@ public class LogoFitTest {
         assertEquals(1f, LogoFit.userScale("https://x/logo.png"), 0f);
         assertEquals(1f, LogoFit.userScale(null), 0f);
     }
+
+    @Test
+    public void stackedEspn8KeepsTheFamilyLetterSize() {
+        // ESPN 7 mide 512x97; ESPN 8 The Ocho mide 512x156 (fila de arriba 97 px + «THE OCHO»).
+        float[] espn7 = LogoFit.opticalSize(512, 97, AREA, 105f, 32f);
+        float[] espn8 = LogoFit.anchoredSize(512, 156, 97, AREA, 105f, 32f, 1f, -1f, 1f);
+        float k = espn8[0] / 512f;
+        assertEquals(espn7[1], k * 97f, 0.01f);
+        assertEquals(156f / 512f, espn8[1] / espn8[0], 0.001f);
+    }
+
+    @Test
+    public void baseNameIgnoresFolderAndExtension() {
+        assertEquals("espn-8", LogoFit.baseName(java.net.URI.create("https://x/logos/ESPN-8.png")));
+        assertEquals("espn-7", LogoFit.baseName(java.net.URI.create("logos/espn-7.png")));
+    }
 }
