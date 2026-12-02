@@ -1,20 +1,77 @@
 name: Publicar APK
 
+# Publica en dos casos:
+# - Se une a main un cambio que sube versionName y todavía no existe su etiqueta: el propio
+#   workflow crea la etiqueta vX.Y.Z y el release (con GITHUB_TOKEN). Así no hace falta subir
+#   la etiqueta desde el PC.
+# - Se sube a mano una etiqueta «v*» (como hasta ahora).
+# En PRs que tocan este archivo o la versión solo informa la decisión; no publica.
+# Las etiquetas creadas con GITHUB_TOKEN no disparan otros workflows: por eso todo ocurre aquí.
+
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/android-release.yml"
+      - "app/build.gradle.kts"
 
 permissions:
   contents: write
 
 jobs:
+  decidir:
+    name: Decidir si hay versión nueva
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      publicar: ${{ steps.decidir.outputs.publicar }}
+      etiqueta: ${{ steps.decidir.outputs.etiqueta }}
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v6
+
+      - name: Decidir
+        id: decidir
+        shell: bash
+        env:
+          EVENTO: ${{ github.event_name }}
+          REFERENCIA: ${{ github.ref }}
+          NOMBRE_ETIQUETA: ${{ github.ref_name }}
+        run: |
+          version="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
+          test -n "$version"
+          etiqueta="v$version"
+          existe="$(git ls-remote --tags origin "refs/tags/$etiqueta")" || exit 1
+          publicar=false
+          if [ "$EVENTO" = "push" ] && [ "$REFERENCIA" = "refs/heads/main" ]; then
+            if [ -z "$existe" ]; then
+              publicar=true
+            fi
+          elif [ "$EVENTO" = "push" ] && [ "${REFERENCIA#refs/tags/}" != "$REFERENCIA" ]; then
+            etiqueta="$NOMBRE_ETIQUETA"
+            publicar=true
+          fi
+          echo "Etiqueta: $etiqueta · ya existe en GitHub: $([ -n "$existe" ] && echo sí || echo no)"
+          echo "¿Publicar?: $publicar"
+          echo "publicar=$publicar" >> "$GITHUB_OUTPUT"
+          echo "etiqueta=$etiqueta" >> "$GITHUB_OUTPUT"
+
   release:
     name: Compilar y publicar versión
+    needs: decidir
+    if: needs.decidir.outputs.publicar == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     env:
+      ETIQUETA: ${{ needs.decidir.outputs.etiqueta }}
       ANDROID_DEBUG_KEYSTORE_BASE64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_BASE64 }}
       VIBEM3U_GITHUB_DEVICE_CLIENT_ID: ${{ vars.VIBEM3U_GITHUB_DEVICE_CLIENT_ID }}
       GH_TOKEN: ${{ github.token }}
@@ -40,7 +97,7 @@ jobs:
               app/build.gradle.kts
           )"
           echo "Versión del proyecto: $version_name"
-          test "v$version_name" = "$GITHUB_REF_NAME"
+          test "v$version_name" = "$ETIQUETA"
 
       - name: Comprobar el secreto de firma
         if: ${{ env.ANDROID_DEBUG_KEYSTORE_BASE64 == '' }}
@@ -103,14 +160,14 @@ jobs:
         id: apk
         shell: bash
         run: |
-          apk_name="VibeM3U-${GITHUB_REF_NAME}.apk"
+          apk_name="VibeM3U-${ETIQUETA}.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk_name"
           echo "name=$apk_name" >> "$GITHUB_OUTPUT"
 
       - name: Conservar el APK como artefacto
         uses: actions/upload-artifact@v7
         with:
-          name: VibeM3U-${{ github.ref_name }}
+          name: VibeM3U-${{ needs.decidir.outputs.etiqueta }}
           path: ${{ steps.apk.outputs.name }}
           if-no-files-found: error
           retention-days: 90
@@ -118,13 +175,18 @@ jobs:
       - name: Crear o actualizar la versión descargable
         shell: bash
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" \
-              "${{ steps.apk.outputs.name }}" --clobber
+          version="${ETIQUETA#v}"
+          apk="${{ steps.apk.outputs.name }}"
+          if gh release view "$ETIQUETA" >/dev/null 2>&1; then
+            gh release upload "$ETIQUETA" "$apk" --clobber
+          elif [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            # Crea también la etiqueta, en el commit que se acaba de unir a main.
+            gh release create "$ETIQUETA" "$apk" \
+              --target "$GITHUB_SHA" \
+              --title "VibeM3U $version" \
+              --generate-notes
           else
-            gh release create "$GITHUB_REF_NAME" \
-              "${{ steps.apk.outputs.name }}" \
+            gh release create "$ETIQUETA" "$apk" \
               --verify-tag \
               --title "VibeM3U $version" \
               --generate-notes
