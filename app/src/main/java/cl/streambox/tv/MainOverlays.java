@@ -859,6 +859,9 @@ abstract class MainOverlays extends MainPlayback {
      * Tamaño óptico: la misma superficie visual para todos los logos (los UHD, igual de altos
      * que su versión normal), con la corrección por tinta y el ajuste a mano de ese logo.
      */
+    /** Margen inferior de osd_hero en osd_modern.xml (layout_marginBottom). */
+    static final int OSD_HERO_BOTTOM_MARGIN_DP = 46;
+
     void sizeModernLogo(android.graphics.Bitmap bitmap) {
         float[] size = LogoFit.opticalSize(bitmap,
                 dpToPx(LogoFit.OSD_LOGO_AREA_WIDTH_DP) * (float) dpToPx(LogoFit.OSD_LOGO_AREA_HEIGHT_DP),
@@ -867,9 +870,12 @@ abstract class MainOverlays extends MainPlayback {
         logoParams.width = Math.max(1, Math.round(size[0]));
         logoParams.height = Math.max(1, Math.round(size[1]));
         channelLogo.setLayoutParams(logoParams);
-        // Con texto debajo (ESPN 8) el logo es más alto y el centrado subiría su palabra ESPN:
-        // se baja lo que sobra para que quede donde está la del logo de ESPN 7.
-        channelLogo.setTranslationY(LogoFit.anchorShift(bitmap, size[1]));
+        // Con texto debajo (ESPN 8) el bloque, anclado abajo, subiría la palabra ESPN: se baja
+        // el bloque entero lo que sobra, sin pasar del margen inferior (46 dp del layout).
+        float drop = LogoFit.anchorDrop(bitmap, size[1]);
+        if (osdHero != null) {
+            osdHero.setTranslationY(Math.min(drop, dpToPx(OSD_HERO_BOTTOM_MARGIN_DP)));
+        }
     }
 
     // ---------------------------------------------------------------------------------

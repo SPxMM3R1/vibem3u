@@ -180,15 +180,15 @@ public class LogoFitTest {
     }
 
     @Test
-    public void anchorShiftMovesTheStackedLogoBackToTheFamilyRow() {
+    public void anchorDropIsTheWholeExtraHeightBelowTheFamilyRow() {
         // ESPN 8 mide 175 filas y su fila de ESPN son 97: a escala 2 (350 px de alto) sobran
-        // 78 filas, y lo que hay que bajar es la mitad: 78 px.
-        assertEquals(78f, LogoFit.anchorShift(175, 97, 350f), 0.001f);
+        // 78 filas, o sea 156 px: ese es el desplazamiento completo del bloque.
+        assertEquals(156f, LogoFit.anchorDrop(175, 97, 350f), 0.001f);
     }
 
     @Test
-    public void anchorShiftIsZeroWithoutAnAnchor() {
-        assertEquals(0f, LogoFit.anchorShift(97, 97, 300f), 0.001f);
-        assertEquals(0f, LogoFit.anchorShift(97, 0, 300f), 0.001f);
+    public void anchorDropIsZeroWithoutAnAnchor() {
+        assertEquals(0f, LogoFit.anchorDrop(97, 97, 300f), 0.001f);
+        assertEquals(0f, LogoFit.anchorDrop(97, 0, 300f), 0.001f);
     }
 }
