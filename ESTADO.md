@@ -6,6 +6,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 ## Versión publicada
 
 - **0.6.86** (`versionCode` 295), tag `v0.6.86` al unir este cambio (logo de ESPN 8 con texto debajo, PR #26; CI en verde; sin prueba en la Hisense). La app se actualiza sola desde GitHub Releases.
+- **Pendiente** (rama `claude/espn8-alinear-espn`): ESPN 8 baja la mitad de lo que le sobra de alto (`LogoFit.anchorShift`) para que su palabra ESPN caiga donde la de ESPN 7. Sin subir versión hasta que Roberto pruebe en la Hisense.
 - **0.6.85** (`versionCode` 294), tag `v0.6.85` (2026-12-01, tag pedido por el usuario; CI en verde, sin prueba en el emulador).
 - Contenido reciente que conviene conocer:
   - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque

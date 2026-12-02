@@ -867,6 +867,9 @@ abstract class MainOverlays extends MainPlayback {
         logoParams.width = Math.max(1, Math.round(size[0]));
         logoParams.height = Math.max(1, Math.round(size[1]));
         channelLogo.setLayoutParams(logoParams);
+        // Con texto debajo (ESPN 8) el logo es más alto y el centrado subiría su palabra ESPN:
+        // se baja lo que sobra para que quede donde está la del logo de ESPN 7.
+        channelLogo.setTranslationY(LogoFit.anchorShift(bitmap, size[1]));
     }
 
     // ---------------------------------------------------------------------------------

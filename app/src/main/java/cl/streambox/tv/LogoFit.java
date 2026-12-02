@@ -216,6 +216,23 @@ final class LogoFit {
         return new float[] {width * k, height * k};
     }
 
+    /**
+     * Desplazamiento vertical para que la fila de arriba (la palabra ESPN) caiga donde cae en
+     * el logo de la familia. El cuadro se centra, así que un logo con texto debajo, más alto,
+     * subiría; se baja la mitad de la diferencia. Sin fila de ancla, no se mueve.
+     */
+    static float anchorShift(Bitmap bitmap, float displayedHeight) {
+        Integer anchorRows = bitmap == null ? null : ANCHOR_ROWS.get(bitmap);
+        if (anchorRows == null) return 0f;
+        return anchorShift(bitmap.getHeight(), anchorRows, displayedHeight);
+    }
+
+    /** Versión pura de {@link #anchorShift(Bitmap, float)}: la mitad de lo que sobra abajo. */
+    static float anchorShift(int height, int anchorRows, float displayedHeight) {
+        if (height <= 0 || anchorRows <= 0 || anchorRows >= height) return 0f;
+        return displayedHeight * (height - anchorRows) / (2f * height);
+    }
+
     /** Escala automática para un logo que pinta {@code inkFraction} de su superficie. */
     static float autoScale(float inkFraction) {
         if (!(inkFraction > 0f)) return AUTO_SCALE_MAX;
