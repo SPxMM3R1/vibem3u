@@ -216,6 +216,23 @@ final class LogoFit {
         return new float[] {width * k, height * k};
     }
 
+    /**
+     * Cuánto sube la palabra ESPN de un logo con texto debajo: como el bloque de la TV está
+     * anclado abajo, el logo más alto empuja todo hacia arriba la diferencia completa. Para
+     * compensarla se baja el bloque entero esa misma distancia. Sin fila de ancla, es 0.
+     */
+    static float anchorDrop(Bitmap bitmap, float displayedHeight) {
+        Integer anchorRows = bitmap == null ? null : ANCHOR_ROWS.get(bitmap);
+        if (anchorRows == null) return 0f;
+        return anchorDrop(bitmap.getHeight(), anchorRows, displayedHeight);
+    }
+
+    /** Versión pura de {@link #anchorDrop(Bitmap, float)}: lo que sobra de alto debajo de la fila. */
+    static float anchorDrop(int height, int anchorRows, float displayedHeight) {
+        if (height <= 0 || anchorRows <= 0 || anchorRows >= height) return 0f;
+        return displayedHeight * (height - anchorRows) / height;
+    }
+
     /** Escala automática para un logo que pinta {@code inkFraction} de su superficie. */
     static float autoScale(float inkFraction) {
         if (!(inkFraction > 0f)) return AUTO_SCALE_MAX;

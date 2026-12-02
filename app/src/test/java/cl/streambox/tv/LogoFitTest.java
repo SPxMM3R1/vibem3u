@@ -178,4 +178,17 @@ public class LogoFitTest {
         assertEquals("espn-8", LogoFit.baseName(java.net.URI.create("https://x/logos/ESPN-8.png")));
         assertEquals("espn-7", LogoFit.baseName(java.net.URI.create("logos/espn-7.png")));
     }
+
+    @Test
+    public void anchorDropIsTheWholeExtraHeightBelowTheFamilyRow() {
+        // ESPN 8 mide 175 filas y su fila de ESPN son 97: a escala 2 (350 px de alto) sobran
+        // 78 filas, o sea 156 px: ese es el desplazamiento completo del bloque.
+        assertEquals(156f, LogoFit.anchorDrop(175, 97, 350f), 0.001f);
+    }
+
+    @Test
+    public void anchorDropIsZeroWithoutAnAnchor() {
+        assertEquals(0f, LogoFit.anchorDrop(97, 97, 300f), 0.001f);
+        assertEquals(0f, LogoFit.anchorDrop(97, 0, 300f), 0.001f);
+    }
 }
