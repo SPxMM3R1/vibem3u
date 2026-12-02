@@ -37,6 +37,13 @@ final class LogoFit {
     private static final Map<Bitmap, Float> WIDTH_FACTORS =
             Collections.synchronizedMap(new WeakHashMap<>());
     /**
+     * Logos con texto debajo (ESPN 8 The Ocho): su primera fila (px del archivo) fija el tamaño
+     * igual que el logo de la familia, y lo de abajo cuelga sin achicar las letras.
+     */
+    static final Map<String, Integer> STACKED_ANCHOR_ROWS = Map.of("espn-8", 97);
+    private static final Map<Bitmap, Integer> ANCHOR_ROWS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    /**
      * Corrección por tinta (0.5.60): dos logos con el mismo rectángulo no pesan lo mismo si
      * uno es sólido y otro de trazos finos. Se mide qué fracción del área queda pintada y se
      * acerca a medias a la mediana del catálogo (0,44, medida en 108 logos el 2026-10-04),
@@ -166,6 +173,12 @@ final class LogoFit {
         Float factor = WIDTH_FACTORS.get(bitmap);
         Float coverage = COVERAGE.get(bitmap);
         String key = LOGO_KEYS.get(bitmap);
+        Integer anchorRows = ANCHOR_ROWS.get(bitmap);
+        if (anchorRows != null && anchorRows > 0 && anchorRows < bitmap.getHeight()) {
+            return anchoredSize(bitmap.getWidth(), bitmap.getHeight(), anchorRows, area, maxWidth,
+                    maxHeight, factor == null ? 1f : factor, coverage == null ? -1f : coverage,
+                    userScale(key));
+        }
         return scaledSize(bitmap.getWidth(), bitmap.getHeight(), area, maxWidth, maxHeight,
                 factor == null ? 1f : factor, coverage == null ? -1f : coverage, userScale(key));
     }
@@ -184,6 +197,23 @@ final class LogoFit {
         if (Math.abs(scale - 1f) < 0.001f) return base;
         return opticalSize(width, height, area * scale * scale, maxWidth * scale,
                 maxHeight * scale, familyWidthFactor);
+    }
+
+    /**
+     * Tamaño de un logo con texto debajo: se calcula la fila de arriba como si fuera el logo
+     * de la familia ({@code anchorRows} de alto) y todo el logo se escala con ese mismo factor,
+     * así las letras quedan del mismo tamaño que las de los demás ESPN.
+     */
+    static float[] anchoredSize(int width, int height, int anchorRows, float area, float maxWidth,
+                                float maxHeight, float familyWidthFactor, float coverage,
+                                float userScale) {
+        if (width <= 0 || height <= 0 || anchorRows <= 0 || anchorRows >= height) {
+            return new float[] {0f, 0f};
+        }
+        float[] row = scaledSize(width, anchorRows, area, maxWidth, maxHeight, familyWidthFactor,
+                coverage, userScale);
+        float k = row[1] / anchorRows;
+        return new float[] {width * k, height * k};
     }
 
     /** Escala automática para un logo que pinta {@code inkFraction} de su superficie. */
@@ -255,6 +285,16 @@ final class LogoFit {
         return EXACT_FAMILIES.contains(base) ? base : null;
     }
 
+    /** Nombre del archivo sin extensión en minúsculas («…/espn-8.png» → «espn-8»). */
+    static String baseName(URI logoUri) {
+        String path = logoUri == null || logoUri.getPath() == null
+                ? "" : logoUri.getPath().toLowerCase(Locale.ROOT);
+        int slash = path.lastIndexOf('/');
+        String name = slash >= 0 ? path.substring(slash + 1) : path;
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
+    }
+
     /** Factor de ancho de familia según el archivo: «…-uhd.png» → {@link #UHD_WIDTH_FACTOR}. */
     static float familyWidthFactor(URI logoUri) {
         String path = logoUri == null || logoUri.getPath() == null
@@ -286,6 +326,8 @@ final class LogoFit {
         if (trimmed != null) trimmed.setHasMipMap(true);
         float factor = familyWidthFactor(logoUri);
         if (trimmed != null && factor > 1f) WIDTH_FACTORS.put(trimmed, factor);
+        Integer anchor = STACKED_ANCHOR_ROWS.get(baseName(logoUri));
+        if (trimmed != null && anchor != null) ANCHOR_ROWS.put(trimmed, anchor);
         if (trimmed != null && !trimmed.isRecycled()) {
             String key = logoKey(logoUri);
             if (key != null) LOGO_KEYS.put(trimmed, key);
