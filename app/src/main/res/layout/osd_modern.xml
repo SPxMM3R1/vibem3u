@@ -14,12 +14,15 @@
         android:layout_gravity="bottom|start"
         android:layout_marginStart="@dimen/channel_overlay_horizontal_margin"
         android:layout_marginBottom="46dp"
+        android:clipChildren="false"
         android:orientation="vertical">
 
-        <!-- La fila crece si el logo tiene ajuste de tamaño (0.5.60). -->
+        <!-- La fila crece si el logo tiene ajuste de tamaño (0.5.60). Sin recorte de hijos
+             (0.6.88): el texto de abajo de ESPN 8 se dibuja fuera de la medida del logo. -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:clipChildren="false"
             android:minHeight="42dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
@@ -28,6 +31,7 @@
                 android:id="@+id/channel_logo_frame"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:clipChildren="false"
                 android:minHeight="42dp"
                 android:layout_marginEnd="9dp">
 

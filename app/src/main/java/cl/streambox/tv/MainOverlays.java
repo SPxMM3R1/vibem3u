@@ -708,8 +708,8 @@ abstract class MainOverlays extends MainPlayback {
 
         int expectedIndex = channelIndex;
         // Se carga con margen de sobra: el tamaño final lo fija el tamaño óptico.
-        int targetWidthPx = dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP * 1.5f);
-        int targetHeightPx = dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP * 2f);
+        int targetWidthPx = osdLogoTargetWidthPx();
+        int targetHeightPx = osdLogoTargetHeightPx();
         boolean shouldRevalidate = revalidate
                 || logoRevalidatedThisSession.add(logoUri.toString());
         Future<?> previousTask = logoRequestTask;
@@ -837,9 +837,8 @@ abstract class MainOverlays extends MainPlayback {
         if (requestGeneration != logoRequestGeneration
                 || !isCurrentLogo(expectedIndex, expectedIdentity)
                 || isFinishing()) return;
+        // Fija tamaño, escala y bitmap mostrado (ESPN 8 lleva THE OCHO achicado debajo).
         sizeModernLogo(bitmap);
-        channelLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        channelLogo.setImageBitmap(bitmap);
         // Un wordmark negro sobre el OSD oscuro no se ve: se dibuja en blanco, conservando
         // la forma (la transparencia del bitmap).
         channelLogo.setColorFilter(LogoFit.isDarkMonochrome(bitmap)
@@ -859,22 +858,81 @@ abstract class MainOverlays extends MainPlayback {
      * Tamaño óptico: la misma superficie visual para todos los logos (los UHD, igual de altos
      * que su versión normal), con la corrección por tinta y el ajuste a mano de ese logo.
      */
-    /** Margen inferior de osd_hero en osd_modern.xml (layout_marginBottom). */
-    static final int OSD_HERO_BOTTOM_MARGIN_DP = 46;
+    /** Alto mínimo de channel_logo_frame en osd_modern.xml (minHeight). */
+    static final float OSD_LOGO_FRAME_MIN_HEIGHT_DP = 42f;
+    /** Margen sobre la línea «027 · canal · categoría» (osd_eyebrow, layout_marginTop). */
+    static final float OSD_EYEBROW_MARGIN_TOP_DP = 11f;
+    /** Aire que queda entre el texto de abajo de un logo apilado y esa línea. */
+    static final float OSD_STACKED_CLEARANCE_DP = 2f;
+
+    /** Tamaño con que se pide el logo del OSD al cargador (con margen de sobra). */
+    int osdLogoTargetWidthPx() {
+        return dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP * 1.5f);
+    }
+
+    int osdLogoTargetHeightPx() {
+        return dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP * 2f);
+    }
 
     void sizeModernLogo(android.graphics.Bitmap bitmap) {
         float[] size = LogoFit.opticalSize(bitmap,
                 dpToPx(LogoFit.OSD_LOGO_AREA_WIDTH_DP) * (float) dpToPx(LogoFit.OSD_LOGO_AREA_HEIGHT_DP),
                 dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP));
+        android.graphics.Bitmap shown = bitmap;
+        android.graphics.Matrix matrix = null;
+        LogoFit.Stacked stacked = LogoFit.stacked(bitmap);
+        if (stacked != null) {
+            // ESPN 8 The Ocho (0.6.88): el cuadro mide exactamente lo que el de ESPN 7 (su
+            // lienzo de 512×97) y la fila «ESPN 8» se ubica ahí como FIT_CENTER ubicaría la de
+            // ESPN 7. THE OCHO se dibuja debajo, en el hueco libre (achicado si no cabe), sin
+            // contar en la medida: no se mueve nada del OSD.
+            size = LogoFit.familyRowSize(bitmap,
+                    dpToPx(LogoFit.OSD_LOGO_AREA_WIDTH_DP) * (float) dpToPx(LogoFit.OSD_LOGO_AREA_HEIGHT_DP),
+                    dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP),
+                    osdLogoTargetWidthPx(), osdLogoTargetHeightPx());
+        }
+        int width = Math.max(1, Math.round(size[0]));
+        int height = Math.max(1, Math.round(size[1]));
+        if (stacked != null) {
+            // Lo que FIT_CENTER hace con ESPN 7 (su bitmap tal como llega del cargador)...
+            int[] family = stacked.familyBitmapSize(osdLogoTargetWidthPx(), osdLogoTargetHeightPx());
+            float fit = Math.min(width / (float) family[0], height / (float) family[1]);
+            float perFileX = fit * family[0] / stacked.familyWidth;
+            float perFileY = fit * family[1] / stacked.familyHeight;
+            // ...aplicado a ESPN 8: píxeles de pantalla por píxel de su bitmap.
+            float scaleX = perFileX * stacked.contentWidth / bitmap.getWidth();
+            float scaleY = perFileY * stacked.fileHeight / bitmap.getHeight();
+            float scale = scaleY;
+            int splitRows = stacked.splitRows(bitmap.getHeight());
+            float top = (height - family[1] * fit) / 2f;
+            float rowBottom = top + stacked.rowRows * perFileY;
+            float frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height);
+            // Del borde de abajo de las letras a la línea «027 · …», menos un poco de aire.
+            float budget = (frameHeight - height) / 2f + (height - rowBottom)
+                    + dpToPx(OSD_EYEBROW_MARGIN_TOP_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
+            // Entre las letras y el corte el hueco queda igual; lo que se achica es lo de abajo.
+            float fixedGap = (splitRows - stacked.rowRows(bitmap.getHeight())) * scale;
+            float natural = (bitmap.getHeight() - splitRows) * scale;
+            shown = LogoFit.stackedComposite(bitmap, splitRows,
+                    LogoFit.belowScale(natural, budget - fixedGap));
+            matrix = new android.graphics.Matrix();
+            matrix.setScale(scaleX, scaleY);
+            matrix.postTranslate((width - family[0] * fit) / 2f + stacked.contentLeft * perFileX, top);
+        }
         ViewGroup.LayoutParams logoParams = channelLogo.getLayoutParams();
-        logoParams.width = Math.max(1, Math.round(size[0]));
-        logoParams.height = Math.max(1, Math.round(size[1]));
+        logoParams.width = width;
+        logoParams.height = height;
         channelLogo.setLayoutParams(logoParams);
-        // Con texto debajo (ESPN 8) el bloque, anclado abajo, subiría la palabra ESPN: se baja
-        // el bloque entero lo que sobra, sin pasar del margen inferior (46 dp del layout).
-        float drop = LogoFit.anchorDrop(bitmap, size[1]);
-        if (osdHero != null) {
-            osdHero.setTranslationY(Math.min(drop, dpToPx(OSD_HERO_BOTTOM_MARGIN_DP)));
+        if (matrix != null) {
+            channelLogo.setScaleType(ImageView.ScaleType.MATRIX);
+            channelLogo.setImageMatrix(matrix);
+        } else {
+            channelLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        }
+        android.graphics.drawable.Drawable current = channelLogo.getDrawable();
+        if (!(current instanceof android.graphics.drawable.BitmapDrawable)
+                || ((android.graphics.drawable.BitmapDrawable) current).getBitmap() != shown) {
+            channelLogo.setImageBitmap(shown);
         }
     }
 

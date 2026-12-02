@@ -37,11 +37,69 @@ final class LogoFit {
     private static final Map<Bitmap, Float> WIDTH_FACTORS =
             Collections.synchronizedMap(new WeakHashMap<>());
     /**
-     * Logos con texto debajo (ESPN 8 The Ocho): su primera fila (px del archivo) fija el tamaño
-     * igual que el logo de la familia, y lo de abajo cuelga sin achicar las letras.
+     * Logos con texto debajo (ESPN 8 The Ocho, 0.6.88): la fila de arriba es el logo de la
+     * familia y solo ella cuenta para el tamaño y para la medida del OSD; lo de abajo se dibuja
+     * en el hueco libre bajo el logo (achicado si no cabe), sin mover nada.
      */
-    static final Map<String, Integer> STACKED_ANCHOR_ROWS = Map.of("espn-8", 97);
-    private static final Map<Bitmap, Integer> ANCHOR_ROWS =
+    static final Map<String, Stacked> STACKED = Map.of(
+            // ESPN 8: 512×175; «ESPN 8» en las filas 0–96 (lienzo de ESPN 7: 512×97), hueco
+            // transparente en 97–124 y «THE OCHO» en 125–174.
+            // Con tinta solo en las columnas 1–507: al recortar se pierde la columna 0, pero
+            // sus letras están donde las de ESPN 7 (que empiezan en la 0).
+            "espn-8", new Stacked(1, 507, 175, 97, 110, 512, 97));
+    private static final Map<Bitmap, Stacked> STACKED_BITMAPS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Medidas de un logo apilado, en filas/columnas del archivo publicado. */
+    static final class Stacked {
+        /** Primera columna con tinta del archivo (lo que se pierde a la izquierda al recortar). */
+        final int contentLeft;
+        /** Ancho con tinta del archivo (lo que queda tras recortar los bordes transparentes). */
+        final int contentWidth;
+        final int fileHeight;
+        /** Filas de la fila de familia (las letras). */
+        final int rowRows;
+        /** Fila de corte, dentro del hueco transparente: arriba, la fila; abajo, el texto. */
+        final int splitRow;
+        /** Lienzo del logo de la familia (ESPN 7), con el que se calcula el tamaño. */
+        final int familyWidth;
+        final int familyHeight;
+
+        Stacked(int contentLeft, int contentWidth, int fileHeight, int rowRows, int splitRow, int familyWidth,
+                int familyHeight) {
+            this.contentLeft = contentLeft;
+            this.contentWidth = contentWidth;
+            this.fileHeight = fileHeight;
+            this.rowRows = rowRows;
+            this.splitRow = splitRow;
+            this.familyWidth = familyWidth;
+            this.familyHeight = familyHeight;
+        }
+
+        /** Filas del bitmap (de {@code height} filas) que van sobre el corte. */
+        int splitRows(int height) {
+            return anchorRowsFor(height, splitRow / (float) fileHeight);
+        }
+
+        /** Filas del bitmap que ocupan las letras (con decimales). */
+        float rowRows(int height) {
+            return height * rowRows / (float) fileHeight;
+        }
+
+        /**
+         * Tamaño en que el cargador entrega el logo de la familia (ESPN 7) al pedirlo en
+         * {@code targetWidth}×{@code targetHeight}: lo reduce sin agrandar y redondea cada lado
+         * (ChannelLogoCache.fitRasterToTarget). Sin destino, el lienzo tal cual.
+         */
+        int[] familyBitmapSize(int targetWidth, int targetHeight) {
+            if (targetWidth <= 0 || targetHeight <= 0) return new int[] {familyWidth, familyHeight};
+            float scale = Math.min(1f, Math.min(targetWidth / (float) familyWidth,
+                    targetHeight / (float) familyHeight));
+            return new int[] {Math.max(1, Math.round(familyWidth * scale)),
+                    Math.max(1, Math.round(familyHeight * scale))};
+        }
+    }
+    private static final Map<Bitmap, Bitmap> STACKED_COMPOSITES =
             Collections.synchronizedMap(new WeakHashMap<>());
     /**
      * Corrección por tinta (0.5.60): dos logos con el mismo rectángulo no pesan lo mismo si
@@ -173,11 +231,13 @@ final class LogoFit {
         Float factor = WIDTH_FACTORS.get(bitmap);
         Float coverage = COVERAGE.get(bitmap);
         String key = LOGO_KEYS.get(bitmap);
-        Integer anchorRows = ANCHOR_ROWS.get(bitmap);
-        if (anchorRows != null && anchorRows > 0 && anchorRows < bitmap.getHeight()) {
-            return anchoredSize(bitmap.getWidth(), bitmap.getHeight(), anchorRows, area, maxWidth,
-                    maxHeight, factor == null ? 1f : factor, coverage == null ? -1f : coverage,
-                    userScale(key));
+        Stacked stacked = STACKED_BITMAPS.get(bitmap);
+        if (stacked != null) {
+            // Como la familia: la fila de letras mide lo que mide el logo de la familia y el
+            // resto del logo se escala con ese mismo factor.
+            float[] row = familyRowSize(bitmap, area, maxWidth, maxHeight);
+            float k = row[1] / stacked.rowRows(bitmap.getHeight());
+            return new float[] {bitmap.getWidth() * k, bitmap.getHeight() * k};
         }
         return scaledSize(bitmap.getWidth(), bitmap.getHeight(), area, maxWidth, maxHeight,
                 factor == null ? 1f : factor, coverage == null ? -1f : coverage, userScale(key));
@@ -199,38 +259,86 @@ final class LogoFit {
                 maxHeight * scale, familyWidthFactor);
     }
 
+    /** Medidas de apilado del logo, o null si no tiene texto debajo. */
+    static Stacked stacked(Bitmap bitmap) {
+        return bitmap == null ? null : STACKED_BITMAPS.get(bitmap);
+    }
+
     /**
-     * Tamaño de un logo con texto debajo: se calcula la fila de arriba como si fuera el logo
-     * de la familia ({@code anchorRows} de alto) y todo el logo se escala con ese mismo factor,
-     * así las letras quedan del mismo tamaño que las de los demás ESPN.
+     * Tamaño {ancho, alto} del lienzo de la familia (ESPN 7: 512×97) para un logo apilado: el
+     * mismo cálculo que recibe ESPN 7, con la tinta medida solo en la fila de letras. Así el
+     * cuadro del OSD mide lo mismo en toda la familia.
      */
-    static float[] anchoredSize(int width, int height, int anchorRows, float area, float maxWidth,
-                                float maxHeight, float familyWidthFactor, float coverage,
-                                float userScale) {
-        if (width <= 0 || height <= 0 || anchorRows <= 0 || anchorRows >= height) {
-            return new float[] {0f, 0f};
+    static float[] familyRowSize(Bitmap bitmap, float area, float maxWidth, float maxHeight) {
+        return familyRowSize(bitmap, area, maxWidth, maxHeight, 0, 0);
+    }
+
+    /** Como el anterior, con el bitmap de la familia tal como lo entrega el cargador. */
+    static float[] familyRowSize(Bitmap bitmap, float area, float maxWidth, float maxHeight,
+                                 int targetWidth, int targetHeight) {
+        Stacked stacked = stacked(bitmap);
+        if (stacked == null) return opticalSize(bitmap, area, maxWidth, maxHeight);
+        Float factor = WIDTH_FACTORS.get(bitmap);
+        Float coverage = COVERAGE.get(bitmap);
+        int[] family = stacked.familyBitmapSize(targetWidth, targetHeight);
+        return scaledSize(family[0], family[1], area, maxWidth, maxHeight,
+                factor == null ? 1f : factor, coverage == null ? -1f : coverage,
+                userScale(LOGO_KEYS.get(bitmap)));
+    }
+
+    /** Filas de la fila de familia para un bitmap de {@code height} filas. */
+    static int anchorRowsFor(int height, float fraction) {
+        if (height <= 1 || !(fraction > 0f) || fraction >= 1f) return 0;
+        return Math.max(1, Math.min(height - 1, Math.round(height * fraction)));
+    }
+
+    /**
+     * Cuánto se achica lo de abajo para que quepa en {@code budget} (las mismas unidades que
+     * {@code natural}): nunca se agranda.
+     */
+    static float belowScale(float natural, float budget) {
+        if (!(natural > 0f)) return 1f;
+        if (!(budget > 0f)) return 0f;
+        return Math.min(1f, budget / natural);
+    }
+
+    /** Filas de lo de abajo ya achicado; al menos 1 si queda algo. */
+    static int belowRows(int height, int anchorRows, float scale) {
+        if (anchorRows <= 0 || anchorRows >= height || !(scale > 0f)) return 0;
+        return Math.max(1, Math.round((height - anchorRows) * scale));
+    }
+
+    /**
+     * Logo con la fila de familia intacta y lo de abajo achicado a {@code scale} (alineado a la
+     * izquierda). Se guarda uno por logo y escala; con escala 1 es el mismo bitmap.
+     */
+    static Bitmap stackedComposite(Bitmap bitmap, int anchorRows, float scale) {
+        if (bitmap == null || bitmap.isRecycled() || anchorRows <= 0
+                || anchorRows >= bitmap.getHeight()) return bitmap;
+        int below = belowRows(bitmap.getHeight(), anchorRows, scale);
+        if (below == bitmap.getHeight() - anchorRows) return bitmap;
+        Bitmap cached = STACKED_COMPOSITES.get(bitmap);
+        if (cached != null && !cached.isRecycled()
+                && cached.getHeight() == anchorRows + below) return cached;
+        int width = bitmap.getWidth();
+        Bitmap result = Bitmap.createBitmap(width, anchorRows + Math.max(0, below),
+                Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(result);
+        android.graphics.Paint paint = new android.graphics.Paint(
+                android.graphics.Paint.FILTER_BITMAP_FLAG | android.graphics.Paint.ANTI_ALIAS_FLAG);
+        canvas.drawBitmap(bitmap, new android.graphics.Rect(0, 0, width, anchorRows),
+                new android.graphics.Rect(0, 0, width, anchorRows), paint);
+        if (below > 0) {
+            int belowWidth = Math.max(1, Math.round(width * (below
+                    / (float) (bitmap.getHeight() - anchorRows))));
+            canvas.drawBitmap(bitmap,
+                    new android.graphics.Rect(0, anchorRows, width, bitmap.getHeight()),
+                    new android.graphics.Rect(0, anchorRows, belowWidth, anchorRows + below), paint);
         }
-        float[] row = scaledSize(width, anchorRows, area, maxWidth, maxHeight, familyWidthFactor,
-                coverage, userScale);
-        float k = row[1] / anchorRows;
-        return new float[] {width * k, height * k};
-    }
-
-    /**
-     * Cuánto sube la palabra ESPN de un logo con texto debajo: como el bloque de la TV está
-     * anclado abajo, el logo más alto empuja todo hacia arriba la diferencia completa. Para
-     * compensarla se baja el bloque entero esa misma distancia. Sin fila de ancla, es 0.
-     */
-    static float anchorDrop(Bitmap bitmap, float displayedHeight) {
-        Integer anchorRows = bitmap == null ? null : ANCHOR_ROWS.get(bitmap);
-        if (anchorRows == null) return 0f;
-        return anchorDrop(bitmap.getHeight(), anchorRows, displayedHeight);
-    }
-
-    /** Versión pura de {@link #anchorDrop(Bitmap, float)}: lo que sobra de alto debajo de la fila. */
-    static float anchorDrop(int height, int anchorRows, float displayedHeight) {
-        if (height <= 0 || anchorRows <= 0 || anchorRows >= height) return 0f;
-        return displayedHeight * (height - anchorRows) / height;
+        result.setHasMipMap(true);
+        result.prepareToDraw();
+        STACKED_COMPOSITES.put(bitmap, result);
+        return result;
     }
 
     /** Escala automática para un logo que pinta {@code inkFraction} de su superficie. */
@@ -337,26 +445,35 @@ final class LogoFit {
     /** Recorta y recuerda el factor de familia del logo (por su nombre de archivo). */
     static Bitmap trim(Bitmap bitmap, URI logoUri) {
         boolean family = exactFamily(logoUri) != null;
+        Stacked stackedSpec = STACKED.get(baseName(logoUri));
         Bitmap trimmed = family ? trim(bitmap, 0) : trim(bitmap);
         // El logo se muestra 2–3 veces más chico que el bitmap: con mipmaps la TV lo achica
         // con buen filtro y no salta píxeles (líneas finas dentadas).
         if (trimmed != null) trimmed.setHasMipMap(true);
         float factor = familyWidthFactor(logoUri);
         if (trimmed != null && factor > 1f) WIDTH_FACTORS.put(trimmed, factor);
-        Integer anchor = STACKED_ANCHOR_ROWS.get(baseName(logoUri));
-        if (trimmed != null && anchor != null) ANCHOR_ROWS.put(trimmed, anchor);
+        int anchorRows = trimmed == null || stackedSpec == null
+                ? 0 : stackedSpec.splitRows(trimmed.getHeight());
+        if (anchorRows > 0) STACKED_BITMAPS.put(trimmed, stackedSpec);
         if (trimmed != null && !trimmed.isRecycled()) {
             String key = logoKey(logoUri);
             if (key != null) LOGO_KEYS.put(trimmed, key);
             float coverage = 1f;
             if (trimmed.hasAlpha()) {
                 int width = trimmed.getWidth();
-                int height = trimmed.getHeight();
+                // La tinta se mide solo en la fila de familia: así pesa igual que ESPN 7.
+                int height = anchorRows > 0
+                        ? Math.max(1, Math.round(stackedSpec.rowRows(trimmed.getHeight())))
+                        : trimmed.getHeight();
                 int[] pixels = new int[width * height];
                 trimmed.getPixels(pixels, 0, width, 0, 0, width, height);
+                // En un logo apilado, las mismas columnas del lienzo de la familia.
+                float brandFraction = anchorRows > 0
+                        ? FAMILY_BRAND_FRACTION * stackedSpec.familyWidth / stackedSpec.contentWidth
+                        : FAMILY_BRAND_FRACTION;
                 coverage = family
                         ? inkCoverage(pixels, width, height,
-                                Math.max(1, Math.round(width * FAMILY_BRAND_FRACTION)))
+                                Math.max(1, Math.min(width, Math.round(width * brandFraction))))
                         : inkCoverage(pixels, width, height);
             }
             if (coverage >= 0f) COVERAGE.put(trimmed, coverage);
