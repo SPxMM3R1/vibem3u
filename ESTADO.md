@@ -5,8 +5,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.87** (`versionCode` 296), tag `v0.6.87` al unir este cambio: en ESPN 8 el bloque del OSD (`osd_hero`, anclado abajo) baja lo que le sobra de alto al logo (`LogoFit.anchorDrop`), así la palabra ESPN cae donde la de ESPN 7 y el texto baja sin pasar el margen de 46 dp. Sin prueba en la Hisense todavía. La app se actualiza sola desde GitHub Releases.
-- **0.6.86** (`versionCode` 295), tag `v0.6.86`: logo de ESPN 8 con texto debajo (PR #26).
+- **0.6.88** (`versionCode` 297), tag `v0.6.88` al unir: ESPN 8 no mueve nada del OSD (se revirtió el desplazamiento de la 0.6.87). Su logo se mide con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO se dibuja debajo fuera de la medida (sin `clipChildren`), achicado si no cabe. Emulador: ESPN y el OSD en las mismas filas en 027 y 028 (Δ < 0,1 px). Sin prueba en la Hisense.
+- **0.6.86–0.6.87**: logo de ESPN 8 con texto debajo (PR #26–#28).
 - **0.6.85** (`versionCode` 294), tag `v0.6.85` (2026-12-01, tag pedido por el usuario; CI en verde, sin prueba en el emulador).
 - Contenido reciente que conviene conocer:
   - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque

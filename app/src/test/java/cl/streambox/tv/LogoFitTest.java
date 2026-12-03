@@ -164,31 +164,42 @@ public class LogoFitTest {
     }
 
     @Test
-    public void stackedEspn8KeepsTheFamilyLetterSize() {
-        // ESPN 7 mide 512x97; ESPN 8 The Ocho mide 512x156 (fila de arriba 97 px + «THE OCHO»).
-        float[] espn7 = LogoFit.opticalSize(512, 97, AREA, 105f, 32f);
-        float[] espn8 = LogoFit.anchoredSize(512, 156, 97, AREA, 105f, 32f, 1f, -1f, 1f);
-        float k = espn8[0] / 512f;
-        assertEquals(espn7[1], k * 97f, 0.01f);
-        assertEquals(156f / 512f, espn8[1] / espn8[0], 0.001f);
+    public void espn8IsMeasuredWithTheEspn7Canvas() {
+        // ESPN 8 mide 512x175: «ESPN 8» en las filas 0-96 (el lienzo de ESPN 7, 512x97), hueco
+        // transparente hasta la 124 y THE OCHO debajo. El corte cae dentro del hueco.
+        LogoFit.Stacked espn8 = LogoFit.STACKED.get("espn-8");
+        assertEquals(512, espn8.familyWidth);
+        assertEquals(97, espn8.familyHeight);
+        assertEquals(97f, espn8.rowRows(175), 0.001f);
+        int split = espn8.splitRows(175);
+        assertTrue(split > 97 && split < 125);
+        // Reducido por el cargador (142 filas), el corte sigue en el hueco.
+        float rows = espn8.rowRows(142);
+        int reducedSplit = espn8.splitRows(142);
+        assertTrue(reducedSplit > rows && reducedSplit < 142f * 125f / 175f);
+    }
+
+    @Test
+    public void anchorRowsFollowTheFraction() {
+        assertEquals(97, LogoFit.anchorRowsFor(175, 97f / 175f));
+        assertEquals(49, LogoFit.anchorRowsFor(88, 97f / 175f));
+        assertEquals(0, LogoFit.anchorRowsFor(1, 0.5f));
+        assertEquals(0, LogoFit.anchorRowsFor(175, 1f));
+    }
+
+    @Test
+    public void textBelowShrinksToTheFreeSpaceAndNeverGrows() {
+        assertEquals(0.5f, LogoFit.belowScale(20f, 10f), 0.0001f);
+        assertEquals(1f, LogoFit.belowScale(8f, 10f), 0.0001f);
+        assertEquals(0f, LogoFit.belowScale(8f, 0f), 0.0001f);
+        // 78 filas de abajo a la mitad: 39.
+        assertEquals(39, LogoFit.belowRows(175, 97, 0.5f));
+        assertEquals(0, LogoFit.belowRows(97, 97, 0.5f));
     }
 
     @Test
     public void baseNameIgnoresFolderAndExtension() {
         assertEquals("espn-8", LogoFit.baseName(java.net.URI.create("https://x/logos/ESPN-8.png")));
         assertEquals("espn-7", LogoFit.baseName(java.net.URI.create("logos/espn-7.png")));
-    }
-
-    @Test
-    public void anchorDropIsTheWholeExtraHeightBelowTheFamilyRow() {
-        // ESPN 8 mide 175 filas y su fila de ESPN son 97: a escala 2 (350 px de alto) sobran
-        // 78 filas, o sea 156 px: ese es el desplazamiento completo del bloque.
-        assertEquals(156f, LogoFit.anchorDrop(175, 97, 350f), 0.001f);
-    }
-
-    @Test
-    public void anchorDropIsZeroWithoutAnAnchor() {
-        assertEquals(0f, LogoFit.anchorDrop(97, 97, 300f), 0.001f);
-        assertEquals(0f, LogoFit.anchorDrop(97, 0, 300f), 0.001f);
     }
 }
