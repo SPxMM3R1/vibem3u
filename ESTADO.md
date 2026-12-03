@@ -5,9 +5,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.88** (`versionCode` 297), tag `v0.6.88` al unir este cambio: ESPN 8 ya no mueve nada del OSD. Se deshizo lo de la 0.6.87 (bajar `osd_hero`). El cuadro del logo de ESPN 8 mide lo mismo que el de ESPN 7 (se calcula con su lienzo de 512×97, `LogoFit.STACKED`/`familyRowSize`) y la fila «ESPN 8» se ubica con la misma geometría que FIT_CENTER le da a ESPN 7 (incluye el redondeo del cargador y la columna transparente izquierda del PNG). THE OCHO se dibuja debajo fuera de la medida (`osd_hero`, la fila y el marco sin `clipChildren`), achicado solo si no cabe antes de la línea «028 · …» (2 dp de aire). Emulador: palabra ESPN en x 65–283, filas 711–752 en ambos canales (Δ < 0,1 px); línea, barra y «Después» en las mismas filas; ESPN 7 igual que en la 0.6.87. Sin prueba en la Hisense.
-- **0.6.87** (`versionCode` 296): bajaba el bloque del OSD en ESPN 8 (revertido en la 0.6.88).
-- **0.6.86** (`versionCode` 295), tag `v0.6.86`: logo de ESPN 8 con texto debajo (PR #26).
+- **0.6.88** (`versionCode` 297), tag `v0.6.88` al unir: ESPN 8 no mueve nada del OSD (se revirtió el desplazamiento de la 0.6.87). Su logo se mide con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO se dibuja debajo fuera de la medida (sin `clipChildren`), achicado si no cabe. Emulador: ESPN y el OSD en las mismas filas en 027 y 028 (Δ < 0,1 px). Sin prueba en la Hisense.
+- **0.6.86–0.6.87**: logo de ESPN 8 con texto debajo (PR #26–#28).
 - **0.6.85** (`versionCode` 294), tag `v0.6.85` (2026-12-01, tag pedido por el usuario; CI en verde, sin prueba en el emulador).
 - Contenido reciente que conviene conocer:
   - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque
