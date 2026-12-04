@@ -45,6 +45,18 @@ final class Motion {
     static final float FOCUS_SCALE = 1.07f;
 
     private static final WeakHashMap<View, Animator> RUNNING = new WeakHashMap<>();
+    /** Vistas que nunca llevan capa de hardware al animar (ver {@link #keepUnlayered}). */
+    private static final java.util.Set<View> UNLAYERED =
+            java.util.Collections.newSetFromMap(new WeakHashMap<>());
+
+    /**
+     * Exime a {@code view} de la capa de hardware durante las animaciones. La capa recorta el
+     * dibujo a los límites de la vista, y hay hijos que se dibujan fuera de su medida a propósito
+     * (el texto de ESPN 8 bajo el logo).
+     */
+    static void keepUnlayered(View view) {
+        if (view != null) UNLAYERED.add(view);
+    }
 
     private static void run(View view, Animator animator) {
         cancel(view);
@@ -58,7 +70,7 @@ final class Motion {
         long area = (long) view.getWidth() * view.getHeight();
         long screen = (long) metrics.widthPixels * metrics.heightPixels;
         boolean layered = view.getLayerType() == View.LAYER_TYPE_NONE && area > 0
-                && area * 4 <= screen;
+                && area * 4 <= screen && !UNLAYERED.contains(view);
         if (layered) view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         animator.addListener(new AnimatorListenerAdapter() {
             private boolean done;

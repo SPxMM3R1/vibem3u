@@ -20,6 +20,7 @@
         <!-- La fila crece si el logo tiene ajuste de tamaño (0.5.60). Sin recorte de hijos
              (0.6.88): el texto de abajo de ESPN 8 se dibuja fuera de la medida del logo. -->
         <LinearLayout
+            android:id="@+id/osd_logo_row"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:clipChildren="false"

@@ -227,6 +227,7 @@ public final class MainActivity extends MainSelector {
         channelLogo = findViewById(R.id.channel_logo);
         channelLogoFallback = findViewById(R.id.channel_logo_fallback);
         channelLogoFrame = findViewById(R.id.channel_logo_frame);
+        Motion.keepUnlayered(findViewById(R.id.osd_logo_row));
         logoSizeAdjust = findViewById(R.id.logo_size_adjust);
         audioSyncOverlay = findViewById(R.id.audio_sync_overlay);
         audioSyncValueView = findViewById(R.id.audio_sync_value);
