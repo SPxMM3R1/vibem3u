@@ -19,12 +19,9 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
     wordmark). Pendiente en Lista M3U: publicar el logo actualizado de Golden; su fila 58 sigue
     apuntando al `GOLDEN HD` viejo (`logos/lista2/765f1257f5fd.png`) y el nuevo
     `logos/catalogue/golden-mx.png` ya existe.
-  - 0.6.83: Vavoo abre rápido en frío. Guarda en disco el id live2 de cada versión (abre sin
-    índice) y el índice reducido ya normalizado; las expresiones se compilan una vez; si un
-    dominio de `/live/resolve` no contesta en 0,8 s se pregunta al siguiente a la vez. Emulador,
-    DAZN F1 tras abrir la app: de 15 s a 3,1 s para resolver (18 → 5,9 s hasta la imagen); solo
-    con índice en disco 5,0 s; id guardado muerto 5,6 s; primera vez tras instalar 9,2 s. Con la
-    app abierta sigue en ~3 s (pedir enlace + lista + 32 KB, en serie).
+  - 0.6.83: Vavoo abre rápido en frío: guarda en disco el id live2 por versión y el índice
+    reducido; resuelve en ~3 s con la app abierta. DAZN F1: 3,1 s para resolver (5,9 s a la
+    imagen) tras abrir la app.
   - 0.6.82: al zapear, el cuadro con el canal nuevo en el OSD se dibuja antes de guardar el
     canal y armar la fuente; los logos quedan subidos a la GPU desde el hilo de fondo. Se quitó
     la sombra difusa que aparecía arriba a la izquierda del OSD (la sombra del reloj se ubicaba
@@ -38,20 +35,21 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   60 Hz; las apps dibujan a 1920 × 1080. El cuello de botella es la GPU y el trabajo puntual al
   abrir un canal, no la CPU de la UI.
 - Guía: casi siempre en tiempo (GPU p50 ~5 ms); los tirones son al rehacer la escena al bajar.
-- Zapeo: cuadros tarde por el hilo principal ocupado al abrir el canal (p90 48 ms), por la subida
-  de imágenes nuevas (logo) y por la GPU (~10 ms). 0.6.82 y 0.6.85 sin medir en la TV: el
-  usuario prefirió no medirlas por ahora.
+- Zapeo: cuadros tarde por el hilo principal al abrir el canal (p90 48 ms), la subida de logos
+  nuevos y la GPU (~10 ms). 0.6.82 y 0.6.85 sin medir en la TV por decisión del usuario.
 - Con el OSD quieto la app no dibuja (0 cuadros): no hay redibujos innecesarios.
 
 ## Pendiente de verificar en la TV del usuario (Hisense)
 
-- Fluidez de la Guía y de las animaciones con la 0.6.80 (en el emulador mejoró: hilo de interfaz
-  p99 de 83 a 13 ms al mover el foco).
+- Roberto reportó que tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y
+  `committedSequences` de `HttpResourceCache` (512) y `TvVooDeadVersions` (256, vencidas primero),
+  y se agregó `VibeM3U-Memory` (ejecutores, hilos, memoria del sistema y heap) al abrir y cada 60 s.
+  Falta una sesión en la TV para leerlo; no tocar `playbackExecutor` sin esos logs.
+- Fluidez de la Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms en el emulador).
 - Que las barras de avance se vean finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).
-- Si los segmentos TS llegan cortados también en la TV (`adb logcat -s VibeM3U-Playback`, línea
-  «segmento TS incompleto aceptado»); en el emulador pasa siempre. Pedirle al usuario que lo
-  mire; no conectarse a la TV.
+- Si los segmentos TS llegan cortados también en la TV (`VibeM3U-Playback`, «segmento TS incompleto
+  aceptado»); en el emulador pasa siempre. Pedirle al usuario que lo mire.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 

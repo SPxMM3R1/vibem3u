@@ -137,6 +137,53 @@ public class HttpResourceCacheTest {
         }
     }
 
+    @Test
+    public void committedSequencesStayBounded() throws Exception {
+        File directory = temporaryFolder.newFolder("bounded-sequences");
+        HttpResourceCache cache = new HttpResourceCache(directory, 2_000, 10_000_000);
+        for (int index = 0; index < 520; index++) {
+            commit(cache, "https://example.test/resource-" + index, index + 1L, "body-" + index);
+        }
+        assertEquals(512, cache.trackedSequenceCountForTests());
+    }
+
+    @Test
+    public void sequenceOrderStillGuardsAfterTheLimit() throws Exception {
+        File directory = temporaryFolder.newFolder("sequence-order");
+        HttpResourceCache cache = new HttpResourceCache(directory, 2_000, 10_000_000);
+        String url = "https://example.test/target";
+
+        commit(cache, url, 100L, "new");
+        for (int index = 0; index < 512; index++) {
+            commit(cache, "https://example.test/other-" + index, 200L + index, "other-" + index);
+        }
+        assertEquals(512, cache.trackedSequenceCountForTests());
+
+        // The tracked sequence was evicted, so an older response is accepted once.
+        commit(cache, url, 50L, "older");
+        assertArrayEquals("older".getBytes(StandardCharsets.UTF_8),
+                cache.readCached(url, 1024).getBytes());
+
+        // From then on the usual order protection applies again.
+        commit(cache, url, 40L, "oldest");
+        assertArrayEquals("older".getBytes(StandardCharsets.UTF_8),
+                cache.readCached(url, 1024).getBytes());
+    }
+
+    private static void commit(HttpResourceCache cache, String url, long sequence, String body)
+            throws Exception {
+        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        cache.commit(
+                url,
+                new HttpResourceCache.FetchResult(
+                        new HttpResourceCache.CachedResource(bytes, "", "", 0L, sequence),
+                        true,
+                        true
+                ),
+                bytes
+        );
+    }
+
     @Test(timeout = 5_000L)
     public void differentUrlsCanRevalidateInParallel() throws Exception {
         File directory = temporaryFolder.newFolder("parallel-cache");

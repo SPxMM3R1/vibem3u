@@ -85,6 +85,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -169,7 +170,7 @@ abstract class MainPlayback extends MainState {
                 .build();
         applyVideoTunneling(playerUsesTunneling);
         playerView.setPlayer(player);
-        playbackBufferManager.attach(player, startupMetrics);
+        playbackBufferManager.attach(player, startupMetrics, () -> logMemoryTelemetry("periodic"));
         PlaybackDiagnosticsWorker newBitrateMeter = new PlaybackDiagnosticsWorker(
                 this::requestDiagnosticsUpdate);
         playbackBitrateMeter = newBitrateMeter;
@@ -328,8 +329,21 @@ abstract class MainPlayback extends MainState {
         if (!playbackHasStarted) {
             scheduleNeighborPrefetch();
             maybeScheduleQualityUpgradeCheck();
+            logMemoryTelemetry("open");
         }
         playbackHasStarted = true;
+    }
+
+    /** Lecturas de memoria y ejecutores fuera del hilo principal; solo registra. */
+    private void logMemoryTelemetry(String source) {
+        android.content.Context context = getApplicationContext();
+        PlaybackBufferManager buffer = playbackBufferManager;
+        try {
+            playbackExecutor.submit(() -> MemoryTelemetry.log(
+                    context, source, playbackExecutor, buffer));
+        } catch (RejectedExecutionException ignored) {
+            // La app se está cerrando: no hay nada que medir.
+        }
     }
 
     /**
