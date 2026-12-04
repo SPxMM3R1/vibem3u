@@ -65,3 +65,13 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`. Para APK release local: `assembleRelease` y
   firmar con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
 - Mockups: imagen con la Roboto del emulador; nunca Segoe UI.
+
+## Automatización con OpenCode Go
+
+- Workflow `.github/workflows/opencode.yml`: comentar `/opencode` o `/oc` en un issue o PR lo
+  ejecuta en GitHub Actions. Modelo en `model:` (`opencode-go/<id>`); clave en el secreto
+  `OPENCODE_API_KEY`.
+- Pendiente de activar (lo hace el usuario): instalar la GitHub App de OpenCode en el repo y
+  guardar la clave como secreto. Sin eso el workflow no puede correr.
+- Pendiente de verificar: el id exacto del modelo y el nombre de la variable de la clave para
+  OpenCode Go; la documentación consultada no los confirma.
