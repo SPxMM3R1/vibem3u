@@ -1,0 +1,42 @@
+name: OpenCode
+
+# Se activa al escribir /opencode o /oc en un comentario de un issue, de un PR o de una línea
+# de código de un PR. El modelo se cambia en `model:` (formato proveedor/modelo).
+# La clave de OpenCode Go va en el secreto OPENCODE_API_KEY del repositorio.
+# Requiere la GitHub App de OpenCode instalada en este repositorio (ver ESTADO.md).
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+
+jobs:
+  opencode:
+    if: |
+      contains(github.event.comment.body, '/oc') ||
+      contains(github.event.comment.body, '/opencode')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Ejecutar OpenCode
+        uses: anomalyco/opencode/github@latest
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        with:
+          # Modelo de OpenCode Go (DeepSeek V4.1 Flash). Requiere que la privacidad del espacio de
+          # trabajo esté en «Global» (Regions) en https://opencode.ai/console
+          model: opencode-go/deepseek-v4.1-flash

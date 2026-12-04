@@ -65,3 +65,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`. Para APK release local: `assembleRelease` y
   firmar con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
 - Mockups: imagen con la Roboto del emulador; nunca Segoe UI.
+
+## Automatización
+
+- OpenCode Go (`.github/workflows/opencode.yml`, `deepseek-v4.1-flash`). Falta: GitHub App y
+  secreto `OPENCODE_API_KEY`, ambos los hace el usuario.
