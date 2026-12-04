@@ -66,14 +66,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   firmar con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
 - Mockups: imagen con la Roboto del emulador; nunca Segoe UI.
 
-## Automatización con OpenCode Go
+## Automatización
 
-- Workflow `.github/workflows/opencode.yml`: comentar `/opencode` o `/oc` en un issue o PR lo
-  ejecuta en GitHub Actions. Modelo en `model:` (`opencode-go/<id>`); clave en el secreto
-  `OPENCODE_API_KEY`.
-- Pendiente de activar (lo hace el usuario): instalar la GitHub App de OpenCode en el repo y
-  guardar la clave como secreto. Sin eso el workflow no puede correr.
-- Modelo: `opencode-go/deepseek-v4.1-flash` (id verificado en el endpoint de OpenCode Go). Exige
-  que la privacidad del espacio de trabajo esté en «Global» (Regions) en la consola.
-- Pendiente de verificar: el nombre de la variable de la clave para OpenCode Go (`OPENCODE_API_KEY`);
-  la documentación consultada no lo confirma.
+- OpenCode Go (`.github/workflows/opencode.yml`, `deepseek-v4.1-flash`). Falta: GitHub App y
+  secreto `OPENCODE_API_KEY`, ambos los hace el usuario.
