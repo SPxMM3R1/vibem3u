@@ -5,16 +5,15 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.88** (`versionCode` 297), tag `v0.6.88` al unir: ESPN 8 no mueve nada del OSD (se revirtió el desplazamiento de la 0.6.87). Su logo se mide con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO se dibuja debajo fuera de la medida (sin `clipChildren`), achicado si no cabe. Emulador: ESPN y el OSD en las mismas filas en 027 y 028 (Δ < 0,1 px). Sin prueba en la Hisense.
-- **0.6.86–0.6.87**: logo de ESPN 8 con texto debajo (PR #26–#28).
-- **0.6.85** (`versionCode` 294), tag `v0.6.85` (2026-12-01, tag pedido por el usuario; CI en verde, sin prueba en el emulador).
+- **0.6.88** (`versionCode` 297), tag `v0.6.88` al unir: ESPN 8 no mueve nada del OSD (se revirtió el desplazamiento de la 0.6.87). Su logo se mide con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO se dibuja debajo fuera de la medida (sin `clipChildren`), achicado si no cabe. En la animación de entrada la fila del logo va sin capa de hardware (`Motion.keepUnlayered`) para que «THE OCHO» no se recorte; en reposo el OSD no cambia. Emulador: ESPN y el OSD en las mismas filas en 027 y 028. Sin prueba en la Hisense.
+- **0.6.85** (`versionCode` 294), tag `v0.6.85` (CI en verde, sin prueba en el emulador).
 - Contenido reciente que conviene conocer:
   - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque
     (`baseline-prof.txt` + `profileinstaller`); Vavoo no vuelve a pedir la lista que la prueba
     liviana acaba de bajar (`RecentPlaylists`, 3 s, un uso); logos del OSD recortados en memoria
     y los de los vecinos preparados antes (salen en el primer cuadro); Guía con una `RenderNode`
     por fila (al bajar solo se graba la que entra) y sin el título doble del bloque con foco
-    (la escena traía el título normal bajo el destacado translúcido; ahora se recorta ese hueco). Buffer de inicio sin cambios (sigue en 1 s).
+    (la escena traía el título normal bajo el destacado translúcido; ahora se recorta ese hueco).
   - 0.6.84: el logo publicado del layout (`logoPath`/`logoOverride`) manda sobre el `tvg-logo`
     de la M3U; los wordmarks monocromáticos oscuros se dibujan en blanco (Discovery ya con su
     wordmark). Pendiente en Lista M3U: publicar el logo actualizado de Golden; su fila 58 sigue
