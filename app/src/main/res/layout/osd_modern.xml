@@ -19,7 +19,7 @@
 
         <!-- La fila crece si el logo tiene ajuste de tamaño (0.5.60). Sin recorte de hijos
              (0.6.88): el texto de abajo de ESPN 8 se dibuja fuera de la medida del logo. -->
-        <LinearLayout
+        <cl.streambox.tv.OsdLogoRow
             android:id="@+id/osd_logo_row"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -57,7 +57,7 @@
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </FrameLayout>
-        </LinearLayout>
+        </cl.streambox.tv.OsdLogoRow>
 
         <!-- «● 033 · NOMBRE · CATEGORÍA» (0.5.96, línea «Flotante minimalista»): el número
              del canal vive aquí, en la misma etiqueta que el selector y la Guía. -->
