@@ -5,7 +5,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.88** (`versionCode` 297), tag `v0.6.88` al unir: ESPN 8 no mueve nada del OSD (se revirtió el desplazamiento de la 0.6.87). Su logo se mide con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO se dibuja debajo fuera de la medida (sin `clipChildren`), achicado si no cabe. En la animación de entrada la fila del logo va sin capa de hardware (`Motion.keepUnlayered`) para que «THE OCHO» no se recorte; en reposo el OSD no cambia. Emulador: ESPN y el OSD en las mismas filas en 027 y 028. Sin prueba en la Hisense.
+- **0.6.89** (`versionCode` 298), tag `v0.6.89` al unir: ESPN 8 no mueve nada del OSD (se revirtió el desplazamiento de la 0.6.87). Su logo se mide con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO se dibuja debajo fuera de la medida (sin `clipChildren`), achicado si no cabe. En la animación de entrada la fila del logo va sin capa de hardware (`Motion.keepUnlayered`) para que «THE OCHO» no se recorte; en reposo el OSD no cambia. Emulador: ESPN y el OSD en las mismas filas en 027 y 028. Sin prueba en la Hisense.
 - **0.6.85** (`versionCode` 294), tag `v0.6.85` (CI en verde, sin prueba en el emulador).
 - Contenido reciente que conviene conocer:
   - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque
