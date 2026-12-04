@@ -35,5 +35,6 @@ jobs:
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
         with:
-          # Modelo de OpenCode Go. Confirmar el id exacto en https://opencode.ai/console/go
-          model: opencode-go/kimi-k3
+          # Modelo de OpenCode Go (DeepSeek V4.1 Flash). Requiere que la privacidad del espacio de
+          # trabajo esté en «Global» (Regions) en https://opencode.ai/console
+          model: opencode-go/deepseek-v4.1-flash
