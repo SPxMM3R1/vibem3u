@@ -1449,6 +1449,9 @@ public final class MainActivity extends MainSelector {
         if (channelLogo != null) {
             channelLogo.setImageDrawable(null);
         }
+        displayedLogoBitmap = null;
+        displayedLogoBelow = null;
+        displayedLogoBelowSpec = null;
         displayedLogoIdentity = "";
         logoRevalidatedThisSession.clear();
         if (channelLogoCache != null) {
