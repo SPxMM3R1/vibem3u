@@ -33,6 +33,25 @@ final class QualityCheckGate {
                 && bufferedMs >= Math.max(MIN_NEAR_LIVE_BUFFER_MS, liveOffsetMs - LIVE_MARGIN_MS);
     }
 
+    /** Dónde buscar una versión de mayor calidad (2026-12-05). */
+    enum SearchTarget {
+        /** La fuente actual ya es TvVoo: se busca con el canal que resuelve hoy. */
+        ACTUAL,
+        /** La fuente actual no es TvVoo: se busca en el respaldo TvVoo del canal. */
+        RESPALDO_TVVOO,
+        /** No hay nada TvVoo que buscar. */
+        NINGUNO
+    }
+
+    /**
+     * Elige el canal de búsqueda: con una fuente TvVoo se busca donde ya reproduce; si no, en el
+     * respaldo TvVoo del canal (antes se salía en silencio y el aviso nunca aparecía).
+     */
+    static SearchTarget searchTarget(boolean currentIsTvVoo, boolean channelHasTvVoo) {
+        if (currentIsTvVoo) return SearchTarget.ACTUAL;
+        return channelHasTvVoo ? SearchTarget.RESPALDO_TVVOO : SearchTarget.NINGUNO;
+    }
+
     /**
      * Aplazamientos de una búsqueda. {@link #reset()} al programar cada búsqueda; cuando
      * {@link #deferOne()} devuelve {@code false}, la búsqueda cuenta como hecha y sigue la próxima.
