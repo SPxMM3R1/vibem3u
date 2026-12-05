@@ -294,6 +294,39 @@ public class LogoFitTest {
     }
 
     @Test
+    public void guideStackKeepsTheRowAndPutsBelowAtTheRightRow() {
+        int[] widths = {120, 180, 240};
+        for (int width : widths) {
+            int rowHeight = Math.max(1, Math.round(97f * width / 512f));
+            int belowHeight = Math.max(1, Math.round(75f * width / 512f));
+            int[] row = new int[width * rowHeight];
+            java.util.Arrays.fill(row, 0xFF112233);
+            int[] below = new int[width * belowHeight];
+            java.util.Arrays.fill(below, 0xFFFF0000);
+
+            LogoFit.BelowComposite composite = LogoFit.stackForGuide(
+                    row, width, rowHeight, below, width, belowHeight, 28);
+            int gap = Math.round(28f * width / 512f);
+            assertEquals(width, composite.width);
+            assertEquals(rowHeight + gap + belowHeight, composite.height);
+
+            for (int y = 0; y < rowHeight; y++) {
+                for (int x = 0; x < width; x++) {
+                    assertEquals("fila " + width + " y=" + y,
+                            row[y * width + x], composite.pixels[y * width + x]);
+                }
+            }
+            for (int y = 0; y < belowHeight; y++) {
+                int destination = (rowHeight + gap + y) * width;
+                for (int x = 0; x < width; x++) {
+                    assertEquals("abajo " + width + " y=" + y,
+                            below[y * width + x], composite.pixels[destination + x]);
+                }
+            }
+        }
+    }
+
+    @Test
     public void stackedBelowTextIsCenteredOnlyWhereTheLettersNeedIt() {
         LogoFit.Stacked family = LogoFit.STACKED.get("hbo-family");
         assertEquals(LogoFit.BelowAlign.CENTER, family.belowAlign);

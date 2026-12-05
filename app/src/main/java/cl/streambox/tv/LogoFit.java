@@ -630,6 +630,37 @@ final class LogoFit {
         return new BelowComposite(output, width, height);
     }
 
+    /**
+     * Arma el logo de la Guía: copia la fila tal cual arriba y, debajo, el texto aparte alineado
+     * a la izquierda. El hueco es {@code round(gapFilePx * rowWidth / 512)}: los dos archivos
+     * miden 512 de ancho, así que el cargador ya los dejó a la misma escala. Es equivalente al
+     * archivo apilado que había antes de separarlos.
+     */
+    static BelowComposite stackForGuide(
+            int[] row, int rowWidth, int rowHeight,
+            int[] below, int belowWidth, int belowHeight,
+            int gapFilePx) {
+        if (row == null || rowWidth <= 0 || rowHeight <= 0 || row.length < rowWidth * rowHeight) {
+            return new BelowComposite(new int[0], 0, 0);
+        }
+        if (below == null || belowWidth <= 0 || belowHeight <= 0
+                || below.length < belowWidth * belowHeight) {
+            return new BelowComposite(row.clone(), rowWidth, rowHeight);
+        }
+        int gapPx = Math.max(0, Math.round(gapFilePx * rowWidth / 512f));
+        int width = Math.max(rowWidth, belowWidth);
+        int height = rowHeight + gapPx + belowHeight;
+        int[] output = new int[width * height];
+        for (int y = 0; y < rowHeight; y++) {
+            System.arraycopy(row, y * rowWidth, output, y * width, rowWidth);
+        }
+        int top = rowHeight + gapPx;
+        for (int y = 0; y < belowHeight; y++) {
+            System.arraycopy(below, y * belowWidth, output, (top + y) * width, belowWidth);
+        }
+        return new BelowComposite(output, width, height);
+    }
+
     /** Factor de ancho de familia según el archivo: «…-uhd.png» → {@link #UHD_WIDTH_FACTOR}. */
     static float familyWidthFactor(URI logoUri) {
         String path = logoUri == null || logoUri.getPath() == null

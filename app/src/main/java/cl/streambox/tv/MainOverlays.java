@@ -728,7 +728,10 @@ abstract class MainOverlays extends MainPlayback {
             showChannelLogo(ready, expectedIndex, expectedIdentity, requestGeneration);
         }
         prefetchNeighborLogos(targetWidthPx, targetHeightPx);
-        if (ready != null && !shouldRevalidate) {
+        String readyBelowKey = osdBelowKey(logoUri, targetWidthPx, targetHeightPx);
+        boolean missingBelow = readyBelowKey != null
+                && osdReadyLogos.get(readyBelowKey) == null;
+        if (ready != null && !shouldRevalidate && !missingBelow) {
             logoRequestTask = null;
             return;
         }
