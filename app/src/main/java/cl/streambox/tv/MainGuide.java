@@ -192,6 +192,39 @@ abstract class MainGuide extends MainOverlays {
                     // Sin logo: la guía muestra el nombre del canal.
                 }
             }
+            LogoFit.Below belowSpec = LogoFit.below(logoUri);
+            if (loaded != null && belowSpec != null) {
+                // ESPN 8 y Premium traen el texto aparte: en la Guía se apila antes de recortar,
+                // como el archivo único que había antes de separarlo.
+                loaded = LogoFit.canvasForDisplay(loaded);
+                android.graphics.Bitmap below = null;
+                URI belowUri = LogoFit.belowUri(logoUri);
+                try {
+                    below = channelLogoCache.loadCached(belowUri, width, height);
+                    if (below == null) below = channelLogoCache.load(belowUri, width, height);
+                } catch (Exception ignored) {
+                    // Sin texto de abajo: se usa solo la fila.
+                }
+                below = LogoFit.canvasForDisplay(below);
+                if (below != null) {
+                    int rowWidth = loaded.getWidth();
+                    int rowHeight = loaded.getHeight();
+                    int[] rowPixels = new int[rowWidth * rowHeight];
+                    loaded.getPixels(rowPixels, 0, rowWidth, 0, 0, rowWidth, rowHeight);
+                    int belowWidth = below.getWidth();
+                    int belowHeight = below.getHeight();
+                    int[] belowPixels = new int[belowWidth * belowHeight];
+                    below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
+                    LogoFit.BelowComposite composite = LogoFit.stackForGuide(
+                            rowPixels, rowWidth, rowHeight,
+                            belowPixels, belowWidth, belowHeight, belowSpec.gap);
+                    if (composite.width > 0 && composite.height > 0) {
+                        loaded = android.graphics.Bitmap.createBitmap(composite.pixels,
+                                composite.width, composite.height,
+                                android.graphics.Bitmap.Config.ARGB_8888);
+                    }
+                }
+            }
             android.graphics.Bitmap result = LogoFit.trimForDisplay(loaded, logoUri);
             mainHandler.post(() -> {
                 if (result == null) {
