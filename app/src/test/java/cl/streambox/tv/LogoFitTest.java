@@ -164,19 +164,17 @@ public class LogoFitTest {
     }
 
     @Test
-    public void espn8IsMeasuredWithTheEspn7Canvas() {
-        // ESPN 8 mide 512x175: «ESPN 8» en las filas 0-96 (el lienzo de ESPN 7, 512x97), hueco
-        // transparente hasta la 124 y THE OCHO debajo. El corte cae dentro del hueco.
-        LogoFit.Stacked espn8 = LogoFit.STACKED.get("espn-8");
-        assertEquals(512, espn8.familyWidth);
-        assertEquals(97, espn8.familyHeight);
-        assertEquals(97f, espn8.rowRows(175), 0.001f);
-        int split = espn8.splitRows(175);
-        assertTrue(split > 97 && split < 125);
-        // Reducido por el cargador (142 filas), el corte sigue en el hueco.
-        float rows = espn8.rowRows(142);
-        int reducedSplit = espn8.splitRows(142);
-        assertTrue(reducedSplit > rows && reducedSplit < 142f * 125f / 175f);
+    public void espn8UsesTheEspn7CanvasAndAnApartBelowFile() {
+        // ESPN 8 ya no es un bitmap apilado: sus letras son la familia exacta y «THE OCHO»
+        // va en un archivo aparte, alineado a la izquierda bajo la fila.
+        assertNull(LogoFit.STACKED.get("espn-8"));
+        assertEquals("espn", LogoFit.exactFamily(java.net.URI.create(
+                "https://x/logos/espn-8.png")));
+        LogoFit.Below below = LogoFit.BELOW.get("espn-8");
+        assertEquals("espn-8-abajo.png", below.fileName);
+        assertEquals(28, below.gap);
+        assertEquals(LogoFit.BelowAlign.LEFT, below.align);
+        assertEquals(0, below.centerColumn);
     }
 
     @Test
@@ -264,19 +262,17 @@ public class LogoFitTest {
     }
 
     @Test
-    public void espnPremiumUsesTheEspn7CanvasAndRow() {
-        LogoFit.Stacked premium = LogoFit.STACKED.get("espn-premium");
-        assertEquals(512, premium.familyWidth);
-        assertEquals(97, premium.familyHeight);
-        assertEquals(97f, premium.rowRows(207), 0.001f);
-        assertEquals(97f * 142f / 207f, premium.rowRows(142), 0.001f);
-        int split = premium.splitRows(207);
-        assertTrue(split > 97 && split < 125);
-        assertArrayEquals(new int[] {384, 97}, LogoFit.inkRegion(512, 207,
-                java.net.URI.create("https://x/logos/espn-premium.png"), premium));
+    public void espnPremiumUsesTheEspn7CanvasAndAnApartBelowFile() {
+        // Premium comparte el lienzo y la tinta de ESPN 7; la caja PREMIUM va aparte y se
+        // centra en la columna 196 del lienzo de 512.
+        assertNull(LogoFit.STACKED.get("espn-premium"));
         assertEquals("espn", LogoFit.exactFamily(
                 java.net.URI.create("https://x/logos/espn-premium.png")));
-        assertEquals(LogoFit.BelowAlign.CENTER, premium.belowAlign);
+        LogoFit.Below below = LogoFit.BELOW.get("espn-premium");
+        assertEquals("espn-premium-abajo.png", below.fileName);
+        assertEquals(28, below.gap);
+        assertEquals(LogoFit.BelowAlign.CENTER, below.align);
+        assertEquals(196, below.centerColumn);
     }
 
     @Test
@@ -303,9 +299,9 @@ public class LogoFitTest {
         assertEquals(LogoFit.BelowAlign.CENTER, family.belowAlign);
         assertEquals(LogoFit.BelowAlign.CENTER, LogoFit.STACKED.get("hbo-pop").belowAlign);
         assertEquals(LogoFit.BelowAlign.CENTER, LogoFit.STACKED.get("hbo-xtreme").belowAlign);
-        assertEquals(LogoFit.BelowAlign.LEFT, LogoFit.STACKED.get("espn-8").belowAlign);
-        // El centro de las letras de HBO (266) y de ESPN Premium (393) en su archivo.
+        assertEquals(LogoFit.BelowAlign.LEFT, LogoFit.BELOW.get("espn-8").align);
+        // El centro de las letras de HBO (266) y de ESPN Premium (196) en su archivo.
         assertEquals(133, family.contentLeft + family.contentWidth / 2);
-        assertEquals(196, LogoFit.STACKED.get("espn-premium").contentWidth / 2);
+        assertEquals(196, LogoFit.BELOW.get("espn-premium").centerColumn);
     }
 }

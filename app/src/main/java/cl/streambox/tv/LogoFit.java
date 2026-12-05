@@ -37,26 +37,45 @@ final class LogoFit {
     private static final Map<Bitmap, Float> WIDTH_FACTORS =
             Collections.synchronizedMap(new WeakHashMap<>());
     /**
-     * Logos con texto debajo (ESPN 8 The Ocho, 0.6.88): la fila de arriba es el logo de la
-     * familia y solo ella cuenta para el tamaño y para la medida del OSD; lo de abajo se dibuja
-     * en el hueco libre bajo el logo (achicado si no cabe), sin mover nada.
+     * Logos con texto debajo (HBO, 0.6.93): la fila de arriba es el logo de la familia y solo
+     * ella cuenta para el tamaño y para la medida del OSD; lo de abajo se dibuja en el hueco
+     * libre bajo el logo (achicado si no cabe), sin mover nada.
      */
     static final Map<String, Stacked> STACKED = Map.of(
-            // ESPN 8: 512×175; «ESPN 8» en las filas 0–96 (lienzo de ESPN 7: 512×97), hueco
-            // transparente en 97–124 y «THE OCHO» en 125–174.
-            // Con tinta solo en las columnas 1–507: al recortar se pierde la columna 0, pero
-            // sus letras están donde las de ESPN 7 (que empiezan en la 0).
-            "espn-8", new Stacked(1, 507, 175, 97, 110, 512, 97),
             // HBO (0.6.93): las letras ocupan el lienzo de hbo.png (266×110) y el texto de
             // abajo va centrado bajo ellas.
             "hbo-family", new Stacked(0, 266, 206, 110, 116, 266, 110, BelowAlign.CENTER),
             "hbo-pop", new Stacked(0, 266, 194, 110, 120, 266, 110, BelowAlign.CENTER),
-            "hbo-xtreme", new Stacked(0, 266, 181, 110, 120, 266, 110, BelowAlign.CENTER),
-            // ESPN Premium: las letras de ESPN 7 (filas 0–96, columnas 0–392) y la caja
-            // PREMIUM debajo (filas 125–206), centrada bajo las letras.
-            "espn-premium", new Stacked(0, 393, 207, 97, 110, 512, 97, BelowAlign.CENTER));
+            "hbo-xtreme", new Stacked(0, 266, 181, 110, 120, 266, 110, BelowAlign.CENTER));
     private static final Map<Bitmap, Stacked> STACKED_BITMAPS =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    /**
+     * Texto que va en un archivo aparte, bajo la fila de la familia exacta (ESPN 8 The Ocho y
+     * ESPN Premium). La fila es literalmente la de ESPN 7; lo de abajo solo se agrega al
+     * dibujar, sin volver a escalar ni recortar la fila.
+     */
+    static final class Below {
+        /** Archivo del texto, en el mismo directorio que el logo. */
+        final String fileName;
+        /** Hueco entre la fila de letras y el texto, en píxeles del archivo. */
+        final int gap;
+        final BelowAlign align;
+        /** Columna del lienzo (512) sobre la que se centra si {@link #align} es CENTER. */
+        final int centerColumn;
+
+        Below(String fileName, int gap, BelowAlign align, int centerColumn) {
+            this.fileName = fileName;
+            this.gap = gap;
+            this.align = align;
+            this.centerColumn = centerColumn;
+        }
+    }
+
+    /** Archivos de abajo, por nombre base del logo. */
+    static final Map<String, Below> BELOW = Map.of(
+            "espn-8", new Below("espn-8-abajo.png", 28, BelowAlign.LEFT, 0),
+            "espn-premium", new Below("espn-premium-abajo.png", 28, BelowAlign.CENTER, 196));
 
     /** Familia HBO: el lienzo de letras es el de hbo.png (266×110). */
     static final int HBO_CANVAS_WIDTH = 266;
@@ -520,6 +539,95 @@ final class LogoFit {
         String name = slash >= 0 ? path.substring(slash + 1) : path;
         int dot = name.lastIndexOf('.');
         return dot > 0 ? name.substring(0, dot) : name;
+    }
+
+    /** Texto de abajo de un logo, o null si no lleva. */
+    static Below below(URI logoUri) {
+        return logoUri == null ? null : BELOW.get(baseName(logoUri));
+    }
+
+    /** Dirección del archivo de abajo, relativa a la del logo (mismo directorio), o null. */
+    static URI belowUri(URI logoUri) {
+        Below spec = below(logoUri);
+        return spec == null ? null : logoUri.resolve(spec.fileName);
+    }
+
+    /**
+     * Quita solo el margen transparente que agrega el cargador al centrar la imagen en su
+     * destino. No es {@link #trim(Bitmap)}: aquí SÍ cuentan los puntos de esquina alfa 12, así
+     * que se conserva entero el lienzo del archivo de abajo (alineación incluida).
+     */
+    static Bitmap canvasForDisplay(Bitmap bitmap) {
+        if (bitmap == null || bitmap.isRecycled() || !bitmap.hasAlpha()) return bitmap;
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] pixels = new int[width * height];
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+        int[] bounds = opaqueBounds(pixels, width, height, 0);
+        if (bounds == null || (bounds[0] == 0 && bounds[1] == 0
+                && bounds[2] == width && bounds[3] == height)) {
+            return bitmap;
+        }
+        return Bitmap.createBitmap(bitmap, bounds[0], bounds[1],
+                bounds[2] - bounds[0], bounds[3] - bounds[1]);
+    }
+
+    /** Resultado del compuesto fila + texto de abajo, ya en píxeles de pantalla. */
+    static final class BelowComposite {
+        final int[] pixels;
+        final int width;
+        final int height;
+
+        BelowComposite(int[] pixels, int width, int height) {
+            this.pixels = pixels;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    /**
+     * Arma el dibujo de un logo con texto aparte: copia la fila exacta sin remuestrearla y
+     * agrega lo de abajo escalado con el mismo factor de pantalla por píxel de archivo
+     * ({@code rowWidth / 512}), achicado si no cabe en {@code budgetPx}. El hueco no se achica.
+     */
+    static BelowComposite composeBelow(
+            int[] row, int rowWidth, int rowHeight,
+            int[] below, int belowWidth, int belowHeight,
+            int gapFilePx, int centerColumn, BelowAlign align, int budgetPx) {
+        if (row == null || rowWidth <= 0 || rowHeight <= 0 || row.length < rowWidth * rowHeight) {
+            return new BelowComposite(new int[0], 0, 0);
+        }
+        if (below == null || belowWidth <= 0 || belowHeight <= 0
+                || below.length < belowWidth * belowHeight || budgetPx <= 0) {
+            return new BelowComposite(row.clone(), rowWidth, rowHeight);
+        }
+        float k = rowWidth / 512f;
+        float sourceToTarget = rowWidth / (float) belowWidth;
+        float natural = belowHeight * sourceToTarget;
+        int gapPx = Math.max(0, Math.round(gapFilePx * k));
+        float scale = belowScale(natural, budgetPx - gapPx);
+        if (!(scale > 0f)) return new BelowComposite(row.clone(), rowWidth, rowHeight);
+        int belowW = Math.max(1, Math.round(belowWidth * sourceToTarget * scale));
+        int belowH = Math.max(1, Math.round(belowHeight * sourceToTarget * scale));
+        int left = align == BelowAlign.CENTER
+                ? Math.round(centerColumn * k * (1f - scale))
+                : 0;
+        int width = Math.max(rowWidth, left + belowW);
+        int height = rowHeight + gapPx + belowH;
+        int[] output = new int[width * height];
+        for (int y = 0; y < rowHeight; y++) {
+            System.arraycopy(row, y * rowWidth, output, y * width, rowWidth);
+        }
+        int[] scaled = LogoScaler.areaDownscale(below, belowWidth, belowHeight, belowW, belowH);
+        int top = rowHeight + gapPx;
+        for (int y = 0; y < belowH; y++) {
+            int source = y * belowW;
+            int destination = (top + y) * width + left;
+            for (int x = 0; x < belowW; x++) {
+                output[destination + x] = scaled[source + x];
+            }
+        }
+        return new BelowComposite(output, width, height);
     }
 
     /** Factor de ancho de familia según el archivo: «…-uhd.png» → {@link #UHD_WIDTH_FACTOR}. */
