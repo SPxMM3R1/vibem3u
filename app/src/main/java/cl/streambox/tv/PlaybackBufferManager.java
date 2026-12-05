@@ -25,17 +25,29 @@ final class PlaybackBufferManager implements AutoCloseable {
     private static final int MAX_BUFFER_MS = 50_000;
     private static final int BUFFER_FOR_PLAYBACK_MS = 1_000;
     private static final int BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 3_000;
+    private static final long MEMORY_LOG_INTERVAL_MS = 60_000L;
     private final DefaultAllocator allocator = new DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE);
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ArrayDeque<String> history = new ArrayDeque<>();
     private final int targetBytes;
     private ExoPlayer player;
     private PlaybackStartupMetrics metrics;
+    private Runnable memoryLogger;
     private final Runnable sampler = new Runnable() {
         @Override public void run() {
             if (player == null) return;
             record("sample", 0, 0, false);
             handler.postDelayed(this, 5_000L);
+        }
+    };
+    private final Runnable memorySampler = new Runnable() {
+        @Override public void run() {
+            if (player == null) return;
+            // El callback solo envía el registro a un hilo de fondo. Nunca lee memoria aquí.
+            if (player.getPlaybackState() != Player.STATE_IDLE && memoryLogger != null) {
+                memoryLogger.run();
+            }
+            handler.postDelayed(this, MEMORY_LOG_INTERVAL_MS);
         }
     };
     private final Player.Listener listener = new Player.Listener() {
@@ -85,11 +97,17 @@ final class PlaybackBufferManager implements AutoCloseable {
     }
 
     void attach(ExoPlayer player, PlaybackStartupMetrics metrics) {
+        attach(player, metrics, null);
+    }
+
+    void attach(ExoPlayer player, PlaybackStartupMetrics metrics, Runnable memoryLogger) {
         this.player = player;
         this.metrics = metrics;
+        this.memoryLogger = memoryLogger;
         player.addListener(listener);
         player.addAnalyticsListener(loadListener);
         handler.post(sampler);
+        if (memoryLogger != null) handler.postDelayed(memorySampler, MEMORY_LOG_INTERVAL_MS);
     }
 
     void onMemoryPressure(int level) {
@@ -167,6 +185,7 @@ final class PlaybackBufferManager implements AutoCloseable {
         }
         player = null;
         metrics = null;
+        memoryLogger = null;
         history.clear();
         // The player's load control resets its allocator when released.
     }

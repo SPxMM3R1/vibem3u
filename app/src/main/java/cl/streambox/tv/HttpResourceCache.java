@@ -16,8 +16,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -123,17 +126,42 @@ final class HttpResourceCache {
 
     private static final int CONNECT_TIMEOUT_MS = 12_000;
     private static final int READ_TIMEOUT_MS = 25_000;
+    /**
+     * Tope de los mapas de sesión. Cada logo o lista distinta suma una URL; sin tope la
+     * memoria de la app crecía durante días aunque cada entrada sea chica.
+     */
+    private static final int MAX_TRACKED_URLS = 512;
 
     private final File directory;
     private final File legacyDirectory;
     private final int maxFiles;
     private final long maxBytes;
-    private final ConcurrentMap<String, Object> urlLocks = new ConcurrentHashMap<>();
+    /**
+     * Un bloqueo por URL, en un LRU. Al expulsar uno ocioso no se rompe la exclusión: el
+     * hilo que ya lo tenía sigue sincronizando sobre su propia referencia. Solo se pierde
+     * la exclusión si 512 URLs nuevas entran mientras otro hilo espera entre {@link #lockFor}
+     * y el {@code synchronized}, un caso que no afecta la corrección del disco.
+     */
+    private final Map<String, Object> urlLocks = boundedLruMap();
     private final ConcurrentMap<String, FutureTask<FetchResult>> inFlight =
             new ConcurrentHashMap<>();
-    private final ConcurrentMap<String, Long> committedSequences = new ConcurrentHashMap<>();
+    /**
+     * Última secuencia publicada por URL, en un LRU de {@link #MAX_TRACKED_URLS}. Si una
+     * URL sale del mapa, una respuesta vieja puede volver a publicarse; el orden de
+     * secuencias sigue protegiendo las respuestas que sí comparten entrada.
+     */
+    private final Map<String, Long> committedSequences = boundedLruMap();
     private final AtomicLong fetchSequence = new AtomicLong();
     private final Object trimLock = new Object();
+
+    private static <V> Map<String, V> boundedLruMap() {
+        return Collections.synchronizedMap(new LinkedHashMap<String, V>(16, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, V> eldest) {
+                return size() > MAX_TRACKED_URLS;
+            }
+        });
+    }
 
     HttpResourceCache(Context context, String directoryName, int maxFiles, long maxBytes) {
         this(context, directoryName, maxFiles, maxBytes, true);
@@ -766,6 +794,10 @@ final class HttpResourceCache {
         Object created = new Object();
         Object raced = urlLocks.putIfAbsent(key, created);
         return raced == null ? created : raced;
+    }
+
+    int trackedSequenceCountForTests() {
+        return committedSequences.size();
     }
 
     private void removeInFlight(String url, FutureTask<FetchResult> task) {
