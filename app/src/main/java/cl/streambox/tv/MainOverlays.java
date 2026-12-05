@@ -917,9 +917,21 @@ abstract class MainOverlays extends MainPlayback {
             float natural = (bitmap.getHeight() - splitRows) * scale;
             shown = LogoFit.stackedComposite(bitmap, splitRows,
                     LogoFit.belowScale(natural, budget - fixedGap));
+            int scaledWidth = Math.max(1, Math.round(shown.getWidth() * scaleX));
+            int scaledHeight = Math.max(1, Math.round(shown.getHeight() * scaleY));
+            shown = LogoScaler.toSize(shown, scaledWidth, scaledHeight);
             matrix = new android.graphics.Matrix();
-            matrix.setScale(scaleX, scaleY);
-            matrix.postTranslate((width - family[0] * fit) / 2f + stacked.contentLeft * perFileX, top);
+            matrix.postTranslate(
+                    Math.round((width - family[0] * fit) / 2f + stacked.contentLeft * perFileX),
+                    Math.round(top));
+        } else if (bitmap != null) {
+            // El bitmap se achica en la CPU al tamaño con que FIT_CENTER lo dibujaría dentro del
+            // cuadro y luego se dibuja 1:1, centrado en la vista.
+            float fit = Math.min(width / (float) bitmap.getWidth(),
+                    height / (float) bitmap.getHeight());
+            int exactWidth = Math.max(1, Math.round(bitmap.getWidth() * fit));
+            int exactHeight = Math.max(1, Math.round(bitmap.getHeight() * fit));
+            shown = LogoFit.exactForDisplay(bitmap, exactWidth, exactHeight);
         }
         ViewGroup.LayoutParams logoParams = channelLogo.getLayoutParams();
         logoParams.width = width;
@@ -929,7 +941,7 @@ abstract class MainOverlays extends MainPlayback {
             channelLogo.setScaleType(ImageView.ScaleType.MATRIX);
             channelLogo.setImageMatrix(matrix);
         } else {
-            channelLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            channelLogo.setScaleType(ImageView.ScaleType.CENTER);
         }
         android.graphics.drawable.Drawable current = channelLogo.getDrawable();
         if (!(current instanceof android.graphics.drawable.BitmapDrawable)
