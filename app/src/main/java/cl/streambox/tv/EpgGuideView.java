@@ -1290,7 +1290,8 @@ public final class EpgGuideView extends View implements GuideSurface {
      */
     private float drawBitmapFit(Canvas canvas, Bitmap bitmap, float x, float y, float bandHeight,
                                 float area, float maxWidth, float maxHeight, boolean center) {
-        if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;        float[] size = LogoFit.opticalSize(bitmap, area, maxWidth, maxHeight);
+        if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;
+        float[] size = LogoFit.opticalSize(bitmap, area, maxWidth, maxHeight);
         float drawWidth = size[0];
         float drawHeight = size[1];
         // Un logo agrandado a mano (o por tinta) no puede salirse de su franja ni de su celda.
@@ -1299,12 +1300,16 @@ public final class EpgGuideView extends View implements GuideSurface {
         drawHeight *= fit;
         float drawLeft = center ? x + (maxWidth - drawWidth) / 2f : x;
         float drawTop = y + (bandHeight - drawHeight) / 2f;
-        rect.set(drawLeft, drawTop, drawLeft + drawWidth, drawTop + drawHeight);
+        int width = Math.max(1, Math.round(drawWidth));
+        int height = Math.max(1, Math.round(drawHeight));
+        int left = Math.round(drawLeft);
+        int top = Math.round(drawTop);
+        Bitmap exact = LogoFit.exactForDisplay(bitmap, width, height);
         boolean darkWordmark = LogoFit.isDarkMonochrome(bitmap);
         if (darkWordmark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
-        canvas.drawBitmap(bitmap, null, rect, bitmapPaint);
+        canvas.drawBitmap(exact, left, top, bitmapPaint);
         if (darkWordmark) bitmapPaint.setColorFilter(null);
-        return drawWidth;
+        return width;
     }
 
     private String scheduleText(EpgProgramme programme) {

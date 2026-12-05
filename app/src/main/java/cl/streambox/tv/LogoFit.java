@@ -148,6 +148,9 @@ final class LogoFit {
     }
     private static final Map<Bitmap, Bitmap> STACKED_COMPOSITES =
             Collections.synchronizedMap(new WeakHashMap<>());
+    /** Dibujo ya achicado al tamaño exacto que se usará en pantalla, por bitmap recortado. */
+    private static final Map<Bitmap, Bitmap> EXACT_RENDERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
     /**
      * Corrección por tinta (0.5.60): dos logos con el mismo rectángulo no pesan lo mismo si
      * uno es sólido y otro de trazos finos. Se mide qué fracción del área queda pintada y se
@@ -420,7 +423,6 @@ final class LogoFit {
                     new android.graphics.Rect(left, anchorRows, left + belowWidth,
                             anchorRows + below), paint);
         }
-        result.setHasMipMap(true);
         result.prepareToDraw();
         STACKED_COMPOSITES.put(bitmap, result);
         return result;
@@ -534,12 +536,33 @@ final class LogoFit {
     /**
      * Recorta como {@link #trim(Bitmap, URI)} y deja pedida la subida a la GPU (0.6.82): se
      * llama en el hilo de fondo y así el cuadro que muestra el logo no espera esa subida (en
-     * la Hisense era lo más pesado al zapear). Conserva los mipmaps.
+     * la Hisense era lo más pesado al zapear). Sin mipmaps: el achicado va en la CPU.
      */
     static Bitmap trimForDisplay(Bitmap bitmap, URI logoUri) {
         Bitmap trimmed = trim(bitmap, logoUri);
         if (trimmed != null && !trimmed.isRecycled()) trimmed.prepareToDraw();
         return trimmed;
+    }
+
+    /**
+     * Bitmap de exactamente {@code w}×{@code h} para dibujar 1:1 sobre la pantalla, hecho con
+     * {@link LogoScaler#toSize} y memorizado por bitmap recortado. Si el guardado no mide el
+     * tamaño pedido (por ejemplo, cambió el ajuste a mano), se rehace.
+     */
+    static Bitmap exactForDisplay(Bitmap trimmed, int w, int h) {
+        if (trimmed == null || trimmed.isRecycled() || w <= 0 || h <= 0) return trimmed;
+        synchronized (EXACT_RENDERS) {
+            Bitmap cached = EXACT_RENDERS.get(trimmed);
+            if (cached != null && !cached.isRecycled()
+                    && cached.getWidth() == w && cached.getHeight() == h) {
+                return cached;
+            }
+            Bitmap exact = LogoScaler.toSize(trimmed, w, h);
+            if (exact != null && !exact.isRecycled()) exact.prepareToDraw();
+            if (exact == trimmed) EXACT_RENDERS.remove(trimmed);
+            else EXACT_RENDERS.put(trimmed, exact);
+            return exact;
+        }
     }
 
     /**
@@ -581,9 +604,6 @@ final class LogoFit {
         boolean hbo = isHboFamily(logoUri);
         Stacked stackedSpec = STACKED.get(baseName(logoUri));
         Bitmap trimmed = family ? trim(bitmap, 0) : trim(bitmap);
-        // El logo se muestra 2–3 veces más chico que el bitmap: con mipmaps la TV lo achica
-        // con buen filtro y no salta píxeles (líneas finas dentadas).
-        if (trimmed != null) trimmed.setHasMipMap(true);
         float factor = familyWidthFactor(logoUri);
         if (trimmed != null && factor > 1f) WIDTH_FACTORS.put(trimmed, factor);
         int anchorRows = trimmed == null || stackedSpec == null

@@ -102,7 +102,7 @@ public final class ChannelLogoCache {
         );
         renderedCache = new HttpResourceCache(
                 context,
-                "channel_logo_renders_v1",
+                "channel_logo_renders_v2",
                 MAX_DISK_FILES,
                 MAX_RENDER_DISK_BYTES,
                 false
@@ -578,30 +578,7 @@ public final class ChannelLogoCache {
     }
 
     private static Bitmap downsample(Bitmap source, int targetWidthPx, int targetHeightPx) {
-        Bitmap current = source;
-        while (current.getWidth() > targetWidthPx * 2
-                || current.getHeight() > targetHeightPx * 2) {
-            int nextWidth = Math.max(targetWidthPx, current.getWidth() / 2);
-            int nextHeight = Math.max(targetHeightPx, current.getHeight() / 2);
-            Bitmap next = Bitmap.createScaledBitmap(current, nextWidth, nextHeight, true);
-            if (current != source && !current.isRecycled()) {
-                current.recycle();
-            }
-            current = next;
-        }
-        if (current.getWidth() != targetWidthPx || current.getHeight() != targetHeightPx) {
-            Bitmap next = Bitmap.createScaledBitmap(
-                    current,
-                    targetWidthPx,
-                    targetHeightPx,
-                    true
-            );
-            if (current != source && !current.isRecycled()) {
-                current.recycle();
-            }
-            current = next;
-        }
-        return current;
+        return LogoScaler.toSize(source, targetWidthPx, targetHeightPx);
     }
 
     private static Paint bitmapPaint() {
