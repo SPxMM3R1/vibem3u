@@ -441,6 +441,7 @@ abstract class MainPlayback extends MainState {
         closePlaybackSourceSelector();
         cancelQualityUpgrade();
         qualityRevertSource = null;
+        qualityRevertWasPrincipal = false;
         tvvooNoSignalToken++;
         channelIndex = (requestedIndex % channels.size() + channels.size()) % channels.size();
         if (player == null) {
@@ -1404,17 +1405,41 @@ abstract class MainPlayback extends MainState {
 
     void startQualityUpgradeCheck() {
         Channel channel = playbackChannel;
-        if (channel == null || exiting || streamResolverRegistry == null
+        if (channel == null) {
+            Log.i(QUALITY_TAG, "sin búsqueda: no hay canal");
+            return;
+        }
+        if (exiting || streamResolverRegistry == null
                 || qualityUpgradeDeclined || qualityUpgradeCheckedGeneration != playbackGeneration) return;
         if (qualityUpgradeTask != null) {
             deferQualityCheck("otra búsqueda en curso");
             return;
         }
         ResolvedPlaybackSource current = currentPlaybackSource;
-        Channel resolutionChannel = resolutionChannelFor(channel);
+        if (current == null) {
+            Log.i(QUALITY_TAG, "sin búsqueda: no hay fuente reproduciéndose");
+            return;
+        }
+        boolean currentTvVoo = "tvvoo".equalsIgnoreCase(current.getResolverId());
+        // Con la principal (Highfly o directa) también se busca en el respaldo TvVoo (2026-12-05).
+        QualityCheckGate.SearchTarget target = QualityCheckGate.searchTarget(
+                currentTvVoo, TvVooBackup.hasTvVoo(channel));
+        if (target == QualityCheckGate.SearchTarget.NINGUNO) {
+            Log.i(QUALITY_TAG, "sin búsqueda: el canal no tiene TvVoo");
+            return;
+        }
+        Channel resolutionChannel = target == QualityCheckGate.SearchTarget.RESPALDO_TVVOO
+                ? TvVooBackup.resolutionChannel(channel)
+                : resolutionChannelFor(channel);
         StreamResolver resolver = streamResolverRegistry.find(resolutionChannel);
-        if (current == null || resolver == null || !"tvvoo".equalsIgnoreCase(resolver.getId())
-                || !"tvvoo".equalsIgnoreCase(current.getResolverId())) return;
+        if (resolver == null) {
+            Log.i(QUALITY_TAG, "sin búsqueda: no hay resolutor para " + target);
+            return;
+        }
+        if (!"tvvoo".equalsIgnoreCase(resolver.getId())) {
+            Log.i(QUALITY_TAG, "sin búsqueda: el resolutor no es TvVoo (" + resolver.getId() + ")");
+            return;
+        }
         Format video = player == null ? null : player.getVideoFormat();
         int currentHeight = video == null ? 0 : Math.max(0, video.height);
         if (player == null || !player.isPlaying()) {
@@ -1618,15 +1643,31 @@ abstract class MainPlayback extends MainState {
         if (offer == null || channel == null || player == null
                 || offer.isExpired(System.currentTimeMillis())) return;
         Log.i(QUALITY_TAG, "aviso aceptado");
+        ResolvedPlaybackSource previous = currentPlaybackSource;
+        boolean offerTvVoo = "tvvoo".equalsIgnoreCase(offer.getResolverId());
+        boolean previousTvVoo = previous != null
+                && "tvvoo".equalsIgnoreCase(previous.getResolverId());
+        // Oferta del respaldo TvVoo de un canal cuya fuente actual no lo era (2026-12-05).
+        boolean switchingToBackup = offerTvVoo && !previousTvVoo && TvVooBackup.hasTvVoo(channel);
+        boolean wasPrincipal = !tvvooBackupActive;
+        Channel resolutionChannel;
+        if (switchingToBackup) {
+            // Igual que elegir una versión TvVoo de respaldo en «Fuentes y calidades».
+            resolutionChannel = TvVooBackup.resolutionChannel(channel);
+            tvvooBackupActive = true;
+            rememberSourceChoice(channel, PlaybackPreferences.SOURCE_TVVOO_BACKUP);
+        } else {
+            resolutionChannel = resolutionChannelFor(channel);
+        }
         // La próxima apertura del canal usa esta versión: queda en la caché y se prueba primero.
-        Channel resolutionChannel = resolutionChannelFor(channel);
         StreamResolver resolver = streamResolverRegistry == null ? null
                 : streamResolverRegistry.find(resolutionChannel);
         if (resolver != null) resolverCoordinator.remember(resolutionChannel, resolver, offer);
         if (!AppStrings.isBlank(offer.getVariantId())) {
             TvVooSourceHistory.pinAlias(offer.getStableSourceId(), offer.getVariantId());
         }
-        qualityRevertSource = currentPlaybackSource;
+        qualityRevertSource = previous;
+        qualityRevertWasPrincipal = switchingToBackup && wasPrincipal;
         qualityRevertUntilElapsedRealtime = SystemClock.elapsedRealtime() + QUALITY_REVERT_WINDOW_MS;
         // Si hay una aún mejor (p. ej. 480p → 720p y existe 1080p), se ofrece después.
         qualityCheckRestartPending = true;
@@ -1636,7 +1677,9 @@ abstract class MainPlayback extends MainState {
     boolean revertQualityUpgradeIfRecent() {
         ResolvedPlaybackSource previous = qualityRevertSource;
         Channel channel = playbackChannel;
+        boolean wasPrincipal = qualityRevertWasPrincipal;
         qualityRevertSource = null;
+        qualityRevertWasPrincipal = false;
         if (previous == null || channel == null || player == null
                 || SystemClock.elapsedRealtime() > qualityRevertUntilElapsedRealtime
                 || previous.isExpired(System.currentTimeMillis())) return false;
@@ -1645,13 +1688,20 @@ abstract class MainPlayback extends MainState {
             qualityFailedVariants.add(failed.getVariantId());
         }
         Log.i(QUALITY_TAG, "la versión nueva falló: se vuelve a la anterior");
-        // La próxima apertura vuelve a usar la versión que sí funcionaba.
-        Channel resolutionChannel = resolutionChannelFor(channel);
-        StreamResolver resolver = streamResolverRegistry == null ? null
-                : streamResolverRegistry.find(resolutionChannel);
-        if (resolver != null) resolverCoordinator.remember(resolutionChannel, resolver, previous);
-        if (!AppStrings.isBlank(previous.getVariantId())) {
-            TvVooSourceHistory.pinAlias(previous.getStableSourceId(), previous.getVariantId());
+        if (wasPrincipal) {
+            // El cambio pasó de la principal al respaldo TvVoo: se vuelve a la principal.
+            tvvooBackupActive = false;
+            directBackupIndex = 0;
+            rememberSourceChoice(channel, PlaybackPreferences.SOURCE_PRINCIPAL);
+        } else {
+            // La próxima apertura vuelve a usar la versión que sí funcionaba.
+            Channel resolutionChannel = resolutionChannelFor(channel);
+            StreamResolver resolver = streamResolverRegistry == null ? null
+                    : streamResolverRegistry.find(resolutionChannel);
+            if (resolver != null) resolverCoordinator.remember(resolutionChannel, resolver, previous);
+            if (!AppStrings.isBlank(previous.getVariantId())) {
+                TvVooSourceHistory.pinAlias(previous.getStableSourceId(), previous.getVariantId());
+            }
         }
         qualityCheckRestartPending = true;
         switchToSource(channel, previous);
