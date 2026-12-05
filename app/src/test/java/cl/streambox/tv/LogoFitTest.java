@@ -202,4 +202,110 @@ public class LogoFitTest {
         assertEquals("espn-8", LogoFit.baseName(java.net.URI.create("https://x/logos/ESPN-8.png")));
         assertEquals("espn-7", LogoFit.baseName(java.net.URI.create("logos/espn-7.png")));
     }
+
+    @Test
+    public void hboFamilyIsRecognisedByFolderAndFileName() {
+        String base = "https://raw.githubusercontent.com/x/lista-m3u/main/logos/hbo-familia/";
+        for (String name : LogoFit.HBO_FILES.keySet()) {
+            assertTrue(name, LogoFit.isHboFamily(java.net.URI.create(base + name + ".png")));
+        }
+        assertTrue(!LogoFit.isHboFamily(java.net.URI.create(
+                "https://x/logos/otra/hbo-2.png")));
+        assertTrue(!LogoFit.isHboFamily(java.net.URI.create(base + "hbo-max.png")));
+        assertTrue(!LogoFit.isHboFamily(null));
+    }
+
+    @Test
+    public void everyHboMeasuresInkOnlyOnTheLetters() {
+        String base = "https://raw.githubusercontent.com/x/lista-m3u/main/logos/hbo-familia/";
+        float height = -1f;
+        float k = -1f;
+        for (java.util.Map.Entry<String, int[]> entry : LogoFit.HBO_FILES.entrySet()) {
+            int[] file = entry.getValue();
+            java.net.URI uri = java.net.URI.create(base + entry.getKey() + ".png");
+            LogoFit.Stacked stacked = LogoFit.STACKED.get(entry.getKey());
+            int[] region = LogoFit.inkRegion(file[0], file[1], uri, stacked);
+            assertArrayEquals(entry.getKey(), new int[] {266, 110}, region);
+
+            // Las letras son las mismas en los seis; el sufijo y el texto de abajo no cuentan.
+            int[] pixels = new int[file[0] * region[1]];
+            for (int y = 0; y < region[1]; y++) {
+                for (int x = 0; x < file[0]; x++) {
+                    pixels[y * file[0] + x] = x < region[0] && (x + y) % 2 == 0
+                            ? 0xFF000000 : 0x00000000;
+                }
+            }
+            float coverage = LogoFit.inkCoverage(pixels, file[0], region[1], region[0]);
+            float[] row = LogoFit.hboRowSize(AREA, 105f, 32f, 1f, coverage, 1f);
+            if (height < 0f) {
+                height = row[1];
+                k = row[1] / LogoFit.HBO_CANVAS_HEIGHT;
+            } else {
+                assertEquals(entry.getKey(), height, row[1], 0.5f);
+                assertEquals(entry.getKey(), k, row[1] / LogoFit.HBO_CANVAS_HEIGHT, 0.001f);
+            }
+            float width = file[0] * k;
+            if (entry.getKey().equals("hbo")) {
+                assertEquals(266f * k, width, 0.01f);
+            } else if (entry.getKey().equals("hbo-2") || entry.getKey().equals("hbo-plus")) {
+                assertTrue(entry.getKey(), width > 266f * k);
+            }
+        }
+    }
+
+    @Test
+    public void hboWithoutStoredFactorOrCoverageKeepsTheCanvasLetterHeight() {
+        // opticalSize usa 1f y -1f cuando el logo HBO no tiene factor ni cobertura guardados:
+        // ese camino no debe lanzar y mide las letras como el lienzo de hbo.png.
+        float[] row = LogoFit.hboRowSize(AREA, 105f, 32f, 1f, -1f, 1f);
+        float[] hbo = LogoFit.opticalSize(LogoFit.HBO_CANVAS_WIDTH, LogoFit.HBO_CANVAS_HEIGHT,
+                AREA, 105f, 32f);
+        assertArrayEquals(hbo, row, 0.001f);
+    }
+
+    @Test
+    public void espnPremiumUsesTheEspn7CanvasAndRow() {
+        LogoFit.Stacked premium = LogoFit.STACKED.get("espn-premium");
+        assertEquals(512, premium.familyWidth);
+        assertEquals(97, premium.familyHeight);
+        assertEquals(97f, premium.rowRows(207), 0.001f);
+        assertEquals(97f * 142f / 207f, premium.rowRows(142), 0.001f);
+        int split = premium.splitRows(207);
+        assertTrue(split > 97 && split < 125);
+        assertArrayEquals(new int[] {384, 97}, LogoFit.inkRegion(512, 207,
+                java.net.URI.create("https://x/logos/espn-premium.png"), premium));
+        assertEquals("espn", LogoFit.exactFamily(
+                java.net.URI.create("https://x/logos/espn-premium.png")));
+        assertEquals(LogoFit.BelowAlign.CENTER, premium.belowAlign);
+    }
+
+    @Test
+    public void hboAndEspnShareOneHandScalePerFamily() {
+        String hbo = "https://x/logos/hbo-familia/";
+        java.net.URI hbo2 = java.net.URI.create(hbo + "hbo-2.png");
+        java.net.URI hboPop = java.net.URI.create(hbo + "hbo-pop.png");
+        assertEquals("family:hbo", LogoFit.logoKey(hbo2));
+        assertEquals(LogoFit.logoKey(hbo2), LogoFit.logoKey(hboPop));
+
+        java.net.URI espn = java.net.URI.create("https://x/logos/espn.svg");
+        java.net.URI espnPremium = java.net.URI.create("https://x/logos/espn-premium.png");
+        assertEquals("family:espn", LogoFit.logoKey(espn));
+        assertEquals(LogoFit.logoKey(espn), LogoFit.logoKey(espnPremium));
+
+        assertEquals("family:hbo", LogoFit.logoKey(java.net.URI.create(hbo + "hbo.png")));
+        assertTrue(!LogoFit.logoKey(java.net.URI.create(
+                "https://x/logos/otra/hbo-2.png")).startsWith("family:"));
+    }
+
+    @Test
+    public void stackedBelowTextIsCenteredOnlyWhereTheLettersNeedIt() {
+        LogoFit.Stacked family = LogoFit.STACKED.get("hbo-family");
+        assertEquals(LogoFit.BelowAlign.CENTER, family.belowAlign);
+        assertEquals(LogoFit.BelowAlign.CENTER, LogoFit.STACKED.get("hbo-pop").belowAlign);
+        assertEquals(LogoFit.BelowAlign.CENTER, LogoFit.STACKED.get("hbo-xtreme").belowAlign);
+        assertEquals(LogoFit.BelowAlign.LEFT, LogoFit.STACKED.get("espn-8").belowAlign);
+        // El centro de las letras de HBO (266) y de ESPN Premium (393) en su archivo.
+        assertEquals(133, family.contentLeft + family.contentWidth / 2);
+        assertEquals(196, LogoFit.STACKED.get("espn-premium").contentWidth / 2);
+    }
 }

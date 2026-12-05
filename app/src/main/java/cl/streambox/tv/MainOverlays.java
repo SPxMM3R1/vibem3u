@@ -837,7 +837,7 @@ abstract class MainOverlays extends MainPlayback {
         if (requestGeneration != logoRequestGeneration
                 || !isCurrentLogo(expectedIndex, expectedIdentity)
                 || isFinishing()) return;
-        // Fija tamaño, escala y bitmap mostrado (ESPN 8 lleva THE OCHO achicado debajo).
+        // Fija tamaño, escala y bitmap mostrado (los apilados llevan texto achicado debajo).
         sizeModernLogo(bitmap);
         // Un wordmark negro sobre el OSD oscuro no se ve: se dibuja en blanco, conservando
         // la forma (la transparencia del bitmap).
@@ -882,10 +882,10 @@ abstract class MainOverlays extends MainPlayback {
         android.graphics.Matrix matrix = null;
         LogoFit.Stacked stacked = LogoFit.stacked(bitmap);
         if (stacked != null) {
-            // ESPN 8 The Ocho (0.6.88): el cuadro mide exactamente lo que el de ESPN 7 (su
-            // lienzo de 512×97) y la fila «ESPN 8» se ubica ahí como FIT_CENTER ubicaría la de
-            // ESPN 7. THE OCHO se dibuja debajo, en el hueco libre (achicado si no cabe), sin
-            // contar en la medida: no se mueve nada del OSD.
+            // Apilados (ESPN 8, HBO y ESPN Premium): el cuadro mide exactamente lo que el del
+            // logo de su familia (ESPN 7: 512×97; HBO: 266×110) y la fila de letras se ubica
+            // ahí como FIT_CENTER ubicaría la del logo base. El texto de abajo se dibuja en el
+            // hueco libre (achicado si no cabe), sin contar en la medida: no se mueve el OSD.
             size = LogoFit.familyRowSize(bitmap,
                     dpToPx(LogoFit.OSD_LOGO_AREA_WIDTH_DP) * (float) dpToPx(LogoFit.OSD_LOGO_AREA_HEIGHT_DP),
                     dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP),
@@ -899,9 +899,11 @@ abstract class MainOverlays extends MainPlayback {
             float fit = Math.min(width / (float) family[0], height / (float) family[1]);
             float perFileX = fit * family[0] / stacked.familyWidth;
             float perFileY = fit * family[1] / stacked.familyHeight;
-            // ...aplicado a ESPN 8: píxeles de pantalla por píxel de su bitmap.
-            float scaleX = perFileX * stacked.contentWidth / bitmap.getWidth();
-            float scaleY = perFileY * stacked.fileHeight / bitmap.getHeight();
+            // ...aplicado al logo apilado: el cargador ya lo recortó/escaló, así que se pasa de
+            // sus píxeles a píxeles del archivo (alto y ancho conservan la proporción).
+            float sourceScale = bitmap.getHeight() / (float) stacked.fileHeight;
+            float scaleX = perFileX / sourceScale;
+            float scaleY = perFileY / sourceScale;
             float scale = scaleY;
             int splitRows = stacked.splitRows(bitmap.getHeight());
             float top = (height - family[1] * fit) / 2f;

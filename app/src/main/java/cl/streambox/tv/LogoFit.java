@@ -46,9 +46,37 @@ final class LogoFit {
             // transparente en 97–124 y «THE OCHO» en 125–174.
             // Con tinta solo en las columnas 1–507: al recortar se pierde la columna 0, pero
             // sus letras están donde las de ESPN 7 (que empiezan en la 0).
-            "espn-8", new Stacked(1, 507, 175, 97, 110, 512, 97));
+            "espn-8", new Stacked(1, 507, 175, 97, 110, 512, 97),
+            // HBO (0.6.93): las letras ocupan el lienzo de hbo.png (266×110) y el texto de
+            // abajo va centrado bajo ellas.
+            "hbo-family", new Stacked(0, 266, 206, 110, 116, 266, 110, BelowAlign.CENTER),
+            "hbo-pop", new Stacked(0, 266, 194, 110, 120, 266, 110, BelowAlign.CENTER),
+            "hbo-xtreme", new Stacked(0, 266, 181, 110, 120, 266, 110, BelowAlign.CENTER),
+            // ESPN Premium: las letras de ESPN 7 (filas 0–96, columnas 0–392) y la caja
+            // PREMIUM debajo (filas 125–206), centrada bajo las letras.
+            "espn-premium", new Stacked(0, 393, 207, 97, 110, 512, 97, BelowAlign.CENTER));
     private static final Map<Bitmap, Stacked> STACKED_BITMAPS =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Familia HBO: el lienzo de letras es el de hbo.png (266×110). */
+    static final int HBO_CANVAS_WIDTH = 266;
+    static final int HBO_CANVAS_HEIGHT = 110;
+    /**
+     * Medidas publicadas de los seis HBO: {ancho, alto} del archivo. Las letras siempre están
+     * en las columnas 0–265 y las filas 0–109; el resto es el sufijo o el texto de abajo.
+     */
+    static final Map<String, int[]> HBO_FILES = Map.of(
+            "hbo", new int[] {266, 110},
+            "hbo-2", new int[] {370, 110},
+            "hbo-plus", new int[] {345, 110},
+            "hbo-family", new int[] {266, 206},
+            "hbo-pop", new int[] {266, 194},
+            "hbo-xtreme", new int[] {266, 181});
+    private static final Map<Bitmap, int[]> HBO_BITMAPS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** Alineación del texto de abajo en un logo apilado. */
+    enum BelowAlign { LEFT, CENTER }
 
     /** Medidas de un logo apilado, en filas/columnas del archivo publicado. */
     static final class Stacked {
@@ -64,9 +92,17 @@ final class LogoFit {
         /** Lienzo del logo de la familia (ESPN 7), con el que se calcula el tamaño. */
         final int familyWidth;
         final int familyHeight;
+        /** Dónde va el texto de abajo: a la izquierda (ESPN 8) o centrado bajo las letras. */
+        final BelowAlign belowAlign;
 
         Stacked(int contentLeft, int contentWidth, int fileHeight, int rowRows, int splitRow, int familyWidth,
                 int familyHeight) {
+            this(contentLeft, contentWidth, fileHeight, rowRows, splitRow, familyWidth, familyHeight,
+                    BelowAlign.LEFT);
+        }
+
+        Stacked(int contentLeft, int contentWidth, int fileHeight, int rowRows, int splitRow, int familyWidth,
+                int familyHeight, BelowAlign belowAlign) {
             this.contentLeft = contentLeft;
             this.contentWidth = contentWidth;
             this.fileHeight = fileHeight;
@@ -74,6 +110,17 @@ final class LogoFit {
             this.splitRow = splitRow;
             this.familyWidth = familyWidth;
             this.familyHeight = familyHeight;
+            this.belowAlign = belowAlign;
+        }
+
+        /**
+         * Columnas del archivo donde se mide la tinta de las letras: las de HBO ocupan todo su
+         * lienzo (266); las de ESPN, la marca común (0,75 del lienzo de ESPN 7, 384 columnas).
+         */
+        int inkColumns() {
+            return familyWidth == contentWidth
+                    ? contentWidth
+                    : Math.round(FAMILY_BRAND_FRACTION * familyWidth);
         }
 
         /** Filas del bitmap (de {@code height} filas) que van sobre el corte. */
@@ -231,6 +278,15 @@ final class LogoFit {
         Float factor = WIDTH_FACTORS.get(bitmap);
         Float coverage = COVERAGE.get(bitmap);
         String key = LOGO_KEYS.get(bitmap);
+        int[] hboFile = HBO_BITMAPS.get(bitmap);
+        if (hboFile != null) {
+            // Toda la familia se mide con el lienzo de hbo.png: el sufijo «2»/«+» solo alarga
+            // a la derecha y el texto de abajo no cambia el alto de las letras.
+            float[] row = hboRowSize(area, maxWidth, maxHeight,
+                    factor == null ? 1f : factor, coverage == null ? -1f : coverage, userScale(key));
+            float k = row[1] / HBO_CANVAS_HEIGHT;
+            return new float[] {hboFile[0] * k, hboFile[1] * k};
+        }
         Stacked stacked = STACKED_BITMAPS.get(bitmap);
         if (stacked != null) {
             // Como la familia: la fila de letras mide lo que mide el logo de la familia y el
@@ -259,6 +315,16 @@ final class LogoFit {
                 maxHeight * scale, familyWidthFactor);
     }
 
+    /**
+     * Tamaño {ancho, alto} del lienzo de letras de HBO (266×110), con la misma corrección de
+     * tinta y ajuste a mano que el resto. Es igual para los seis logos de la familia.
+     */
+    static float[] hboRowSize(float area, float maxWidth, float maxHeight, float familyWidthFactor,
+                              float coverage, float userScale) {
+        return scaledSize(HBO_CANVAS_WIDTH, HBO_CANVAS_HEIGHT, area, maxWidth, maxHeight,
+                familyWidthFactor, coverage, userScale);
+    }
+
     /** Medidas de apilado del logo, o null si no tiene texto debajo. */
     static Stacked stacked(Bitmap bitmap) {
         return bitmap == null ? null : STACKED_BITMAPS.get(bitmap);
@@ -276,14 +342,22 @@ final class LogoFit {
     /** Como el anterior, con el bitmap de la familia tal como lo entrega el cargador. */
     static float[] familyRowSize(Bitmap bitmap, float area, float maxWidth, float maxHeight,
                                  int targetWidth, int targetHeight) {
-        Stacked stacked = stacked(bitmap);
-        if (stacked == null) return opticalSize(bitmap, area, maxWidth, maxHeight);
         Float factor = WIDTH_FACTORS.get(bitmap);
         Float coverage = COVERAGE.get(bitmap);
+        float userScale = userScale(LOGO_KEYS.get(bitmap));
+        Stacked stacked = stacked(bitmap);
+        if (HBO_BITMAPS.containsKey(bitmap)) {
+            // HBO 2/Plus conservan el alto de las letras y solo son más anchos; los apilados
+            // devuelven la fila de letras, que es lo que mide el cuadro del OSD.
+            return stacked == null
+                    ? opticalSize(bitmap, area, maxWidth, maxHeight)
+                    : hboRowSize(area, maxWidth, maxHeight, factor == null ? 1f : factor,
+                            coverage == null ? -1f : coverage, userScale);
+        }
+        if (stacked == null) return opticalSize(bitmap, area, maxWidth, maxHeight);
         int[] family = stacked.familyBitmapSize(targetWidth, targetHeight);
         return scaledSize(family[0], family[1], area, maxWidth, maxHeight,
-                factor == null ? 1f : factor, coverage == null ? -1f : coverage,
-                userScale(LOGO_KEYS.get(bitmap)));
+                factor == null ? 1f : factor, coverage == null ? -1f : coverage, userScale);
     }
 
     /** Filas de la fila de familia para un bitmap de {@code height} filas. */
@@ -309,8 +383,9 @@ final class LogoFit {
     }
 
     /**
-     * Logo con la fila de familia intacta y lo de abajo achicado a {@code scale} (alineado a la
-     * izquierda). Se guarda uno por logo y escala; con escala 1 es el mismo bitmap.
+     * Logo con la fila de familia intacta y lo de abajo achicado a {@code scale}. El texto va
+     * centrado bajo las letras en HBO y ESPN Premium y a la izquierda en ESPN 8. Se guarda uno
+     * por logo y escala; con escala 1 es el mismo bitmap.
      */
     static Bitmap stackedComposite(Bitmap bitmap, int anchorRows, float scale) {
         if (bitmap == null || bitmap.isRecycled() || anchorRows <= 0
@@ -331,9 +406,19 @@ final class LogoFit {
         if (below > 0) {
             int belowWidth = Math.max(1, Math.round(width * (below
                     / (float) (bitmap.getHeight() - anchorRows))));
+            Stacked spec = stacked(bitmap);
+            int left = 0;
+            if (spec != null && spec.belowAlign == BelowAlign.CENTER) {
+                // Centro de las letras en píxeles del bitmap, no del lienzo familiar: el
+                // cargador puede haberlo achicado y recortado.
+                float sourceScale = bitmap.getHeight() / (float) spec.fileHeight;
+                float center = (spec.contentLeft + spec.contentWidth / 2) * sourceScale;
+                left = Math.round(center - belowWidth / 2f);
+            }
             canvas.drawBitmap(bitmap,
                     new android.graphics.Rect(0, anchorRows, width, bitmap.getHeight()),
-                    new android.graphics.Rect(0, anchorRows, belowWidth, anchorRows + below), paint);
+                    new android.graphics.Rect(left, anchorRows, left + belowWidth,
+                            anchorRows + below), paint);
         }
         result.setHasMipMap(true);
         result.prepareToDraw();
@@ -394,9 +479,22 @@ final class LogoFit {
         }
     }
 
-    /** Clave con la que se guarda el ajuste de un logo: su dirección. */
+    /**
+     * Clave con la que se guarda el ajuste de un logo. HBO y ESPN usan una clave por familia:
+     * un ajuste vale para todos sus logos y no quedan de distinto tamaño.
+     */
     static String logoKey(URI logoUri) {
-        return logoUri == null ? null : logoUri.toString();
+        if (logoUri == null) return null;
+        if (isHboFamily(logoUri)) return "family:hbo";
+        if ("espn".equals(exactFamily(logoUri))) return "family:espn";
+        return logoUri.toString();
+    }
+
+    /** ¿Es uno de los seis logos de la familia HBO publicados en {@code hbo-familia/}? */
+    static boolean isHboFamily(URI logoUri) {
+        if (logoUri == null || logoUri.getPath() == null) return false;
+        String path = logoUri.getPath().toLowerCase(Locale.ROOT);
+        return path.contains("hbo-familia/") && HBO_FILES.containsKey(baseName(logoUri));
     }
 
     /** Familia exacta del logo («espn-7.png» → «espn»), o null si no es de una familia exacta. */
@@ -407,6 +505,8 @@ final class LogoFit {
         String name = slash >= 0 ? path.substring(slash + 1) : path;
         int dot = name.lastIndexOf('.');
         String base = (dot > 0 ? name.substring(0, dot) : name).replaceFirst("-[0-9]+$", "");
+        // ESPN Premium comparte las letras y el lienzo de ESPN 7.
+        if ("espn-premium".equals(base)) return "espn";
         return EXACT_FAMILIES.contains(base) ? base : null;
     }
 
@@ -442,9 +542,43 @@ final class LogoFit {
         return trimmed;
     }
 
+    /**
+     * Región de las letras que se mide para la tinta, en píxeles del bitmap ya recortado:
+     * {columnas, filas}. HBO mide solo sus letras (0–265 × 0–109 del archivo); los apilados de
+     * ESPN, la marca común (384 columnas) y su fila de letras; las familias exactas, su marca.
+     */
+    static int[] inkRegion(int width, int height, URI logoUri, Stacked stackedSpec) {
+        if (width <= 0 || height <= 0) return new int[] {0, 0};
+        int columns;
+        int rows;
+        if (isHboFamily(logoUri)) {
+            int[] file = HBO_FILES.get(baseName(logoUri));
+            // La escala sale del alto: al recortar pueden desaparecer columnas transparentes
+            // de la derecha, pero las letras siguen empezando en la columna 0.
+            rows = scaleDimension(HBO_CANVAS_HEIGHT, height, file[1]);
+            columns = scaleDimension(HBO_CANVAS_WIDTH, height, file[1]);
+        } else if (stackedSpec != null) {
+            rows = Math.max(1, Math.round(stackedSpec.rowRows(height)));
+            columns = scaleDimension(stackedSpec.inkColumns(), height, stackedSpec.fileHeight);
+        } else {
+            rows = height;
+            columns = exactFamily(logoUri) != null
+                    ? Math.max(1, Math.round(width * FAMILY_BRAND_FRACTION))
+                    : width;
+        }
+        return new int[] {Math.max(1, Math.min(width, columns)),
+                Math.max(1, Math.min(height, rows))};
+    }
+
+    private static int scaleDimension(int value, int actual, int file) {
+        if (file <= 0) return actual;
+        return Math.max(1, Math.round(value * actual / (float) file));
+    }
+
     /** Recorta y recuerda el factor de familia del logo (por su nombre de archivo). */
     static Bitmap trim(Bitmap bitmap, URI logoUri) {
         boolean family = exactFamily(logoUri) != null;
+        boolean hbo = isHboFamily(logoUri);
         Stacked stackedSpec = STACKED.get(baseName(logoUri));
         Bitmap trimmed = family ? trim(bitmap, 0) : trim(bitmap);
         // El logo se muestra 2–3 veces más chico que el bitmap: con mipmaps la TV lo achica
@@ -455,26 +589,17 @@ final class LogoFit {
         int anchorRows = trimmed == null || stackedSpec == null
                 ? 0 : stackedSpec.splitRows(trimmed.getHeight());
         if (anchorRows > 0) STACKED_BITMAPS.put(trimmed, stackedSpec);
+        if (hbo && trimmed != null) HBO_BITMAPS.put(trimmed, HBO_FILES.get(baseName(logoUri)));
         if (trimmed != null && !trimmed.isRecycled()) {
             String key = logoKey(logoUri);
             if (key != null) LOGO_KEYS.put(trimmed, key);
             float coverage = 1f;
             if (trimmed.hasAlpha()) {
                 int width = trimmed.getWidth();
-                // La tinta se mide solo en la fila de familia: así pesa igual que ESPN 7.
-                int height = anchorRows > 0
-                        ? Math.max(1, Math.round(stackedSpec.rowRows(trimmed.getHeight())))
-                        : trimmed.getHeight();
-                int[] pixels = new int[width * height];
-                trimmed.getPixels(pixels, 0, width, 0, 0, width, height);
-                // En un logo apilado, las mismas columnas del lienzo de la familia.
-                float brandFraction = anchorRows > 0
-                        ? FAMILY_BRAND_FRACTION * stackedSpec.familyWidth / stackedSpec.contentWidth
-                        : FAMILY_BRAND_FRACTION;
-                coverage = family
-                        ? inkCoverage(pixels, width, height,
-                                Math.max(1, Math.min(width, Math.round(width * brandFraction))))
-                        : inkCoverage(pixels, width, height);
+                int[] region = inkRegion(width, trimmed.getHeight(), logoUri, stackedSpec);
+                int[] pixels = new int[width * region[1]];
+                trimmed.getPixels(pixels, 0, width, 0, 0, width, region[1]);
+                coverage = inkCoverage(pixels, width, region[1], region[0]);
             }
             if (coverage >= 0f) COVERAGE.put(trimmed, coverage);
         }
