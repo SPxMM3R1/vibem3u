@@ -70,7 +70,7 @@ public class TokenHttpClient {
             int maxResponseBytes,
             String range
     ) throws IOException {
-        return getPublicInternal(url, headers, maxResponseBytes, range, false, null);
+        return getPublicInternal(url, headers, maxResponseBytes, range, false, null, false);
     }
 
     /**
@@ -85,7 +85,7 @@ public class TokenHttpClient {
             String range,
             Set<String> allowedHosts
     ) throws IOException {
-        return getPublicInternal(url, headers, maxResponseBytes, range, false, allowedHosts);
+        return getPublicInternal(url, headers, maxResponseBytes, range, false, allowedHosts, false);
     }
 
     /** Reads at most {@code maxResponseBytes}; useful for a media probe. */
@@ -105,7 +105,18 @@ public class TokenHttpClient {
             int maxResponseBytes,
             String range
     ) throws IOException {
-        return getPublicInternal(url, headers, maxResponseBytes, range, true, null);
+        return getPublicInternal(url, headers, maxResponseBytes, range, true, null, false);
+    }
+
+    /**
+     * HEAD público (2026-12-05): el selector de respaldos solo lee {@code Content-Length} para
+     * estimar el bitrate sin bajar el segmento. Sigue la misma política de red pública.
+     */
+    public Response headPublic(
+            String url,
+            Map<String, String> headers
+    ) throws IOException {
+        return getPublicInternal(url, headers, 1, null, true, null, true);
     }
 
     private Response getInternal(
@@ -119,7 +130,7 @@ public class TokenHttpClient {
         ResolutionContext context = ResolutionContext.current();
         check(context);
         OkHttpClient client = clientFor(context, true);
-        Request request = getRequest(uri.toString(), headers, range);
+        Request request = getRequest(uri.toString(), headers, range, false);
         return execute(client, request, maxResponseBytes, prefixOnly, context);
     }
 
@@ -129,7 +140,8 @@ public class TokenHttpClient {
             int maxResponseBytes,
             String range,
             boolean prefixOnly,
-            Set<String> allowedHosts
+            Set<String> allowedHosts,
+            boolean head
     ) throws IOException {
         URI currentUri = parseHttpUri(url);
         ResolutionContext context = ResolutionContext.current();
@@ -138,7 +150,7 @@ public class TokenHttpClient {
             PublicStreamPolicy.requirePublicHttp(currentUri);
             requireAllowedHost(currentUri, allowedHosts);
             OkHttpClient client = clientFor(context, false);
-            Request request = getRequest(currentUri.toString(), headers, range);
+            Request request = getRequest(currentUri.toString(), headers, range, head);
             Call call = client.newCall(request);
             ResolutionContext.Registration registration = register(context, call);
             okhttp3.Response networkResponse = null;
@@ -252,10 +264,13 @@ public class TokenHttpClient {
     private static Request getRequest(
             String url,
             Map<String, String> headers,
-            String range
+            String range,
+            boolean head
     ) throws IOException {
         try {
-            Request.Builder builder = new Request.Builder().url(url).get();
+            Request.Builder builder = new Request.Builder().url(url);
+            if (head) builder.head();
+            else builder.get();
             addHeaders(builder, headers);
             if (range != null && !AppStrings.isBlank(range)) builder.header("Range", range);
             if (headers == null || !containsHeader(headers, "User-Agent")) {

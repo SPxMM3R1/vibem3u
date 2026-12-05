@@ -115,25 +115,68 @@ public final class HlsStreamValidator {
         return new Sustained(slowest, info);
     }
 
-    /** Resultado de {@link #measureLive}: calidad del video y bitrate real del último segmento. */
-    static final class LiveSample {
-        final VideoSampleInfo info;
-        final long kbps;
+    /**
+     * Resultado de {@link #probeLive}: la lista maestra y la de medios respondieron, quedan
+     * segmentos y, si el master los declara, resolución, fps, códec y bitrate.
+     */
+    static final class PulseProbe {
+        final boolean ok;
+        final int segmentCount;
+        final URI segmentUri;
+        final double segmentSeconds;
+        final int height;
+        final float fps;
+        final String codec;
+        final int declaredKbps;
+        final long bytes;
 
-        LiveSample(VideoSampleInfo info, long kbps) {
-            this.info = info;
+        PulseProbe(
+                boolean ok,
+                int segmentCount,
+                URI segmentUri,
+                double segmentSeconds,
+                int height,
+                float fps,
+                String codec,
+                int declaredKbps,
+                long bytes
+        ) {
+            this.ok = ok;
+            this.segmentCount = segmentCount;
+            this.segmentUri = segmentUri;
+            this.segmentSeconds = segmentSeconds;
+            this.height = height;
+            this.fps = fps;
+            this.codec = codec == null ? "" : codec;
+            this.declaredKbps = declaredKbps;
+            this.bytes = bytes;
+        }
+    }
+
+    /** Resultado de {@link #measureLiveSegment}: bitrate por HEAD y SPS por Range. */
+    static final class PulseMeasurement {
+        final int kbps;
+        final VideoSampleInfo info;
+        final long bytes;
+
+        PulseMeasurement(int kbps, VideoSampleInfo info, long bytes) {
             this.kbps = kbps;
+            this.info = info;
+            this.bytes = bytes;
+        }
+
+        /** Hay algo que mostrar; si no, el selector se queda con lo declarado o lo diario. */
+        boolean hasData() {
+            return kbps > 0 || info != null;
         }
     }
 
     /**
-     * Medición en vivo de una señal directa para el selector «Pulso» (0.6.49, pedido del
-     * usuario «que mida cuando el canal está abierto, como lo que hace TvVoo»): sigue la
-     * variante de más bitrate, baja completo el penúltimo segmento (el último puede estar a
-     * medio publicar) y calcula kbps = bytes × 8 / duración declarada. La calidad (alto y
-     * cuadros por segundo) sale del SPS, igual que en las versiones de TvVoo.
+     * Chequeo liviano del selector «Pulso» (2026-12-05): baja solo la lista maestra y la de
+     * medios (unos KB), sigue la variante de más BANDWIDTH y devuelve lo declarado allí más el
+     * penúltimo segmento (el último puede estar a medio publicar). Nunca baja el segmento.
      */
-    LiveSample measureLive(
+    PulseProbe probeLive(
             URI playbackUri,
             Map<String, String> headers,
             ResolutionContext context
@@ -142,41 +185,106 @@ public final class HlsStreamValidator {
                 ? Collections.emptyMap()
                 : Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
         PlaylistResponse current = loadPlaylist(playbackUri, safeHeaders, context);
+        long bytes = current.rawBody.length;
+        DirectPulse.Variant declared = null;
         for (int depth = 0; depth < MAX_PLAYLIST_DEPTH; depth++) {
-            URI best = bestVariant(current);
+            List<DirectPulse.Variant> variants = DirectPulse.variants(current.lines);
+            if (variants.isEmpty()) break;
+            DirectPulse.Variant best = null;
+            for (DirectPulse.Variant variant : variants) {
+                if (best == null || variant.bandwidth > best.bandwidth) best = variant;
+            }
             if (best == null) break;
-            current = loadPlaylist(best, safeHeaders, context);
+            declared = best;
+            check(context);
+            URI next = resolve(current.finalUri, best.reference);
+            PublicStreamPolicy.requirePublicHttp(next);
+            current = loadPlaylist(next, safeHeaders, context);
+            bytes += current.rawBody.length;
         }
-        List<Double> durations = new ArrayList<>();
-        List<String> segments = new ArrayList<>();
-        double pending = -1;
-        for (String line : current.lines) {
-            String value = line.trim();
-            if (value.toUpperCase(Locale.ROOT).startsWith("#EXTINF:")) {
-                try {
-                    pending = Double.parseDouble(value.substring(8).split(",")[0].trim());
-                } catch (NumberFormatException ignored) {
-                    pending = -1;
-                }
-            } else if (!value.isEmpty() && !value.startsWith("#") && pending > 0) {
-                segments.add(value);
-                durations.add(pending);
-                pending = -1;
+        List<DirectPulse.Segment> segments = DirectPulse.segments(current.lines);
+        if (segments.isEmpty()) throw new IOException("El HLS no publicó segmentos.");
+        int index = Math.max(0, segments.size() - 2);
+        DirectPulse.Segment segment = segments.get(index);
+        check(context);
+        URI segmentUri = resolve(current.finalUri, segment.reference);
+        PublicStreamPolicy.requirePublicHttp(segmentUri);
+        return new PulseProbe(
+                true,
+                segments.size(),
+                segmentUri,
+                segment.seconds,
+                declared == null ? 0 : declared.height,
+                declared == null ? 0f : declared.fps,
+                declared == null ? "" : declared.codec,
+                declared == null ? 0 : kbps(declared.bandwidth),
+                bytes
+        );
+    }
+
+    /**
+     * Medición de una señal enfocada (2026-12-05): HEAD al penúltimo segmento para leer
+     * Content-Length y GET con Range corto para el SPS. Si el servidor no responde ninguno de
+     * los dos, lanza la última excepción para que el selector use lo declarado o lo diario.
+     */
+    PulseMeasurement measureLiveSegment(
+            URI segmentUri,
+            double segmentSeconds,
+            Map<String, String> headers,
+            ResolutionContext context
+    ) throws IOException {
+        Map<String, String> safeHeaders = headers == null
+                ? Collections.emptyMap()
+                : Collections.unmodifiableMap(new java.util.LinkedHashMap<>(headers));
+        check(context);
+        PublicStreamPolicy.requirePublicHttp(segmentUri);
+        int measuredKbps = 0;
+        boolean responded = false;
+        try {
+            TokenHttpClient.Response head = httpClient.headPublic(segmentUri.toString(), safeHeaders);
+            responded = true;
+            measuredKbps = DirectPulse.kbps(contentLength(head), segmentSeconds);
+        } catch (IOException ignored) {
+            // HEAD no disponible: todavía se prueba el Range.
+        }
+        check(context);
+        VideoSampleInfo info = null;
+        long bytes = 0;
+        try {
+            TokenHttpClient.Response ranged = httpClient.getPublicPrefix(
+                    segmentUri.toString(),
+                    safeHeaders,
+                    DirectPulse.PROBE_MAX_BYTES,
+                    DirectPulse.PROBE_RANGE
+            );
+            responded = true;
+            byte[] body = ranged.getBody();
+            bytes += body.length;
+            if (body.length > 0 && !looksLikeErrorDocument(body)) {
+                info = VideoSampleInfo.probe(body);
+            }
+        } catch (IOException rangeFailed) {
+            if (!responded) throw rangeFailed;
+        }
+        return new PulseMeasurement(measuredKbps, info, bytes);
+    }
+
+    private static int kbps(long bitsPerSecond) {
+        if (bitsPerSecond <= 0) return 0;
+        return (int) Math.min(Integer.MAX_VALUE, Math.round(bitsPerSecond / 1000.0));
+    }
+
+    private static long contentLength(TokenHttpClient.Response response) {
+        if (response == null) return 0;
+        for (Map.Entry<String, String> header : response.getHeaders().entrySet()) {
+            if (!"Content-Length".equalsIgnoreCase(header.getKey())) continue;
+            try {
+                return Math.max(0L, Long.parseLong(header.getValue().trim()));
+            } catch (NumberFormatException invalid) {
+                return 0L;
             }
         }
-        if (segments.isEmpty()) throw new IOException("El HLS no tiene segmentos.");
-        int index = Math.max(0, segments.size() - 2);
-        check(context);
-        URI segmentUri = resolve(current.finalUri, segments.get(index));
-        PublicStreamPolicy.requirePublicHttp(segmentUri);
-        TokenHttpClient.Response response = httpClient.getPublicPrefix(
-                segmentUri.toString(), safeHeaders, (int) MAX_SUSTAINED_SEGMENT_BYTES, null);
-        byte[] body = response.getBody();
-        if (body.length < 1024 || looksLikeErrorDocument(body)) {
-            throw new IOException("El segmento HLS no es reproducible.");
-        }
-        long kbps = Math.round(body.length * 8.0 / Math.max(0.5, durations.get(index)) / 1000.0);
-        return new LiveSample(VideoSampleInfo.probe(body), kbps);
+        return 0L;
     }
 
     /** Variante de mayor BANDWIDTH declarado, o null si la lista ya es de medios. */

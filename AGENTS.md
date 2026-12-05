@@ -94,6 +94,9 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - `TsAudioFilterDataSource` envuelve toda fuente: solo edita tipo y CRC de la PMT; acepta segmentos
   TS ≥90 % completos. `TokenHttpClient` acepta listas HLS cortadas hasta su última línea completa
   (los nodos de Vavoo las cortan); cualquier otra respuesta cortada es error.
+- Selector de respaldos: al abrir solo la lista maestra y la de medios (nunca un segmento
+  completo); el bitrate medido va al enfocar (HEAD + Range 256 KiB) y se cachea 10 min por canal
+  + variante. Un solo hilo, cancelable al cerrar.
 - Solo los vecinos directos se precalientan (`NeighborPrefetch`); no precargar video de vecinos.
 - Al perder el foco se libera el reproductor completo: todo código fuera de la reproducción
   tolera `player == null`.

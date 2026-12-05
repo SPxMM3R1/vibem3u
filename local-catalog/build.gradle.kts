@@ -7,6 +7,7 @@ val resolverFiles = listOf(
     "AppStrings.java",
     "Channel.java",
     "ChannelRequestHeaders.java",
+    "DirectPulse.java",
     "DynamicSourceReference.java",
     "HlsCandidateRace.java",
     "HlsStreamValidator.java",

@@ -43,13 +43,24 @@ final class PublishedDirectBackups {
         final boolean interlaced;
         /** Se sabe si es entrelazada o progresiva (si no, no se muestra etiqueta). */
         final boolean scanKnown;
+        /** El bitrate lo declaró la lista maestra (BANDWIDTH), no se midió en la app. */
+        final boolean declared;
+        /** El bitrate viene de backups.json (dato diario), no de una medición de ahora. */
+        final boolean daily;
+        /** Códec declarado o leído del SPS («h264», «hevc», …); vacío si no se sabe. */
+        final String codec;
 
         Quality(int height, int kbps, float fps, boolean ok, boolean live) {
-            this(height, kbps, fps, ok, live, false, false);
+            this(height, kbps, fps, ok, live, false, false, false, false, "");
         }
 
         Quality(int height, int kbps, float fps, boolean ok, boolean live, boolean interlaced,
                 boolean scanKnown) {
+            this(height, kbps, fps, ok, live, interlaced, scanKnown, false, false, "");
+        }
+
+        Quality(int height, int kbps, float fps, boolean ok, boolean live, boolean interlaced,
+                boolean scanKnown, boolean declared, boolean daily, String codec) {
             this.height = height;
             this.kbps = kbps;
             this.fps = fps;
@@ -57,6 +68,9 @@ final class PublishedDirectBackups {
             this.live = live;
             this.interlaced = interlaced;
             this.scanKnown = scanKnown;
+            this.declared = declared;
+            this.daily = daily || !live;
+            this.codec = codec == null ? "" : codec;
         }
     }
 

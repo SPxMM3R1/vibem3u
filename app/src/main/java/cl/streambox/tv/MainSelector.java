@@ -319,7 +319,7 @@ abstract class MainSelector extends MainGuide {
     static final float PULSE_BAR_DP = 6f;
     static final float PULSE_PRINCIPAL_BAR_DP = 11f;
 
-    /** Calidad medida de cada señal directa, por su variantId («direct-principal», «direct-backup-N»). */
+    /** Calidad diaria (backups.json) de cada señal directa, por su variantId. */
     final Map<String, PublishedDirectBackups.Quality> pulseQuality = new HashMap<>();
     TextView pulseEyebrow;
     TextView pulseQualityLine;
@@ -334,20 +334,41 @@ abstract class MainSelector extends MainGuide {
     }
 
     /**
-     * Medición en vivo (0.6.49, pedido del usuario «que mida cuando el canal está abierto, como
-     * TvVoo»): al abrir el selector se baja un segmento de cada señal (tres a la vez, en segundo
-     * plano) y la barra pasa de la medición diaria a la de ahora. Se guarda mientras no cambie el
-     * canal; cerrar el selector cancela lo pendiente.
+     * Selector «Pulso» liviano (2026-12-05, issue del usuario): al abrir se piden solo la lista
+     * maestra y la de medios de cada señal (unos KB) y, al enfocar una barra, HEAD + Range corto
+     * para el bitrate medido y el SPS. Un solo hilo cancelable al cerrar; lo medido se guarda
+     * 10 minutos por canal + variante para no repetir pedidos al reabrir.
      */
-    final ExecutorService pulseExecutor = idlePool(3, "vibem3u-pulse", true);
-    final Map<String, PublishedDirectBackups.Quality> pulseLive = new HashMap<>();
+    static final long PULSE_MIN_BUFFER_MS = 8_000L;
+
+    final ExecutorService pulseExecutor = idlePool(1, "vibem3u-pulse", true);
+    final Map<String, PulseEntry> pulseCache = new HashMap<>();
     final Set<String> pulsePending = new HashSet<>();
     final List<Future<?>> pulseJobs = new ArrayList<>();
     final List<PulseBar> pulseBars = new ArrayList<>();
+    final java.util.concurrent.atomic.AtomicLong pulseSessionBytes =
+            new java.util.concurrent.atomic.AtomicLong();
     String pulseLiveChannel = "";
     int pulseSession;
     int pulseTotal;
     int pulseInUse = -1;
+
+    /** Lo que se sabe de una señal directa; se reutiliza mientras siga fresco. */
+    static final class PulseEntry {
+        final URI playbackUri;
+        final Map<String, String> headers;
+        HlsStreamValidator.PulseProbe probe;
+        PublishedDirectBackups.Quality probeQuality;
+        PublishedDirectBackups.Quality measured;
+        long probedAt;
+        long measuredAt;
+        long bytes;
+
+        PulseEntry(URI playbackUri, Map<String, String> headers) {
+            this.playbackUri = playbackUri;
+            this.headers = headers == null ? Collections.emptyMap() : headers;
+        }
+    }
 
     /** Una barra del pulso y lo que se sabe de su señal. */
     static final class PulseBar {
@@ -394,16 +415,99 @@ abstract class MainSelector extends MainGuide {
     };
 
     /**
-     * Calidad a mostrar: la de la que suena, del reproductor y al momento (si ya midió su tasa);
-     * si no, la medida ahora; si no, la diaria de backups.json.
+     * Calidad a mostrar: la medida en vivo (HEAD/Range) si sigue fresca; si no, lo declarado en
+     * la lista maestra; si falta algún dato, se completa con la diaria de backups.json. La que
+     * suena usa lo que mide el reproductor.
      */
     PublishedDirectBackups.Quality pulseQualityOf(String variant) {
         if (variant.equals(pulsePlayingVariant)) {
             PublishedDirectBackups.Quality playing = playingQuality();
-            if (playing != null && playing.kbps > 0) return playing;
+            if (playing != null && (playing.kbps > 0 || playing.height > 0)) return playing;
         }
-        PublishedDirectBackups.Quality live = pulseLive.get(variant);
-        return live != null ? live : pulseQuality.get(variant);
+        PublishedDirectBackups.Quality daily = pulseQuality.get(variant);
+        PulseEntry entry = pulseEntry(variant);
+        long now = SystemClock.elapsedRealtime();
+        if (entry != null) {
+            if (entry.measured != null && DirectPulse.isFresh(entry.measuredAt, now)) {
+                return pulseMergeDaily(entry.measured, daily);
+            }
+            if (entry.probeQuality != null && DirectPulse.isFresh(entry.probedAt, now)) {
+                return pulseMergeDaily(entry.probeQuality, daily);
+            }
+        }
+        return daily;
+    }
+
+    /** Completa con la diaria lo que la medición o lo declarado no traigan. */
+    static PublishedDirectBackups.Quality pulseMergeDaily(
+            PublishedDirectBackups.Quality base,
+            PublishedDirectBackups.Quality daily
+    ) {
+        if (base == null) return daily;
+        if (daily == null) return base;
+        boolean missingKbps = base.kbps <= 0 && daily.kbps > 0;
+        boolean missingHeight = base.height <= 0 && daily.height > 0;
+        boolean missingFps = base.fps <= 0 && daily.fps > 0;
+        if (!missingKbps && !missingHeight && !missingFps) return base;
+        return new PublishedDirectBackups.Quality(
+                base.height > 0 ? base.height : daily.height,
+                base.kbps > 0 ? base.kbps : daily.kbps,
+                base.fps > 0 ? base.fps : daily.fps,
+                base.ok,
+                base.live,
+                base.height > 0 ? base.interlaced : daily.interlaced,
+                base.height > 0 ? base.scanKnown : daily.scanKnown,
+                base.declared,
+                missingKbps,
+                AppStrings.isBlank(base.codec) ? daily.codec : base.codec
+        );
+    }
+
+    String pulseCacheKey(String variant) {
+        return pulseLiveChannel + "\u0000" + variant;
+    }
+
+    PulseEntry pulseEntry(String variant) {
+        return pulseCache.get(pulseCacheKey(variant));
+    }
+
+    void ensurePulseChannel(String channelKey) {
+        if (channelKey.equals(pulseLiveChannel)) return;
+        cancelPulseLiveMeasure();
+        pulseLiveChannel = channelKey;
+    }
+
+    static PublishedDirectBackups.Quality pulseProbeQuality(HlsStreamValidator.PulseProbe probe) {
+        return new PublishedDirectBackups.Quality(
+                probe.height,
+                probe.declaredKbps,
+                probe.fps,
+                probe.ok,
+                true,
+                false,
+                false,
+                probe.declaredKbps > 0,
+                false,
+                probe.codec
+        );
+    }
+
+    static PublishedDirectBackups.Quality pulseMeasuredQuality(
+            HlsStreamValidator.PulseMeasurement measurement
+    ) {
+        VideoSampleInfo info = measurement.info;
+        return new PublishedDirectBackups.Quality(
+                info == null ? 0 : info.height,
+                measurement.kbps,
+                info == null ? 0 : info.fps,
+                true,
+                true,
+                info != null && info.interlaced,
+                info != null && "h264".equals(info.codec),
+                false,
+                false,
+                info == null ? "" : info.codec
+        );
     }
 
     /** Alto y color de todas las barras (el alto es relativo a la de más bitrate). */
@@ -443,68 +547,134 @@ abstract class MainSelector extends MainGuide {
         }
     }
 
-    /** Lanza la medición en vivo de las señales directas que aún no se midieron ahora. */
+    /** Abre el menú: pide solo las listas (nada de segmentos) de las señales que no suenan. */
     void startPulseLiveMeasure(String channelKey) {
-        if (!channelKey.equals(pulseLiveChannel)) {
-            cancelPulseLiveMeasure();
-            pulseLive.clear();
-            pulseLiveChannel = channelKey;
-        }
+        ensurePulseChannel(channelKey);
+        long now = SystemClock.elapsedRealtime();
+        pulseCache.entrySet().removeIf(entry -> {
+            PulseEntry value = entry.getValue();
+            long last = Math.max(value.probedAt, value.measuredAt);
+            return last > 0 && !DirectPulse.isFresh(last, now);
+        });
+        pulseSessionBytes.set(0);
         final int session = pulseSession;
         for (ResolvedPlaybackCandidate candidate : sourceCandidates) {
             if (!isDirectSignal(candidate) || candidate.getSource() == null) continue;
             String variant = candidate.getVariantId();
-            if (pulseLive.containsKey(variant) || pulsePending.contains(variant)) continue;
             URI uri = candidate.getSource().getPlaybackUri();
             String scheme = uri == null ? "" : String.valueOf(uri.getScheme()).toLowerCase(Locale.ROOT);
             if (!scheme.equals("http") && !scheme.equals("https")) continue;
-            // La que suena no se vuelve a bajar: una segunda conexión al mismo servidor suele
-            // cortarse («unexpected end of stream»). Usa lo que mide el reproductor (OSD), al día.
+            PulseEntry cached = pulseEntry(variant);
+            if (cached != null && cached.probe != null && DirectPulse.isFresh(cached.probedAt, now)) {
+                continue;
+            }
+            // La que suena no se vuelve a pedir: usa lo que mide el reproductor (OSD), al día.
             if (variant.equals(pulsePlayingVariant) || isCurrentSource(candidate.getSource())) continue;
+            if (pulsePending.contains(variant)) continue;
             Map<String, String> headers = new LinkedHashMap<>(candidate.getSource().getRequestHeaders());
             // Conexión propia, sin reutilizar una que el servidor ya cerró.
             headers.put("Connection", "close");
+            pulseCache.put(pulseCacheKey(variant), new PulseEntry(uri, headers));
             pulsePending.add(variant);
             pulseJobs.add(pulseExecutor.submit(() -> {
-                PublishedDirectBackups.Quality measured;
+                HlsStreamValidator.PulseProbe probe = null;
                 try {
-                    HlsStreamValidator.LiveSample sample;
                     try {
-                        sample = new HlsStreamValidator(new TokenHttpClient(4_000, 10_000))
-                                .measureLive(uri, headers, new ResolutionContext(15_000L));
+                        probe = new HlsStreamValidator(new TokenHttpClient(4_000, 10_000))
+                                .probeLive(uri, headers, new ResolutionContext(15_000L));
                     } catch (java.net.ProtocolException closed) {
                         // Algunos servidores cortan la primera conexión: un reintento.
-                        sample = new HlsStreamValidator(new TokenHttpClient(4_000, 10_000))
-                                .measureLive(uri, headers, new ResolutionContext(15_000L));
+                        probe = new HlsStreamValidator(new TokenHttpClient(4_000, 10_000))
+                                .probeLive(uri, headers, new ResolutionContext(15_000L));
                     }
-                    int height = sample.info == null ? 0 : sample.info.height;
-                    int fps = sample.info == null ? 0 : sample.info.fps;
-                    // Sin SPS legible (otro códec): abrió igual, se muestra con su bitrate.
-                    measured = new PublishedDirectBackups.Quality(height,
-                            (int) Math.min(Integer.MAX_VALUE, sample.kbps), fps, true, true,
-                            sample.info != null && sample.info.interlaced,
-                            sample.info != null && "h264".equals(sample.info.codec));
                 } catch (Exception failed) {
-                    Log.i("VibeM3U-Pulse", variant + " sin medición: " + failed.getClass().getSimpleName()
-                            + " " + SafePlaybackText.detail(String.valueOf(failed.getMessage())));
-                    measured = new PublishedDirectBackups.Quality(0, 0, 0f, false, true);
+                    Log.i("VibeM3U-Pulse", variant + " sin lista: "
+                            + failed.getClass().getSimpleName() + " "
+                            + SafePlaybackText.detail(String.valueOf(failed.getMessage())));
                 }
-                final PublishedDirectBackups.Quality result = measured;
+                final HlsStreamValidator.PulseProbe result = probe;
                 mainHandler.post(() -> {
                     if (session != pulseSession) return;
                     pulsePending.remove(variant);
-                    pulseLive.put(variant, result);
+                    PulseEntry entry = pulseCache.get(pulseCacheKey(variant));
+                    if (entry == null) return;
+                    entry.probedAt = SystemClock.elapsedRealtime();
+                    if (result != null) {
+                        entry.probe = result;
+                        entry.probeQuality = pulseProbeQuality(result);
+                        entry.bytes += result.bytes;
+                        pulseSessionBytes.addAndGet(result.bytes);
+                        Log.i("VibeM3U-Pulse", variant + " lista · " + result.bytes
+                                + " bytes · " + result.segmentCount + " segmentos");
+                    } else {
+                        entry.probeQuality = new PublishedDirectBackups.Quality(0, 0, 0f, false, true);
+                    }
                     for (PulseBar item : pulseBars) {
                         if (!item.variant.equals(variant)) continue;
-                        item.quality = result;
+                        item.quality = pulseQualityOf(variant);
                         refreshPulseBars();
-                        if (item.focused) showPulseDetail(item);
+                        if (item.focused) {
+                            showPulseDetail(item);
+                            requestPulseMeasurement(item);
+                        }
                     }
                 });
             }));
         }
         mainHandler.removeCallbacks(pulsePlayingTick);
         if (!pulsePlayingVariant.isEmpty()) mainHandler.postDelayed(pulsePlayingTick, 1_000L);
+    }
+
+    /**
+     * Al enfocar una barra: HEAD al segmento para el bitrate y Range corto para el SPS. Con el
+     * búfer por debajo de 8 s no se mide; se reintenta en el siguiente enfoque.
+     */
+    void requestPulseMeasurement(PulseBar item) {
+        if (item == null || !isSourceSelectorVisible()) return;
+        String variant = item.variant;
+        if (variant.equals(pulsePlayingVariant) || item.inUse) return;
+        if (player == null || player.getTotalBufferedDuration() < PULSE_MIN_BUFFER_MS) return;
+        PulseEntry entry = pulseEntry(variant);
+        if (entry == null || entry.probe == null) return;
+        long now = SystemClock.elapsedRealtime();
+        if (entry.measured != null && DirectPulse.isFresh(entry.measuredAt, now)) return;
+        if (pulsePending.contains(variant)) return;
+        final int session = pulseSession;
+        final URI segment = entry.probe.segmentUri;
+        final double seconds = entry.probe.segmentSeconds;
+        final Map<String, String> headers = entry.headers;
+        pulsePending.add(variant);
+        pulseJobs.add(pulseExecutor.submit(() -> {
+            HlsStreamValidator.PulseMeasurement measured = null;
+            try {
+                measured = new HlsStreamValidator(new TokenHttpClient(4_000, 10_000))
+                        .measureLiveSegment(segment, seconds, headers, new ResolutionContext(15_000L));
+                if (!measured.hasData()) measured = null;
+            } catch (Exception failed) {
+                Log.i("VibeM3U-Pulse", variant + " sin medición: "
+                        + failed.getClass().getSimpleName() + " "
+                        + SafePlaybackText.detail(String.valueOf(failed.getMessage())));
+            }
+            final HlsStreamValidator.PulseMeasurement result = measured;
+            mainHandler.post(() -> {
+                if (session != pulseSession) return;
+                pulsePending.remove(variant);
+                PulseEntry entryNow = pulseCache.get(pulseCacheKey(variant));
+                if (entryNow == null || result == null) return;
+                entryNow.measured = pulseMeasuredQuality(result);
+                entryNow.measuredAt = SystemClock.elapsedRealtime();
+                entryNow.bytes += result.bytes;
+                pulseSessionBytes.addAndGet(result.bytes);
+                Log.i("VibeM3U-Pulse", variant + " medido · " + result.kbps
+                        + " kbps · " + result.bytes + " bytes");
+                for (PulseBar bar : pulseBars) {
+                    if (!bar.variant.equals(variant)) continue;
+                    bar.quality = pulseQualityOf(variant);
+                    refreshPulseBars();
+                    if (bar.focused) showPulseDetail(bar);
+                }
+            });
+        }));
     }
 
     /** Calidad de la señal que suena, medida por el reproductor (lo mismo que muestra el OSD). */
@@ -515,7 +685,8 @@ abstract class MainSelector extends MainGuide {
                 ? PlaybackDiagnosticsWorker.Snapshot.EMPTY : playbackBitrateMeter.snapshot();
         long bitrate = measurements.muxedStream ? measurements.streamBitrate : measurements.videoBitrate;
         return new PublishedDirectBackups.Quality(video.height, (int) Math.max(0L, bitrate / 1000L),
-                shownFrameRate(measurements), true, true, playingInterlaced(), playingScanKnown());
+                shownFrameRate(measurements), true, true, playingInterlaced(), playingScanKnown(),
+                false, false, video.sampleMimeType);
     }
 
     void cancelPulseLiveMeasure() {
@@ -612,7 +783,10 @@ abstract class MainSelector extends MainGuide {
             bar.setPivotX(bar.getWidth() / 2f);
             bar.animate().scaleX(focused ? 1.3f : 1f)
                     .setDuration(Motion.SCALE_MS).setInterpolator(Motion.SPRING).start();
-            if (focused) showPulseDetail(item);
+            if (focused) {
+                showPulseDetail(item);
+                requestPulseMeasurement(item);
+            }
         });
         return box;
     }
@@ -653,7 +827,8 @@ abstract class MainSelector extends MainGuide {
         pulseEyebrow.setText(position == 0 ? getString(R.string.source_selector_pulse_principal)
                 : getString(R.string.source_selector_pulse_backup, pulseNumber(position), pulseTotal));
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
-        if (quality != null && quality.ok) {
+        // Con dato diario se muestra aunque la lista no responda ahora, y se avisa el estado.
+        if (quality != null && (quality.ok || quality.daily)) {
             if (quality.height > 0) {
                 line.append(scanLabel(quality.height, quality.interlaced));
                 line.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, line.length(),
@@ -662,12 +837,19 @@ abstract class MainSelector extends MainGuide {
             List<String> parts = new ArrayList<>();
             if (quality.kbps > 0) parts.add(formatBitrate(quality.kbps * 1000L));
             if (quality.fps > 0) parts.add(fpsText(quality.fps, quality.interlaced) + " fps");
+            if (!AppStrings.isBlank(quality.codec)) parts.add(DirectPulse.codecLabel(quality.codec));
+            if (quality.declared) parts.add(getString(R.string.source_selector_pulse_declared));
+            else if (quality.daily) parts.add(getString(R.string.source_selector_pulse_daily));
+            if (!quality.ok) parts.add(getString(R.string.source_selector_pulse_no_signal_now));
             if (!parts.isEmpty()) {
                 int start = line.length();
                 line.append(start > 0 ? "  " : "").append(TextUtils.join(" · ", parts));
                 line.setSpan(new ForegroundColorSpan(0xB3FFFFFF), start, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 line.setSpan(new android.text.style.RelativeSizeSpan(0.87f), start, line.length(),
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (line.length() == 0) {
+                line.append(getString(R.string.source_selector_pulse_unmeasured));
             }
         } else {
             line.append(getString(quality == null
@@ -1149,6 +1331,8 @@ abstract class MainSelector extends MainGuide {
      */
     void renderMinimalOptions(String fallbackStatus) {
         beginMinimalSelector();
+        ensurePulseChannel(playbackChannel == null ? ""
+                : PlaybackPreferences.channelIdentity(playbackChannel));
         List<String> sourceNames = new ArrayList<>();
         int qualityCount = 0;
         for (PlaybackOption option : playbackOptions) {
@@ -1315,6 +1499,8 @@ abstract class MainSelector extends MainGuide {
     final List<Integer> screensSignals = new ArrayList<>();
 
     void renderMinimalScreens(boolean pulse, int sourceCount) {
+        ensurePulseChannel(playbackChannel == null ? ""
+                : PlaybackPreferences.channelIdentity(playbackChannel));
         minimalStage("");
         screensMode = true;
         stageBottom.setVisibility(View.GONE);
@@ -2888,6 +3074,10 @@ abstract class MainSelector extends MainGuide {
     void closePlaybackSourceSelector() {
         sourceCandidateRequestId++;
         // Mediciones del pulso: lo pendiente se cancela; lo ya medido queda para este canal.
+        long pulseBytes = pulseSessionBytes.getAndSet(0);
+        if (pulseBytes > 0) {
+            Log.i("VibeM3U-Pulse", "menú cerrado · " + pulseBytes + " bytes de listas y pruebas");
+        }
         cancelPulseLiveMeasure();
         if (loadingPanel != null) {
             loadingPanel.setTranslationX(0f);
