@@ -338,9 +338,10 @@ abstract class MainPlayback extends MainState {
     private void logMemoryTelemetry(String source) {
         android.content.Context context = getApplicationContext();
         PlaybackBufferManager buffer = playbackBufferManager;
+        PlaybackBufferManager.Snapshot snapshot = buffer == null ? null : buffer.snapshot();
         try {
             playbackExecutor.submit(() -> MemoryTelemetry.log(
-                    context, source, playbackExecutor, buffer));
+                    context, source, playbackExecutor, snapshot));
         } catch (RejectedExecutionException ignored) {
             // La app se está cerrando: no hay nada que medir.
         }

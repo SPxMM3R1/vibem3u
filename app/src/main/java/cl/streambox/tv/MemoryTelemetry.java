@@ -13,6 +13,8 @@ import java.util.concurrent.ThreadPoolExecutor;
  * Registro de memoria y de carga de los ejecutores para diagnosticar sesiones largas en la TV.
  * Nunca escribe URLs, tokens ni nombres de canal. Se llama desde un hilo de fondo: leer
  * {@link ActivityManager} o {@link Runtime} en el hilo principal sería trabajo extra por evento.
+ * El {@link PlaybackBufferManager.Snapshot} llega ya calculado desde el hilo principal, porque
+ * tocar el {@link androidx.media3.exoplayer.ExoPlayer} desde otro hilo lanza excepción.
  */
 @UnstableApi
 final class MemoryTelemetry {
@@ -24,7 +26,7 @@ final class MemoryTelemetry {
             Context context,
             String source,
             ExecutorService playbackExecutor,
-            PlaybackBufferManager buffer
+            PlaybackBufferManager.Snapshot snapshot
     ) {
         int activeThreads = -1;
         int queuedTasks = -1;
@@ -46,21 +48,36 @@ final class MemoryTelemetry {
         }
 
         Runtime runtime = Runtime.getRuntime();
+        Log.i(TAG, format(source, activeThreads, queuedTasks, Thread.activeCount(), availMem,
+                lowMemory, runtime.totalMemory() - runtime.freeMemory(), runtime.maxMemory(),
+                snapshot));
+    }
+
+    static String format(
+            String source,
+            int activeThreads,
+            int queuedTasks,
+            int liveThreads,
+            long availMem,
+            boolean lowMemory,
+            long heapUsed,
+            long heapMax,
+            PlaybackBufferManager.Snapshot snapshot
+    ) {
         StringBuilder line = new StringBuilder(160);
         line.append("source=").append(source)
                 .append(" playbackActive=").append(activeThreads)
                 .append(" playbackQueued=").append(queuedTasks)
-                .append(" liveThreads=").append(Thread.activeCount())
+                .append(" liveThreads=").append(liveThreads)
                 .append(" availMem=").append(availMem)
                 .append(" lowMemory=").append(lowMemory)
-                .append(" heapUsed=").append(runtime.totalMemory() - runtime.freeMemory())
-                .append(" heapMax=").append(runtime.maxMemory());
-        if (buffer != null) {
-            PlaybackBufferManager.Snapshot snapshot = buffer.snapshot();
+                .append(" heapUsed=").append(heapUsed)
+                .append(" heapMax=").append(heapMax);
+        if (snapshot != null) {
             line.append(" bufferedMs=").append(snapshot.bufferedDurationMs)
                     .append(" allocatedBytes=").append(snapshot.allocatedBytes)
                     .append(" targetBytes=").append(snapshot.targetBytes);
         }
-        Log.i(TAG, line.toString());
+        return line.toString();
     }
 }
