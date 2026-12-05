@@ -5,10 +5,10 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
+- **0.6.93** (`versionCode` 302): logos de HBO y ESPN Premium con las letras del mismo tamaño que hbo.png y ESPN 7, ajuste a mano por familia y texto de abajo centrado. Sin prueba en la Hisense.
 - **0.6.92** (`versionCode` 301), tag `v0.6.92` al unir: aviso de mejor calidad de TvVoo sin rendirse por búfer bajo (PR #49). Sin prueba con Vavoo real.
 - **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano (PR #45) y caché y telemetría de memoria del issue #42 (PR #43). Pendiente: probar el menú de señales con canales reales y en la Hisense.
 - **0.6.90** (`versionCode` 299), tag `v0.6.90`: ESPN 8 con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO debajo en `OsdLogoRow` (sin capa ni búfer propio, que lo recortaban). Sin prueba en la Hisense.
-- **0.6.85** (`versionCode` 294), tag `v0.6.85` (CI en verde, sin prueba en el emulador).
 - Contenido reciente que conviene conocer:
   - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque
     (`baseline-prof.txt` + `profileinstaller`); Vavoo no vuelve a pedir la lista que la prueba
@@ -39,6 +39,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Pendiente de verificar en la TV del usuario (Hisense)
 
+- Que los seis HBO y ESPN Premium queden del mismo tamaño al zapear (0.6.93).
 - Roberto reportó que tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y
   `committedSequences` de `HttpResourceCache` (512) y `TvVooDeadVersions` (256, vencidas primero),
   y se agregó `VibeM3U-Memory` (ejecutores, hilos, memoria del sistema y heap) al abrir y cada 60 s.
