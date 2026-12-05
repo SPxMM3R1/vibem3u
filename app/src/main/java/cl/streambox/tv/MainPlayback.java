@@ -1352,7 +1352,6 @@ abstract class MainPlayback extends MainState {
      */
     static final long[] QUALITY_CHECK_DELAYS_MS = {3_000L, 120_000L, 600_000L};
     static final long QUALITY_CHECK_RETRY_MS = 5_000L;
-    static final int QUALITY_CHECK_MAX_DEFERRALS = 12;
     static final long QUALITY_UPGRADE_VISIBLE_MS = 12_000L;
     static final long QUALITY_REVERT_WINDOW_MS = 20_000L;
     static final double QUALITY_UPGRADE_MIN_SPEED = 1.5d;
@@ -1360,9 +1359,8 @@ abstract class MainPlayback extends MainState {
 
     final Runnable qualityUpgradeCheck = this::startQualityUpgradeCheck;
     final Runnable hideQualityUpgradeRunnable = this::hideQualityUpgrade;
-    static final long QUALITY_CHECK_MIN_BUFFER_MS = 8_000L;
     int qualityCheckAttempt;
-    int qualityCheckDeferrals;
+    final QualityCheckGate.Deferrals qualityCheckDeferrals = new QualityCheckGate.Deferrals();
     boolean qualityUpgradeDeclined;
     /** Tras aceptar (o volver de) un cambio, se busca de nuevo sobre la calidad nueva. */
     boolean qualityCheckRestartPending;
@@ -1377,7 +1375,7 @@ abstract class MainPlayback extends MainState {
         qualityCheckRestartPending = false;
         qualityUpgradeCheckedGeneration = playbackGeneration;
         qualityCheckAttempt = 0;
-        qualityCheckDeferrals = 0;
+        qualityCheckDeferrals.reset();
         qualityUpgradeDeclined = false;
         scheduleNextQualityCheck(playbackGeneration);
     }
@@ -1386,12 +1384,17 @@ abstract class MainPlayback extends MainState {
         mainHandler.removeCallbacks(qualityUpgradeCheck);
         if (generation != playbackGeneration || qualityUpgradeDeclined
                 || qualityCheckAttempt >= QUALITY_CHECK_DELAYS_MS.length) return;
+        // Los aplazamientos son por búsqueda: la siguiente vuelve a tener sus 12 reintentos.
+        qualityCheckDeferrals.reset();
         mainHandler.postDelayed(qualityUpgradeCheck, QUALITY_CHECK_DELAYS_MS[qualityCheckAttempt]);
     }
 
     void deferQualityCheck(String reason) {
-        if (++qualityCheckDeferrals > QUALITY_CHECK_MAX_DEFERRALS) {
+        if (!qualityCheckDeferrals.deferOne()) {
+            qualityCheckAttempt++;
             Log.i(QUALITY_TAG, "sin búsqueda: " + reason + " (se agotaron los reintentos)");
+            // La búsqueda cuenta como hecha: siguen la de 2 min y la de 10 min.
+            scheduleNextQualityCheck(playbackGeneration);
             return;
         }
         Log.i(QUALITY_TAG, "búsqueda aplazada: " + reason);
@@ -1423,8 +1426,13 @@ abstract class MainPlayback extends MainState {
             return;
         }
         // La búsqueda comparte red y proveedor con el video: solo con colchón suficiente.
-        if (player.getTotalBufferedDuration() < QUALITY_CHECK_MIN_BUFFER_MS) {
-            deferQualityCheck("búfer bajo (" + player.getTotalBufferedDuration() + " ms)");
+        long bufferedMs = player.getTotalBufferedDuration();
+        long liveOffsetMs = player.getCurrentLiveOffset();
+        // C.TIME_UNSET (o un valor no positivo) significa que la distancia al vivo no se sabe.
+        if (liveOffsetMs == C.TIME_UNSET) liveOffsetMs = 0L;
+        if (!QualityCheckGate.bufferReady(bufferedMs, liveOffsetMs)) {
+            deferQualityCheck("búfer bajo (" + bufferedMs + " ms, a " + liveOffsetMs
+                    + " ms del vivo)");
             return;
         }
         if (isSourceSelectorVisible() || isGuideVisible() || settingsOpen || isQualityUpgradeVisible()) {
