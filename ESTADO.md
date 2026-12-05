@@ -5,6 +5,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
+- **0.6.91** (`versionCode` 300), sin publicar: selector de respaldos liviano (PR #45) y caché y telemetría de memoria del issue #42 (PR #43). Publicar solo con prueba en el emulador y el visto bueno de Roberto.
 - **0.6.90** (`versionCode` 299), tag `v0.6.90` al unir: ESPN 8 no mueve nada del OSD (se revirtió el desplazamiento de la 0.6.87). Su logo se mide con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO se dibuja debajo fuera de la medida (sin `clipChildren`), achicado si no cabe. La fila del logo es `OsdLogoRow` con `hasOverlappingRendering()` en false: el fundido de entrada usaba un búfer propio y recortaba THE OCHO; va sin capa de hardware (`Motion.keepUnlayered`), que también recorta. En reposo no cambia. Emulador: ESPN y el OSD en las mismas filas en 027 y 028. Sin prueba en la Hisense.
 - **0.6.85** (`versionCode` 294), tag `v0.6.85` (CI en verde, sin prueba en el emulador).
 - Contenido reciente que conviene conocer:
@@ -20,7 +21,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
     el cuadro del canal nuevo se dibuja antes de guardar la fuente y los logos suben a la GPU
     desde el hilo de fondo.
-  - Selector de respaldos (sin publicar): al abrir pide solo la lista maestra y la de medios (sin
+  - Selector de respaldos (0.6.91): al abrir pide solo la lista maestra y la de medios (sin
     segmentos); al enfocar una barra mide bitrate con HEAD y SPS con Range de 256 KiB; cachea
     10 min por canal + variante y cae a `backups.json` marcado «diario». Log `VibeM3U-Pulse` con
     los bytes. Falta probarlo en el emulador y en la TV.
