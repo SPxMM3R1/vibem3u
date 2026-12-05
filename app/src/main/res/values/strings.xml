@@ -359,6 +359,8 @@
     <string name="source_selector_pulse_no_signal">Sin señal en la última medición</string>
     <string name="source_selector_pulse_measuring">midiendo…</string>
     <string name="source_selector_pulse_no_signal_now">Sin señal ahora</string>
+    <string name="source_selector_pulse_declared">declarado</string>
+    <string name="source_selector_pulse_daily">diario</string>
     <!-- Pantallas (0.6.54, mockup «E2»): calidades de la señal en uso como contornos de pantalla. -->
     <string name="source_selector_interlaced">INTERLACED</string>
     <string name="source_selector_progressive">PROGRESSIVE</string>

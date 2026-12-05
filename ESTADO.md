@@ -14,20 +14,16 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
     y los de los vecinos preparados antes (salen en el primer cuadro); Guía con una `RenderNode`
     por fila (al bajar solo se graba la que entra) y sin el título doble del bloque con foco
     (la escena traía el título normal bajo el destacado translúcido; ahora se recorta ese hueco).
-  - 0.6.84: el logo publicado del layout (`logoPath`/`logoOverride`) manda sobre el `tvg-logo`
-    de la M3U; los wordmarks monocromáticos oscuros se dibujan en blanco (Discovery ya con su
-    wordmark). Pendiente en Lista M3U: publicar el logo actualizado de Golden; su fila 58 sigue
-    apuntando al `GOLDEN HD` viejo (`logos/lista2/765f1257f5fd.png`) y el nuevo
-    `logos/catalogue/golden-mx.png` ya existe.
-  - 0.6.83: Vavoo abre rápido en frío: guarda en disco el id live2 por versión y el índice
-    reducido; resuelve en ~3 s con la app abierta. DAZN F1: 3,1 s para resolver (5,9 s a la
-    imagen) tras abrir la app.
-  - 0.6.82: al zapear, el cuadro con el canal nuevo en el OSD se dibuja antes de guardar el
-    canal y armar la fuente; los logos quedan subidos a la GPU desde el hilo de fondo. Se quitó
-    la sombra difusa que aparecía arriba a la izquierda del OSD (la sombra del reloj se ubicaba
-    con coordenadas de su columna desde la 0.6.80).
-  - 0.6.72–0.6.81: Guía con `RenderNode`, Vavoo solo por `live2`, catálogo liviano, capa de
-    hardware en animaciones chicas, OSD técnico en dos filas sin rótulos.
+  - 0.6.84: el logo publicado del layout manda sobre el `tvg-logo` de la M3U y los wordmarks
+    oscuros se dibujan en blanco. Pendiente en Lista M3U: el logo de Golden (la fila 58 sigue con
+    el `GOLDEN HD` viejo).
+  - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
+    el cuadro del canal nuevo se dibuja antes de guardar la fuente y los logos suben a la GPU
+    desde el hilo de fondo.
+  - Selector de respaldos (sin publicar): al abrir pide solo la lista maestra y la de medios (sin
+    segmentos); al enfocar una barra mide bitrate con HEAD y SPS con Range de 256 KiB; cachea
+    10 min por canal + variante y cae a `backups.json` marcado «diario». Log `VibeM3U-Pulse` con
+    los bytes. Falta probarlo en el emulador y en la TV.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
