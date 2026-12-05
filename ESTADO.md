@@ -49,9 +49,9 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).
 - Si los segmentos TS llegan cortados también en la TV (`VibeM3U-Playback`, «segmento TS incompleto
   aceptado»); en el emulador pasa siempre. Pedirle al usuario que lo mire.
-- El aviso de mejor calidad de TvVoo ya no se rinde por búfer bajo (acepta el borde del vivo) y los
-  aplazamientos son por búsqueda, sin perder las de 2 y 10 min; falta verlo en la Hisense con
-  `VibeM3U-Quality`.
+- El aviso de mejor calidad ya busca también el respaldo TvVoo cuando se ve la principal
+  (Highfly o directa), no solo cuando la fuente actual es TvVoo; al aceptar se pasa al respaldo y
+  si falla en 20 s vuelve a la principal. Falta verlo en la Hisense con `VibeM3U-Quality`.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 

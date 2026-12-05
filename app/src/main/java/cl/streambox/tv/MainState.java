@@ -432,6 +432,8 @@ abstract class MainState extends Activity {
     /** Fuente anterior a un cambio de calidad: si la nueva falla pronto, se vuelve a ella. */
     ResolvedPlaybackSource qualityRevertSource;
     long qualityRevertUntilElapsedRealtime;
+    /** El cambio de calidad pasó de la señal principal al respaldo TvVoo: al fallar se vuelve. */
+    boolean qualityRevertWasPrincipal;
     /** Inicio de la fuente actual: los enlaces Clean de TvVoo vencen a los ~20 min. */
     long currentSourceStartedElapsedRealtime;
     /** Sin internet: la reconexión espera a que vuelva la red, sin gastar intentos. */

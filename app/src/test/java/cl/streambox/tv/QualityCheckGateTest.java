@@ -34,6 +34,26 @@ public final class QualityCheckGateTest {
     }
 
     @Test
+    public void currentTvVooSearchesTheCurrentChannel() {
+        assertEquals(QualityCheckGate.SearchTarget.ACTUAL,
+                QualityCheckGate.searchTarget(true, false));
+        assertEquals(QualityCheckGate.SearchTarget.ACTUAL,
+                QualityCheckGate.searchTarget(true, true));
+    }
+
+    @Test
+    public void nonTvVooWithBackupSearchesTheTvVooBackup() {
+        assertEquals(QualityCheckGate.SearchTarget.RESPALDO_TVVOO,
+                QualityCheckGate.searchTarget(false, true));
+    }
+
+    @Test
+    public void nonTvVooWithoutBackupHasNothingToSearch() {
+        assertEquals(QualityCheckGate.SearchTarget.NINGUNO,
+                QualityCheckGate.searchTarget(false, false));
+    }
+
+    @Test
     public void exhaustingDeferralsMovesToTheNextSearch() {
         QualityCheckGate.Deferrals deferrals = new QualityCheckGate.Deferrals();
         long[] delays = {3_000L, 120_000L, 600_000L};
