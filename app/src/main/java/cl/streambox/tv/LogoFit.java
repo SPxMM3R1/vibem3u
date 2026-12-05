@@ -282,7 +282,8 @@ final class LogoFit {
         if (hboFile != null) {
             // Toda la familia se mide con el lienzo de hbo.png: el sufijo «2»/«+» solo alarga
             // a la derecha y el texto de abajo no cambia el alto de las letras.
-            float[] row = hboRowSize(area, maxWidth, maxHeight, factor, coverage, userScale(key));
+            float[] row = hboRowSize(area, maxWidth, maxHeight,
+                    factor == null ? 1f : factor, coverage == null ? -1f : coverage, userScale(key));
             float k = row[1] / HBO_CANVAS_HEIGHT;
             return new float[] {hboFile[0] * k, hboFile[1] * k};
         }

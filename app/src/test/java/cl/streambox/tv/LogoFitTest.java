@@ -254,6 +254,16 @@ public class LogoFitTest {
     }
 
     @Test
+    public void hboWithoutStoredFactorOrCoverageKeepsTheCanvasLetterHeight() {
+        // opticalSize usa 1f y -1f cuando el logo HBO no tiene factor ni cobertura guardados:
+        // ese camino no debe lanzar y mide las letras como el lienzo de hbo.png.
+        float[] row = LogoFit.hboRowSize(AREA, 105f, 32f, 1f, -1f, 1f);
+        float[] hbo = LogoFit.opticalSize(LogoFit.HBO_CANVAS_WIDTH, LogoFit.HBO_CANVAS_HEIGHT,
+                AREA, 105f, 32f);
+        assertArrayEquals(hbo, row, 0.001f);
+    }
+
+    @Test
     public void espnPremiumUsesTheEspn7CanvasAndRow() {
         LogoFit.Stacked premium = LogoFit.STACKED.get("espn-premium");
         assertEquals(512, premium.familyWidth);
