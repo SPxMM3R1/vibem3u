@@ -690,6 +690,8 @@ abstract class MainOverlays extends MainPlayback {
             finishLogoSizeAdjust(false);
             finishAudioSyncAdjust(false);
             displayedLogoBitmap = null;
+            displayedLogoBelow = null;
+            displayedLogoBelowSpec = null;
             displayedLogoKey = null;
             channelLogo.setImageDrawable(null);
             channelLogo.setColorFilter(null);
@@ -740,11 +742,25 @@ abstract class MainOverlays extends MainPlayback {
                         targetHeightPx
                 );
             }
+            // Lo de abajo (ESPN 8 y Premium) baja en el mismo hilo y con el mismo destino de
+            // tamaño que la fila. Si falta, el logo se ve igual que un ESPN normal.
+            String belowKey = osdBelowKey(logoUri, targetWidthPx, targetHeightPx);
+            android.graphics.Bitmap below = loadBelowLogo(
+                    logoUri, targetWidthPx, targetHeightPx, false);
+            if (below != null && belowKey != null) osdReadyLogos.put(belowKey, below);
             if (cached != null && alreadyShown == null) {
                 android.graphics.Bitmap trimmedCached = LogoFit.trimForDisplay(cached, logoUri);
                 if (trimmedCached != null) osdReadyLogos.put(displayKey, trimmedCached);
                 mainHandler.post(() -> showChannelLogo(
                         trimmedCached,
+                        expectedIndex,
+                        expectedIdentity,
+                        requestGeneration
+                ));
+            } else if (alreadyShown != null && below != null) {
+                // La fila ya estaba lista (vecino/reciente) y ahora también llegó el texto.
+                mainHandler.post(() -> showChannelLogo(
+                        alreadyShown,
                         expectedIndex,
                         expectedIdentity,
                         requestGeneration
@@ -782,6 +798,30 @@ abstract class MainOverlays extends MainPlayback {
         return logoUri + "|" + widthPx + "x" + heightPx;
     }
 
+    /** Clave con que se guarda el texto aparte de un logo, o null si no lleva. */
+    static String osdBelowKey(URI logoUri, int widthPx, int heightPx) {
+        URI belowUri = LogoFit.belowUri(logoUri);
+        return belowUri == null ? null : osdLogoKey(belowUri, widthPx, heightPx);
+    }
+
+    /**
+     * Baja el texto aparte con el mismo cargador y destino que la fila. Solo quita el margen
+     * que agrega el cargador; el lienzo del archivo (con sus puntos de esquina) queda entero.
+     */
+    android.graphics.Bitmap loadBelowLogo(URI logoUri, int targetWidthPx, int targetHeightPx,
+            boolean cachedOnly) {
+        URI belowUri = LogoFit.belowUri(logoUri);
+        if (belowUri == null) return null;
+        try {
+            android.graphics.Bitmap loaded = cachedOnly
+                    ? channelLogoCache.loadCached(belowUri, targetWidthPx, targetHeightPx)
+                    : channelLogoCache.load(belowUri, targetWidthPx, targetHeightPx);
+            return LogoFit.canvasForDisplay(loaded);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
     /**
      * Deja listos (recortados y en la GPU) los logos del canal anterior y del siguiente, solo
      * desde la caché local y en el hilo de fondo (0.6.85): al zapear, el logo aparece en el
@@ -803,6 +843,10 @@ abstract class MainOverlays extends MainPlayback {
                         android.graphics.Bitmap cached = channelLogoCache.loadCached(
                                 neighborLogo, targetWidthPx, targetHeightPx);
                         if (cached == null) return;
+                        android.graphics.Bitmap below = loadBelowLogo(
+                                neighborLogo, targetWidthPx, targetHeightPx, true);
+                        String belowKey = osdBelowKey(neighborLogo, targetWidthPx, targetHeightPx);
+                        if (below != null && belowKey != null) osdReadyLogos.put(belowKey, below);
                         android.graphics.Bitmap trimmed = LogoFit.trimForDisplay(cached, neighborLogo);
                         if (trimmed != null) osdReadyLogos.put(key, trimmed);
                     } catch (Exception ignored) {
@@ -837,6 +881,19 @@ abstract class MainOverlays extends MainPlayback {
         if (requestGeneration != logoRequestGeneration
                 || !isCurrentLogo(expectedIndex, expectedIdentity)
                 || isFinishing()) return;
+        Channel channel = expectedIndex >= 0 && expectedIndex < channels.size()
+                ? channels.get(expectedIndex) : null;
+        URI channelLogoUri = channel == null ? null : channel.getLogoUri();
+        // El texto aparte se busca antes de medir: sizeModernLogo ya lo compone si está.
+        displayedLogoBelowSpec = LogoFit.below(channelLogoUri);
+        displayedLogoBelow = null;
+        if (displayedLogoBelowSpec != null) {
+            int targetWidthPx = osdLogoTargetWidthPx();
+            int targetHeightPx = osdLogoTargetHeightPx();
+            String belowKey = osdBelowKey(channelLogoUri, targetWidthPx, targetHeightPx);
+            android.graphics.Bitmap below = belowKey == null ? null : osdReadyLogos.get(belowKey);
+            if (below != null && !below.isRecycled()) displayedLogoBelow = below;
+        }
         // Fija tamaño, escala y bitmap mostrado (los apilados llevan texto achicado debajo).
         sizeModernLogo(bitmap);
         // Un wordmark negro sobre el OSD oscuro no se ve: se dibuja en blanco, conservando
@@ -849,9 +906,7 @@ abstract class MainOverlays extends MainPlayback {
         channelLogoFallback.setVisibility(View.GONE);
         displayedLogoIdentity = expectedIdentity;
         displayedLogoBitmap = bitmap;
-        Channel channel = expectedIndex >= 0 && expectedIndex < channels.size()
-                ? channels.get(expectedIndex) : null;
-        displayedLogoKey = channel == null ? null : LogoFit.logoKey(channel.getLogoUri());
+        displayedLogoKey = channel == null ? null : LogoFit.logoKey(channelLogoUri);
     }
 
     /**
@@ -882,10 +937,10 @@ abstract class MainOverlays extends MainPlayback {
         android.graphics.Matrix matrix = null;
         LogoFit.Stacked stacked = LogoFit.stacked(bitmap);
         if (stacked != null) {
-            // Apilados (ESPN 8, HBO y ESPN Premium): el cuadro mide exactamente lo que el del
-            // logo de su familia (ESPN 7: 512×97; HBO: 266×110) y la fila de letras se ubica
-            // ahí como FIT_CENTER ubicaría la del logo base. El texto de abajo se dibuja en el
-            // hueco libre (achicado si no cabe), sin contar en la medida: no se mueve el OSD.
+            // Apilados HBO: el cuadro mide exactamente lo que el del logo de su familia
+            // (266×110) y la fila de letras se ubica ahí como FIT_CENTER ubicaría la del logo
+            // base. El texto de abajo se dibuja en el hueco libre (achicado si no cabe), sin
+            // contar en la medida: no se mueve el OSD.
             size = LogoFit.familyRowSize(bitmap,
                     dpToPx(LogoFit.OSD_LOGO_AREA_WIDTH_DP) * (float) dpToPx(LogoFit.OSD_LOGO_AREA_HEIGHT_DP),
                     dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP),
@@ -932,6 +987,40 @@ abstract class MainOverlays extends MainPlayback {
             int exactWidth = Math.max(1, Math.round(bitmap.getWidth() * fit));
             int exactHeight = Math.max(1, Math.round(bitmap.getHeight() * fit));
             shown = LogoFit.exactForDisplay(bitmap, exactWidth, exactHeight);
+            LogoFit.Below belowSpec = displayedLogoBelowSpec;
+            android.graphics.Bitmap below = displayedLogoBelow;
+            if (belowSpec != null && below != null && !below.isRecycled()) {
+                // La fila ya está en su tamaño exacto: se copia sin volver a escalarla y lo de
+                // abajo se agrega debajo, con el mismo factor de pantalla por píxel de archivo.
+                float rowTop = (height - exactHeight) / 2f;
+                float rowBottom = rowTop + exactHeight;
+                float frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height);
+                // Del borde de abajo de las letras a la línea «027 · …», menos un poco de aire.
+                float budget = (frameHeight - height) / 2f + (height - rowBottom)
+                        + dpToPx(OSD_EYEBROW_MARGIN_TOP_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
+                int[] rowPixels = new int[exactWidth * exactHeight];
+                shown.getPixels(rowPixels, 0, exactWidth, 0, 0, exactWidth, exactHeight);
+                int belowWidth = below.getWidth();
+                int belowHeight = below.getHeight();
+                int[] belowPixels = new int[belowWidth * belowHeight];
+                below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
+                LogoFit.BelowComposite composite = LogoFit.composeBelow(
+                        rowPixels, exactWidth, exactHeight, belowPixels, belowWidth, belowHeight,
+                        belowSpec.gap, belowSpec.centerColumn, belowSpec.align,
+                        Math.round(budget));
+                if (composite.width > 0 && composite.height > exactHeight) {
+                    shown = android.graphics.Bitmap.createBitmap(composite.pixels,
+                            composite.width, composite.height,
+                            android.graphics.Bitmap.Config.ARGB_8888);
+                    shown.prepareToDraw();
+                    // Solo traslada (sin escalar): la fila queda donde la dejaría CENTER y el
+                    // texto sale bajo la medida del cuadro, sin mover el OSD.
+                    matrix = new android.graphics.Matrix();
+                    matrix.postTranslate(
+                            Math.round((width - exactWidth) / 2f),
+                            Math.round((height - exactHeight) / 2f));
+                }
+            }
         }
         ViewGroup.LayoutParams logoParams = channelLogo.getLayoutParams();
         logoParams.width = width;

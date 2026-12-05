@@ -5,17 +5,15 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.6.95** (`versionCode` 304): logos achicados en la CPU con filtro de área al tamaño exacto y dibujados 1:1; Android 12 no usa mipmaps.
-- **0.6.94** (`versionCode` 303): HBO y ESPN Premium miden como su familia (`LogoFit`).
-- **0.6.93** (`versionCode` 302), tag `v0.6.93` al unir: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa (PR #55); 0.6.92 dejó de rendirse por búfer bajo (PR #49). Sin prueba con Vavoo real.
-- **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano (PR #45) y caché y telemetría de memoria del issue #42 (PR #43). Pendiente: probar el menú de señales con canales reales y en la Hisense.
+- **0.6.96** (`versionCode` 305): ESPN 8 y Premium dibujan la fila exacta de ESPN 7; el texto de abajo se carga aparte y se compone sin volver a escalar la fila.
+- **0.6.95** (`versionCode` 304): logos achicados en la CPU al tamaño exacto y dibujados 1:1; Android 12 no usa mipmaps.
+- **0.6.94** (`versionCode` 303): HBO mide como su familia (`LogoFit`).
+- **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa (PR #55); 0.6.92 dejó de rendirse por búfer bajo (PR #49). Sin prueba con Vavoo real.
+- **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano y telemetría de memoria (issues #45, #42 y #43). Pendiente: probarlo con canales reales y en la Hisense.
 - Contenido reciente que conviene conocer:
-  - 0.6.85 (publicada sin prueba en el emulador): perfil de arranque
-    (`baseline-prof.txt` + `profileinstaller`); Vavoo no vuelve a pedir la lista que la prueba
-    liviana acaba de bajar (`RecentPlaylists`, 3 s, un uso); logos del OSD recortados en memoria
-    y los de los vecinos preparados antes (salen en el primer cuadro); Guía con una `RenderNode`
-    por fila (al bajar solo se graba la que entra) y sin el título doble del bloque con foco
-    (la escena traía el título normal bajo el destacado translúcido; ahora se recorta ese hueco).
+  - 0.6.85: perfil de arranque (`baseline-prof.txt`); Vavoo reutiliza la lista de la prueba
+    liviana (`RecentPlaylists`); logos del OSD y vecinos listos antes; Guía con una `RenderNode`
+    por fila y sin el título doble del bloque con foco.
   - 0.6.84: el logo publicado del layout manda sobre el `tvg-logo` de la M3U y los wordmarks
     oscuros se dibujan en blanco. Pendiente en Lista M3U: el logo de Golden (la fila 58 sigue con
     el `GOLDEN HD` viejo).
@@ -40,7 +38,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 ## Pendiente de verificar en la TV del usuario (Hisense)
 
 - Nitidez de los logos con el achicado en CPU (0.6.95).
-- Letras iguales en los 6 HBO y ESPN Premium (0.6.94).
+- Que ESPN 8 y Premium se vean al píxel (0.6.96).
+- Letras iguales en los 6 HBO (0.6.94).
 - Roberto reportó que tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y
   `committedSequences` de `HttpResourceCache` (512) y `TvVooDeadVersions` (256, vencidas primero),
   y se agregó `VibeM3U-Memory` (ejecutores, hilos, memoria del sistema y heap) al abrir y cada 60 s.

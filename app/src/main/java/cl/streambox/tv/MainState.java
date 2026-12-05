@@ -365,6 +365,9 @@ abstract class MainState extends Activity {
     float logoSizeOriginal = 1f;
     float logoSizeScale = 1f;
     android.graphics.Bitmap displayedLogoBitmap;
+    /** Texto aparte bajo la fila (ESPN 8 y Premium), o null mientras no llegue. */
+    android.graphics.Bitmap displayedLogoBelow;
+    LogoFit.Below displayedLogoBelowSpec;
     String displayedLogoKey;
     TextView channelNumber;
     TextView channelName;
