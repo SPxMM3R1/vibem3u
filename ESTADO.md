@@ -6,7 +6,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 ## Versión publicada
 
 - **0.6.94** (`versionCode` 303): logos de HBO y ESPN Premium al tamaño de hbo.png/ESPN 7, ajuste por familia y texto centrado; corrige el cierre con HBO sin factor guardado. Sin probar en Hisense.
-- **0.6.92** (`versionCode` 301), tag `v0.6.92` al unir: aviso de mejor calidad de TvVoo sin rendirse por búfer bajo (PR #49). Sin prueba con Vavoo real.
+- **0.6.93** (`versionCode` 302), tag `v0.6.93` al unir: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa (PR #55); 0.6.92 dejó de rendirse por búfer bajo (PR #49). Sin prueba con Vavoo real.
 - **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano (PR #45) y caché y telemetría de memoria del issue #42 (PR #43). Pendiente: probar el menú de señales con canales reales y en la Hisense.
 - **0.6.90** (`versionCode` 299), tag `v0.6.90`: ESPN 8 con el lienzo de ESPN 7 (`LogoFit.STACKED`) y THE OCHO debajo en `OsdLogoRow` (sin capa ni búfer propio, que lo recortaban). Sin prueba en la Hisense.
 - Contenido reciente que conviene conocer:
