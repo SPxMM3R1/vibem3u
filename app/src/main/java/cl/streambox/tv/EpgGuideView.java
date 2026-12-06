@@ -1334,6 +1334,25 @@ public final class EpgGuideView extends View implements GuideSurface {
             if (hboDark) bitmapPaint.setColorFilter(null);
             return shown.getWidth();
         }
+        if (LogoFit.stacked(bitmap) != null && LogoFit.isHboBitmap(bitmap)) {
+            // HBO Family, Pop y Xtreme: las letras miden y van exactamente como las de HBO;
+            // el texto de abajo solo se agrega debajo, sin mover ni achicar las letras.
+            float k = LogoFit.hboRowScale(bitmap, area, maxWidth, maxHeight);
+            float hboFit = Math.min(1f, Math.min(bandHeight / (LogoFit.HBO_CANVAS_HEIGHT * k),
+                    maxWidth * 1.2f / (LogoFit.HBO_CANVAS_WIDTH * k)));
+            k *= hboFit;
+            int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
+            int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
+            int left = Math.round(x + (maxWidth - letterWidth) / 2f);
+            int top = Math.round(y + (bandHeight - letterHeight) / 2f);
+            int budget = Math.round((y + bandHeight) - (top + letterHeight) - dp(0.5f));
+            Bitmap shown = LogoFit.hboStackedForDisplay(bitmap, letterWidth, letterHeight, budget);
+            boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
+            if (hboDark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
+            canvas.drawBitmap(shown, left, top, bitmapPaint);
+            if (hboDark) bitmapPaint.setColorFilter(null);
+            return letterWidth;
+        }
         float drawLeft = center ? x + (maxWidth - drawWidth) / 2f : x;
         float drawTop = y + (bandHeight - drawHeight) / 2f;
         int width = Math.max(1, Math.round(drawWidth));

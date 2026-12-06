@@ -21,10 +21,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
     el cuadro del canal nuevo se dibuja antes de guardar la fuente y los logos suben a la GPU
     desde el hilo de fondo.
-  - Selector de respaldos (0.6.91): al abrir pide solo la lista maestra y la de medios (sin
-    segmentos); al enfocar una barra mide bitrate con HEAD y SPS con Range de 256 KiB; cachea
-    10 min por canal + variante y cae a `backups.json` marcado «diario». Log `VibeM3U-Pulse` con
-    los bytes. Falta probarlo en el emulador y en la TV.
+  - Guía: HBO Family, Pop y Xtreme usan las letras de HBO al píxel; el texto de abajo se
+    compone aparte (issue #75). Falta verlo en la TV.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
