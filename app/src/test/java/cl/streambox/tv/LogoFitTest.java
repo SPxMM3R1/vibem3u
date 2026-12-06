@@ -294,34 +294,35 @@ public class LogoFitTest {
     }
 
     @Test
-    public void guideStackKeepsTheRowAndPutsBelowAtTheRightRow() {
+    public void guideBelowKeepsTheRowPixelsAndPutsTheTextAtTheGuideGap() {
         int[] widths = {120, 180, 240};
         for (int width : widths) {
-            int rowHeight = Math.max(1, Math.round(97f * width / 512f));
-            int belowHeight = Math.max(1, Math.round(75f * width / 512f));
+            int rowHeight = 30;
+            int belowWidth = 512;
+            int belowHeight = 75;
             int[] row = new int[width * rowHeight];
             java.util.Arrays.fill(row, 0xFF112233);
-            int[] below = new int[width * belowHeight];
+            int[] below = new int[belowWidth * belowHeight];
             java.util.Arrays.fill(below, 0xFFFF0000);
 
-            LogoFit.BelowComposite composite = LogoFit.stackForGuide(
-                    row, width, rowHeight, below, width, belowHeight, 28);
-            int gap = Math.round(28f * width / 512f);
-            assertEquals(width, composite.width);
-            assertEquals(rowHeight + gap + belowHeight, composite.height);
+            LogoFit.Below spec = LogoFit.BELOW.get("espn-8");
+            int gap = Math.round(spec.gap * width / 512f);
+            // En la Guía el presupuesto es el espacio libre bajo la fila; aquí sobra.
+            LogoFit.BelowComposite composite = LogoFit.composeBelow(
+                    row, width, rowHeight, below, belowWidth, belowHeight,
+                    spec.gap, spec.centerColumn, spec.align, belowHeight + gap);
 
+            // Las letras quedan exactamente como la fila sola (mismo tamaño que ESPN 7).
             for (int y = 0; y < rowHeight; y++) {
                 for (int x = 0; x < width; x++) {
                     assertEquals("fila " + width + " y=" + y,
-                            row[y * width + x], composite.pixels[y * width + x]);
+                            row[y * width + x], composite.pixels[y * composite.width + x]);
                 }
             }
-            for (int y = 0; y < belowHeight; y++) {
-                int destination = (rowHeight + gap + y) * width;
-                for (int x = 0; x < width; x++) {
-                    assertEquals("abajo " + width + " y=" + y,
-                            below[y * width + x], composite.pixels[destination + x]);
-                }
+            // El texto empieza en height + round(28*width/512), sin hueco extra.
+            for (int x = 0; x < width; x++) {
+                assertEquals("texto " + width + " x=" + x, 0xFFFF0000,
+                        composite.pixels[(rowHeight + gap) * composite.width + x]);
             }
         }
     }

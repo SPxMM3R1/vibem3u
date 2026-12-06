@@ -320,6 +320,14 @@ abstract class MainState extends Activity {
         long sixteenth = Runtime.getRuntime().maxMemory() / 16L;
         return (int) Math.max(4L << 20, Math.min(16L << 20, sixteenth));
     }
+    /** Texto de abajo de ESPN 8/Premium ya cargado, por URL; la fila va sola en guideLogos. */
+    final android.util.LruCache<String, android.graphics.Bitmap> guideBelowLogos =
+            new android.util.LruCache<String, android.graphics.Bitmap>(guideLogoCacheBytes()) {
+                @Override
+                protected int sizeOf(String key, android.graphics.Bitmap value) {
+                    return value.getAllocationByteCount();
+                }
+            };
     final Set<String> guideLogoRequests = new HashSet<>();
     View sourceSelectorOverlay;
     TextView sourceSelectorTitle;
