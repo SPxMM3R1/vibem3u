@@ -21,10 +21,10 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
     el cuadro del canal nuevo se dibuja antes de guardar la fuente y los logos suben a la GPU
     desde el hilo de fondo.
-  - Guía: HBO Family, Pop y Xtreme usan las letras de HBO al píxel (issue #75); Pop y Xtreme
-    piden el logo a un destino donde ningún archivo HBO se achica, para que no queden ~1 px
-    más bajas (issue #77); la familia HBO se recorta con umbral 0 y Xtreme conserva sus 181
-    filas. Falta verlo en la TV.
+  - Guía: HBO Family, Pop y Xtreme usan las letras de HBO al píxel y centran «letras + hueco +
+    texto» en la franja, con el texto a su tamaño natural (issues #75, #77 y #79); Pop y Xtreme
+    piden el logo sin achicar ningún archivo HBO y Xtreme conserva sus 181 filas. Falta verlo en
+    la TV.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
