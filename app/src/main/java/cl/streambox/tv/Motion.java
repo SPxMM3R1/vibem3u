@@ -219,8 +219,42 @@ final class Motion {
         boolean rtl = view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
         view.setPivotX(rightSide != rtl ? view.getWidth() : 0f);
         view.setPivotY(view.getHeight() / 2f);
-        // El texto que crece se dibuja fuera de su caja: sus contenedores no lo recortan (hasta
-        // cinco niveles, sin pasar de una lista con desplazamiento, que sí debe recortar).
+        allowOverflow(view);
+        float target = focused ? scale : 1f;
+        view.animate().scaleX(target).scaleY(target)
+                .setDuration(SCALE_MS).setInterpolator(SPRING).start();
+    }
+
+    /**
+     * Como {@link #focusScale}, pero elige el pivote según el contenedor que recorta ({@code clip})
+     * y no según la pantalla. Si al crecer hacia la derecha cabe, el pivote va a la izquierda;
+     * si no, pero hacia la izquierda cabe, va a la derecha; si no cabe de ninguna forma, va a la
+     * izquierda. Con {@code clip} nulo usa {@link #focusScale}.
+     */
+    static void focusScaleWithin(View view, boolean focused, float scale, View clip) {
+        if (view == null) return;
+        if (clip == null) {
+            focusScale(view, focused, scale);
+            return;
+        }
+        int[] viewLocation = new int[2];
+        int[] clipLocation = new int[2];
+        view.getLocationInWindow(viewLocation);
+        clip.getLocationInWindow(clipLocation);
+        boolean rightPivot = FocusPivot.pivotRight(viewLocation[0] - clipLocation[0],
+                view.getWidth(), clip.getWidth(), scale);
+        boolean rtl = view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        view.setPivotX(rightPivot != rtl ? view.getWidth() : 0f);
+        view.setPivotY(view.getHeight() / 2f);
+        allowOverflow(view);
+        float target = focused ? scale : 1f;
+        view.animate().scaleX(target).scaleY(target)
+                .setDuration(SCALE_MS).setInterpolator(SPRING).start();
+    }
+
+    // El texto que crece se dibuja fuera de su caja: sus contenedores no lo recortan (hasta
+    // cinco niveles, sin pasar de una lista con desplazamiento, que sí debe recortar).
+    private static void allowOverflow(View view) {
         android.view.ViewParent parent = view.getParent();
         for (int level = 0; level < 5 && parent instanceof ViewGroup; level++) {
             if (parent instanceof android.widget.ScrollView
@@ -228,9 +262,6 @@ final class Motion {
             ((ViewGroup) parent).setClipChildren(false);
             parent = parent.getParent();
         }
-        float target = focused ? scale : 1f;
-        view.animate().scaleX(target).scaleY(target)
-                .setDuration(SCALE_MS).setInterpolator(SPRING).start();
     }
 
     /** Rebote corto hacia {@code dx}/{@code dy} (en px): «no hay más hacia allá». */

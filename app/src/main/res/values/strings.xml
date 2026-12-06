@@ -215,9 +215,9 @@
     <string name="settings_status_epg">Guía de programación</string>
     <string name="settings_status_highfly">Enlaces de Highfly</string>
     <string name="settings_status_unknown">Sin datos todavía</string>
-    <string name="settings_status_channels">%1$d canales · %2$s</string>
-    <string name="settings_status_updated">Actualizada %1$s</string>
-    <string name="settings_status_links">%1$d enlaces · %2$s</string>
+    <string name="settings_status_channels">%1$d canales\n%2$s</string>
+    <string name="settings_status_updated">Actualizada\n%1$s</string>
+    <string name="settings_status_links">%1$d enlaces\n%2$s</string>
     <string name="settings_info_app_value">VibeM3U %1$s (compilación %2$d)</string>
     <string name="settings_info_device_value">%1$s %2$s · Android %3$s</string>
     <string name="settings_reminders_add_hint">Para agregar uno, mantén OK sobre un programa en la Guía.</string>

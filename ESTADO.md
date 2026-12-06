@@ -37,6 +37,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Pendiente de verificar en la TV del usuario (Hisense)
 
+- Que el menú Opciones ya no corte textos (puntos 1 a 5).
 - Nitidez de los logos con el achicado en CPU (0.6.95).
 - Que ESPN 8 y Premium se vean al píxel (0.6.96).
 - Letras iguales en los 6 HBO (0.6.94).
