@@ -194,13 +194,14 @@ abstract class MainGuide extends MainOverlays {
         if (!guideLogoRequests.add(key)) return bitmap;
         if (revalidateRow) guideLogoRevalidatedThisSession.add(key);
         if (revalidateBelow) guideLogoRevalidatedThisSession.add(belowKey);
-        // HBO se pide al mismo tamaño que el OSD: con un destino chico el cargador achica cada
-        // archivo según su ancho (hbo.png vs hbo-plus.png) y las letras quedan de distinto alto.
+        // HBO se pide a un destino donde ningún archivo se achique (miden hasta 370×206): con un
+        // destino chico el cargador remuestrea los apilados (206/194/181 filas) pero no hbo.png
+        // (110 filas), y las letras de Pop y Xtreme salen de otra fuente y ~1 px más bajas.
         int width;
         int height;
         if (LogoFit.isHboFamily(logoUri)) {
-            width = osdLogoTargetWidthPx();
-            height = osdLogoTargetHeightPx();
+            width = Math.max(osdLogoTargetWidthPx(), 400);
+            height = Math.max(osdLogoTargetHeightPx(), 220);
         } else {
             width = dpToPx(90 * LogoFit.LOGO_SCALE);
             height = dpToPx(36 * LogoFit.LOGO_SCALE);
