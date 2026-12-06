@@ -163,17 +163,19 @@ public final class ChannelLogoCache {
             int targetHeightPx
     ) throws IOException {
         String url = logoUri.toString();
-        String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx);
-        Bitmap cachedBitmap = loadCached(logoUri, targetWidthPx, targetHeightPx);
-        if (cachedBitmap != null) {
-            return new CacheLoad(cachedBitmap, true);
+        String version = cachedRenderVersion(url);
+        if (version != null) {
+            String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx, version);
+            Bitmap cachedBitmap = readRenderedBitmap(memoryKey);
+            if (cachedBitmap != null) {
+                return new CacheLoad(cachedBitmap, true);
+            }
         }
 
         Bitmap downloadedBitmap = fetchAndDecodeSingleFlight(
                 url,
                 targetWidthPx,
-                targetHeightPx,
-                memoryKey
+                targetHeightPx
         );
         return new CacheLoad(downloadedBitmap, false);
     }
@@ -189,10 +191,9 @@ public final class ChannelLogoCache {
             int targetHeightPx
     ) throws IOException {
         String url = logoUri.toString();
-        String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx);
-        String refreshKey = "refresh:" + memoryKey;
+        String refreshKey = "refresh:" + requestCacheKey(url, targetWidthPx, targetHeightPx);
         FutureTask<RefreshResult> task = new FutureTask<>(
-                () -> refreshIfChangedOnce(url, targetWidthPx, targetHeightPx, memoryKey)
+                () -> refreshIfChangedOnce(url, targetWidthPx, targetHeightPx)
         );
         FutureTask<RefreshResult> active = refreshInFlight.putIfAbsent(refreshKey, task);
         if (active != null) return awaitRefresh(active);
@@ -207,8 +208,7 @@ public final class ChannelLogoCache {
     private RefreshResult refreshIfChangedOnce(
             String url,
             int targetWidthPx,
-            int targetHeightPx,
-            String memoryKey
+            int targetHeightPx
     ) throws IOException {
         HttpResourceCache.FetchResult fetched = resourceCache.fetch(
                 url,
@@ -217,6 +217,9 @@ public final class ChannelLogoCache {
                 "image/*,*/*;q=0.8"
         );
         if (!fetched.isChanged()) {
+            String version = cachedRenderVersion(url);
+            if (version == null) version = renderVersion(fetched.getResource().getEtag(), "");
+            String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx, version);
             Bitmap current = readRenderedBitmap(memoryKey);
             if (current == null) {
                 current = decodeLogo(
@@ -243,6 +246,9 @@ public final class ChannelLogoCache {
         }
 
         resourceCache.commit(url, fetched, bytes);
+        String version = cachedRenderVersion(url);
+        if (version == null) version = renderVersion(fetched.getResource().getEtag(), "");
+        String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx, version);
         memoryCache.put(memoryKey, refreshedBitmap);
         writeRenderedBitmap(memoryKey, refreshedBitmap);
         return new RefreshResult(refreshedBitmap, fetched.isChanged());
@@ -251,7 +257,9 @@ public final class ChannelLogoCache {
     /** Returns only local data and never performs a network request. */
     public Bitmap loadCached(URI logoUri, int targetWidthPx, int targetHeightPx) {
         String url = logoUri.toString();
-        String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx);
+        String version = cachedRenderVersion(url);
+        if (version == null) return null;
+        String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx, version);
         Bitmap renderedBitmap = readRenderedBitmap(memoryKey);
         if (renderedBitmap != null) return renderedBitmap;
 
@@ -282,19 +290,19 @@ public final class ChannelLogoCache {
     private Bitmap fetchAndDecodeSingleFlight(
             String url,
             int targetWidthPx,
-            int targetHeightPx,
-            String memoryKey
+            int targetHeightPx
     ) throws IOException {
+        String fetchKey = requestCacheKey(url, targetWidthPx, targetHeightPx);
         FutureTask<Bitmap> task = new FutureTask<>(
-                () -> fetchAndDecode(url, targetWidthPx, targetHeightPx, memoryKey)
+                () -> fetchAndDecode(url, targetWidthPx, targetHeightPx)
         );
-        FutureTask<Bitmap> active = fetchInFlight.putIfAbsent(memoryKey, task);
+        FutureTask<Bitmap> active = fetchInFlight.putIfAbsent(fetchKey, task);
         if (active != null) return awaitBitmap(active);
         try {
             task.run();
             return awaitBitmap(task);
         } finally {
-            removeFetchInFlight(memoryKey, task);
+            removeFetchInFlight(fetchKey, task);
         }
     }
 
@@ -339,8 +347,7 @@ public final class ChannelLogoCache {
     private Bitmap fetchAndDecode(
             String url,
             int targetWidthPx,
-            int targetHeightPx,
-            String memoryKey
+            int targetHeightPx
     ) throws IOException {
         HttpResourceCache.FetchResult fetched = resourceCache.fetch(
                 url,
@@ -355,6 +362,9 @@ public final class ChannelLogoCache {
         }
 
         resourceCache.commit(url, fetched, bytes);
+        String version = cachedRenderVersion(url);
+        if (version == null) version = renderVersion(fetched.getResource().getEtag(), "");
+        String memoryKey = displayCacheKey(url, targetWidthPx, targetHeightPx, version);
         memoryCache.put(memoryKey, downloadedBitmap);
         writeRenderedBitmap(memoryKey, downloadedBitmap);
         return downloadedBitmap;
@@ -638,7 +648,34 @@ public final class ChannelLogoCache {
         return prefix.contains("<svg");
     }
 
-    private static String displayCacheKey(String url, int targetWidthPx, int targetHeightPx) {
+    private String cachedRenderVersion(String url) {
+        HttpResourceCache.EntryInfo info = resourceCache.entryInfo(url, MAX_LOGO_BYTES);
+        return info == null ? null : renderVersion(info.etag, info.sha256);
+    }
+
+    /**
+     * Versión del archivo crudo que identifica sus renders. Un cambio de ETag o de bytes
+     * cambia la clave del render (memoria y disco), así que ningún tamaño puede seguir
+     * mostrando el dibujo viejo cuando el archivo se actualizó.
+     */
+    static String renderVersion(String etag, String sha256) {
+        if (!AppStrings.isBlank(etag)) return "e:" + etag;
+        if (!AppStrings.isBlank(sha256)) {
+            return "h:" + sha256.substring(0, Math.min(12, sha256.length()));
+        }
+        return "";
+    }
+
+    static String displayCacheKey(
+            String url,
+            int targetWidthPx,
+            int targetHeightPx,
+            String version
+    ) {
+        return requestCacheKey(url, targetWidthPx, targetHeightPx) + "@" + version;
+    }
+
+    private static String requestCacheKey(String url, int targetWidthPx, int targetHeightPx) {
         return url + "#" + targetWidthPx + "x" + targetHeightPx;
     }
 }

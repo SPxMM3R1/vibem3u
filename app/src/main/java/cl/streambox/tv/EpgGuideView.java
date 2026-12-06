@@ -1314,10 +1314,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         drawHeight *= fit;
         int[] hboFile = LogoFit.hboRowFile(bitmap);
         if (hboFile != null) {
-            // HBO, HBO 2 y HBO Plus: letras idénticas y el sufijo aparte, alineados a la
-            // izquierda de la celda y centrados en vertical, igual que en el OSD. La escala y
-            // el ajuste se calculan con el lienzo común de las letras, no con el ancho de cada
-            // archivo, para que los tres midan lo mismo.
+            // HBO, HBO 2 y HBO Plus: letras idénticas y el sufijo aparte, centrados en la celda
+            // como un logo del ancho de las letras; el sufijo («2» o «+») sale a la derecha.
             float k = LogoFit.hboRowScale(bitmap, area, maxWidth, maxHeight);
             float hboFit = Math.min(1f, Math.min(bandHeight / (LogoFit.HBO_CANVAS_HEIGHT * k),
                     maxWidth * 1.2f / (LogoFit.HBO_CANVAS_WIDTH * k)));
@@ -1328,7 +1326,7 @@ public final class EpgGuideView extends View implements GuideSurface {
                     Math.round((hboFile[0] - LogoFit.HBO_CANVAS_WIDTH) * k));
             Bitmap shown = LogoFit.hboRowForDisplay(bitmap, letterWidth, letterHeight,
                     suffixWidth, letterHeight);
-            int left = Math.round(x);
+            int left = Math.round(x + (maxWidth - letterWidth) / 2f);
             int top = Math.round(y + (bandHeight - shown.getHeight()) / 2f);
             boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
             if (hboDark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
