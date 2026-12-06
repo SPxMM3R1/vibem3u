@@ -142,7 +142,7 @@ final class LogoFit {
         int inkColumns() {
             return familyWidth == contentWidth
                     ? contentWidth
-                    : Math.round(FAMILY_BRAND_FRACTION * familyWidth);
+                    : Math.round(brandFraction(null) * familyWidth);
         }
 
         /** Filas del bitmap (de {@code height} filas) que van sobre el corte. */
@@ -233,8 +233,20 @@ final class LogoFit {
      * todas quedan del mismo tamaño y en el mismo lugar al cambiar de canal.
      */
     static final Set<String> EXACT_FAMILIES = Set.of("espn", "tnt-sports", "eurosport");
+    /**
+     * Golden (0.7.1): los tres comparten lienzo 509×198 y la G ocupa las columnas 0–214; el
+     * texto de la derecha cambia. Se recortan al lienzo completo y la tinta se mide solo en la G.
+     */
+    static final Set<String> GOLDEN_FILES = Set.of("golden", "golden-edge", "golden-premier");
     /** Fracción izquierda del lienzo que es igual en toda la familia (la marca, sin número). */
     static final float FAMILY_BRAND_FRACTION = 0.75f;
+    /** Fracción del lienzo de Golden que es la G común (215 de 509 columnas). */
+    static final float GOLDEN_BRAND_FRACTION = 215f / 509f;
+
+    /** Fracción izquierda del lienzo que se mide para la tinta, según la familia. */
+    static float brandFraction(String family) {
+        return "golden".equals(family) ? GOLDEN_BRAND_FRACTION : FAMILY_BRAND_FRACTION;
+    }
 
     private LogoFit() {}
 
@@ -510,7 +522,9 @@ final class LogoFit {
     static String logoKey(URI logoUri) {
         if (logoUri == null) return null;
         if (isHboFamily(logoUri)) return "family:hbo";
-        if ("espn".equals(exactFamily(logoUri))) return "family:espn";
+        String family = exactFamily(logoUri);
+        if ("espn".equals(family)) return "family:espn";
+        if ("golden".equals(family)) return "family:golden";
         return logoUri.toString();
     }
 
@@ -529,6 +543,8 @@ final class LogoFit {
         String name = slash >= 0 ? path.substring(slash + 1) : path;
         int dot = name.lastIndexOf('.');
         String base = (dot > 0 ? name.substring(0, dot) : name).replaceFirst("-[0-9]+$", "");
+        // Golden, Golden Edge y Golden Premiere comparten lienzo y la G.
+        if (path.contains("golden-familia/") && GOLDEN_FILES.contains(base)) return "golden";
         // ESPN Premium comparte las letras y el lienzo de ESPN 7.
         if ("espn-premium".equals(base)) return "espn";
         return EXACT_FAMILIES.contains(base) ? base : null;
@@ -695,9 +711,10 @@ final class LogoFit {
             rows = Math.max(1, Math.round(stackedSpec.rowRows(height)));
             columns = scaleDimension(stackedSpec.inkColumns(), height, stackedSpec.fileHeight);
         } else {
+            String family = exactFamily(logoUri);
             rows = height;
-            columns = exactFamily(logoUri) != null
-                    ? Math.max(1, Math.round(width * FAMILY_BRAND_FRACTION))
+            columns = family != null
+                    ? Math.max(1, Math.round(width * brandFraction(family)))
                     : width;
         }
         return new int[] {Math.max(1, Math.min(width, columns)),
