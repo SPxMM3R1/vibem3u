@@ -123,6 +123,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   `Widget.VibeM3U.LineProgress` (`drawable/line_progress.xml`, 0.6.78): la barra estándar de
   Android trae su propio grosor y en la Hisense se veía gorda (aviso de actualización). Sin avance
   conocido es la misma línea en cian tenue, quieta.
+- **Título del programa**: usa hasta 740 dp en una sola línea; se desplaza solo si no cabe.
 - **Datos técnicos del OSD** (0.6.78, mockup «B» aprobado; sin rótulos desde la 0.6.79): dos filas
   abajo a la derecha, solo los datos: «1920 × 1080 · 30 FPS · H.264 · 4.4 Mbps» y
   «AC-3 · 5.1 · 48 kHz · 384 kbps · Español». Lo que la señal no informa no se muestra;

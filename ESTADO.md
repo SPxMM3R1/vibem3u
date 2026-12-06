@@ -41,15 +41,16 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Nitidez de los logos con el achicado en CPU (0.6.95).
 - Que ESPN 8 y Premium se vean al píxel (0.6.96).
 - Letras iguales en los 6 HBO (0.6.94).
+- Título del programa en el OSD usa hasta 740 dp; verificar en la TV.
 - Roberto reportó que tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y
   `committedSequences` de `HttpResourceCache` (512) y `TvVooDeadVersions` (256, vencidas primero),
   y se agregó `VibeM3U-Memory` (ejecutores, hilos, memoria del sistema y heap) al abrir y cada 60 s.
   Falta una sesión en la TV para leerlo; no tocar `playbackExecutor` sin esos logs.
-- Fluidez de la Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms en el emulador).
+- Fluidez de la Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms).
 - Que las barras de avance se vean finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).
-- Si los segmentos TS llegan cortados también en la TV (`VibeM3U-Playback`, «segmento TS incompleto
-  aceptado»); en el emulador pasa siempre. Pedirle al usuario que lo mire.
+- Si los segmentos TS llegan cortados en la TV (`VibeM3U-Playback`, «segmento TS incompleto
+  aceptado»); en el emulador pasa siempre. Pedir que lo mire.
 - El aviso de mejor calidad ya busca también el respaldo TvVoo cuando se ve la principal
   (Highfly o directa), no solo cuando la fuente actual es TvVoo; al aceptar se pasa al respaldo y
   si falla en 20 s vuelve a la principal. Falta verlo en la Hisense con `VibeM3U-Quality`.
