@@ -5,7 +5,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.7.0** (`versionCode` 309): en la Guía ESPN 8 muestra solo la fila «ESPN 8», sin THE OCHO; ESPN Premium sigue con PREMIUM y el OSD mantiene THE OCHO para ESPN 8.
+- **0.7.1** (`versionCode` 310): Golden, Golden Edge y Golden Premiere miden como la familia exacta «golden» (lienzo completo y tinta solo en la G, 215/509); un solo ajuste de tamaño para los tres.
 - **0.6.96** (`versionCode` 305): ESPN 8 y Premium dibujan la fila exacta de ESPN 7; el texto de abajo se carga aparte y se compone sin volver a escalar la fila.
 - **0.6.95** (`versionCode` 304): logos achicados en la CPU al tamaño exacto y dibujados 1:1; Android 12 no usa mipmaps.
 - **0.6.94** (`versionCode` 303): HBO mide como su familia (`LogoFit`).

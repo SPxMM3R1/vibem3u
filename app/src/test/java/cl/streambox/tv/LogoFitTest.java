@@ -63,6 +63,49 @@ public class LogoFitTest {
     }
 
     @Test
+    public void goldenFamilySharesCanvasAndMeasuresOnlyTheG() {
+        String base = "https://raw.githubusercontent.com/SPxMM3R1/lista-m3u/main/logos/golden-familia/";
+        java.net.URI golden = java.net.URI.create(base + "golden.png");
+        java.net.URI edge = java.net.URI.create(base + "golden-edge.png");
+        java.net.URI premier = java.net.URI.create(base + "golden-premier.png");
+        assertEquals("golden", LogoFit.exactFamily(golden));
+        assertEquals("golden", LogoFit.exactFamily(edge));
+        assertEquals("golden", LogoFit.exactFamily(premier));
+        assertNull(LogoFit.exactFamily(java.net.URI.create(
+                "https://raw.githubusercontent.com/SPxMM3R1/lista-m3u/main/logos/golden-blanco.png")));
+        assertEquals(215f / 509f, LogoFit.brandFraction("golden"), 0f);
+        assertEquals("family:golden", LogoFit.logoKey(edge));
+        assertEquals(LogoFit.logoKey(golden), LogoFit.logoKey(premier));
+
+        int width = 509;
+        int height = 198;
+        float shared = -1f;
+        for (java.net.URI uri : new java.net.URI[] {golden, edge, premier}) {
+            int[] region = LogoFit.inkRegion(width, height, uri, null);
+            assertArrayEquals(new int[] {215, height}, region);
+            int[] pixels = new int[width * height];
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    // La G (columnas 0–214) es igual en los tres; a la derecha cambia el texto.
+                    int alpha;
+                    if (x <= 214) {
+                        alpha = (x + y) % 2 == 0 ? 0xFF : 0x40;
+                    } else {
+                        alpha = uri == golden ? 0x80 : uri == edge ? 0x20 : 0xFF;
+                    }
+                    pixels[y * width + x] = alpha << 24;
+                }
+            }
+            float coverage = LogoFit.inkCoverage(pixels, width, height, region[0]);
+            if (shared < 0f) {
+                shared = coverage;
+            } else {
+                assertEquals(uri.toString(), shared, coverage, 0.0001f);
+            }
+        }
+    }
+
+    @Test
     public void familyBoundsKeepTheFaintCanvasCorners() {
         int width = 10;
         int height = 4;
