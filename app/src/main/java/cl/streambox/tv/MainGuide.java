@@ -194,8 +194,17 @@ abstract class MainGuide extends MainOverlays {
         if (!guideLogoRequests.add(key)) return bitmap;
         if (revalidateRow) guideLogoRevalidatedThisSession.add(key);
         if (revalidateBelow) guideLogoRevalidatedThisSession.add(belowKey);
-        int width = dpToPx(90 * LogoFit.LOGO_SCALE);
-        int height = dpToPx(36 * LogoFit.LOGO_SCALE);
+        // HBO se pide al mismo tamaño que el OSD: con un destino chico el cargador achica cada
+        // archivo según su ancho (hbo.png vs hbo-plus.png) y las letras quedan de distinto alto.
+        int width;
+        int height;
+        if (LogoFit.isHboFamily(logoUri)) {
+            width = osdLogoTargetWidthPx();
+            height = osdLogoTargetHeightPx();
+        } else {
+            width = dpToPx(90 * LogoFit.LOGO_SCALE);
+            height = dpToPx(36 * LogoFit.LOGO_SCALE);
+        }
         logoCacheExecutor.submit(() -> {
             android.graphics.Bitmap loaded = rowReady ? bitmap : null;
             if (loaded == null) {
