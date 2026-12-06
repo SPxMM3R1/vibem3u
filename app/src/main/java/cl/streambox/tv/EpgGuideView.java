@@ -86,6 +86,8 @@ public final class EpgGuideView extends View implements GuideSurface {
     private static final int TILE_FOCUS_BORDER = 0xD9FFFFFF;
     /** Opacidad de la fila que se asoma bajo la última completa. */
     private static final int PEEK_ALPHA = 89;
+    /** Hueco del archivo entre las letras y el texto de abajo en la Guía (no el del OSD). */
+    private static final int GUIDE_BELOW_GAP_FILE_PX = 6;
 
     private final TextPaint heroTitlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -1319,8 +1321,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         Bitmap exact = LogoFit.exactForDisplay(bitmap, width, height);
         Bitmap shown = exact;
         if (belowSpec != null && below != null && !below.isRecycled()) {
-            // Del borde de abajo de las letras al borde de la franja, menos 2 dp de aire.
-            int budget = Math.round((y + bandHeight) - (top + height) - dp(2));
+            // Del borde de abajo de las letras al borde de la franja, menos medio dp de aire.
+            int budget = Math.round((y + bandHeight) - (top + height) - dp(0.5f));
             Bitmap composite = guideComposite(exact, below, belowSpec, budget);
             if (composite != null) shown = composite;
         }
@@ -1351,7 +1353,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
         LogoFit.BelowComposite composite = LogoFit.composeBelow(
                 rowPixels, rowWidth, rowHeight, belowPixels, belowWidth, belowHeight,
-                spec.gap, spec.centerColumn, spec.align, budgetPx);
+                GUIDE_BELOW_GAP_FILE_PX, spec.centerColumn, spec.align, budgetPx);
         if (composite.width <= 0 || composite.height <= rowHeight) return null;
         Bitmap result = Bitmap.createBitmap(composite.pixels, composite.width, composite.height,
                 Bitmap.Config.ARGB_8888);
