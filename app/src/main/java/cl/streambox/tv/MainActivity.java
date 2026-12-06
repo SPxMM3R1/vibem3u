@@ -1454,6 +1454,7 @@ public final class MainActivity extends MainSelector {
         displayedLogoBelowSpec = null;
         displayedLogoIdentity = "";
         logoRevalidatedThisSession.clear();
+        guideLogoRevalidatedThisSession.clear();
         if (channelLogoCache != null) {
             channelLogoCache.clearSession();
         }

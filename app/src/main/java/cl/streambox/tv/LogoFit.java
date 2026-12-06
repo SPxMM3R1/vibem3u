@@ -170,6 +170,9 @@ final class LogoFit {
     }
     private static final Map<Bitmap, Bitmap> STACKED_COMPOSITES =
             Collections.synchronizedMap(new WeakHashMap<>());
+    /** Fila HBO (letras + sufijo) ya compuesta y en el tamaño de pantalla, por bitmap recortado. */
+    private static final Map<Bitmap, HboRender> HBO_RENDERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
     /** Dibujo ya achicado al tamaño exacto que se usará en pantalla, por bitmap recortado. */
     private static final Map<Bitmap, Bitmap> EXACT_RENDERS =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -644,6 +647,129 @@ final class LogoFit {
             int destination = (top + y) * width + left;
             for (int x = 0; x < belowW; x++) {
                 output[destination + x] = scaled[source + x];
+            }
+        }
+        return new BelowComposite(output, width, height);
+    }
+
+    /**
+     * Medidas {ancho, alto} del archivo de un HBO sin texto debajo (hbo, hbo-2, hbo-plus), o
+     * null si no es de la fila o si es apilado (familia, pop, xtreme).
+     */
+    static int[] hboRowFile(Bitmap bitmap) {
+        if (bitmap == null || STACKED_BITMAPS.get(bitmap) != null) return null;
+        return HBO_BITMAPS.get(bitmap);
+    }
+
+    /**
+     * Escala de pantalla por píxel del archivo para la fila HBO: alto de las letras dividido
+     * por el lienzo de hbo.png (110). Es la misma para hbo, hbo-2 y hbo-plus.
+     */
+    static float hboRowScale(Bitmap bitmap, float area, float maxWidth, float maxHeight) {
+        Float factor = WIDTH_FACTORS.get(bitmap);
+        Float coverage = COVERAGE.get(bitmap);
+        String key = LOGO_KEYS.get(bitmap);
+        return hboRowSize(area, maxWidth, maxHeight,
+                factor == null ? 1f : factor, coverage == null ? -1f : coverage,
+                userScale(key))[1] / HBO_CANVAS_HEIGHT;
+    }
+
+    private static final class HboRender {
+        final int letterWidth;
+        final int letterHeight;
+        final int suffixWidth;
+        final int suffixHeight;
+        final Bitmap bitmap;
+
+        HboRender(int letterWidth, int letterHeight, int suffixWidth, int suffixHeight,
+                Bitmap bitmap) {
+            this.letterWidth = letterWidth;
+            this.letterHeight = letterHeight;
+            this.suffixWidth = suffixWidth;
+            this.suffixHeight = suffixHeight;
+            this.bitmap = bitmap;
+        }
+    }
+
+    /**
+     * Fila HBO lista para dibujar 1:1: letras comunes (columnas 0–265 del archivo) escaladas
+     * a {@code letterWidth}×{@code letterHeight} y, si hay, el sufijo («2» o «+») pegado a la
+     * derecha sin espacio. Se guarda por bitmap y tamaño.
+     */
+    static Bitmap hboRowForDisplay(Bitmap bitmap, int letterWidth, int letterHeight,
+            int suffixWidth, int suffixHeight) {
+        if (bitmap == null || bitmap.isRecycled()) return bitmap;
+        synchronized (HBO_RENDERS) {
+            HboRender cached = HBO_RENDERS.get(bitmap);
+            if (cached != null && !cached.bitmap.isRecycled()
+                    && cached.letterWidth == letterWidth && cached.letterHeight == letterHeight
+                    && cached.suffixWidth == suffixWidth && cached.suffixHeight == suffixHeight) {
+                return cached.bitmap;
+            }
+        }
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] pixels = new int[width * height];
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+        BelowComposite composite = composeHboRow(pixels, width, height,
+                letterWidth, letterHeight, suffixWidth, suffixHeight);
+        if (composite.width <= 0 || composite.height <= 0) return bitmap;
+        Bitmap result = Bitmap.createBitmap(composite.pixels, composite.width, composite.height,
+                Bitmap.Config.ARGB_8888);
+        result.prepareToDraw();
+        synchronized (HBO_RENDERS) {
+            HBO_RENDERS.put(bitmap, new HboRender(letterWidth, letterHeight, suffixWidth,
+                    suffixHeight, result));
+        }
+        return result;
+    }
+
+    /**
+     * Compone la fila HBO desde los píxeles del archivo ya recortado: las letras son las
+     * columnas 0–265 y el sufijo las siguientes. Ambas partes se reescalan por separado con
+     * el mismo factor de pantalla, así las letras de HBO, HBO 2 y HBO Plus quedan idénticas.
+     */
+    static BelowComposite composeHboRow(
+            int[] source, int sourceWidth, int sourceHeight,
+            int letterWidth, int letterHeight, int suffixWidth, int suffixHeight) {
+        if (source == null || sourceWidth <= 0 || sourceHeight <= 0
+                || source.length < sourceWidth * sourceHeight
+                || letterWidth <= 0 || letterHeight <= 0) {
+            return new BelowComposite(new int[0], 0, 0);
+        }
+        int letterColumns = Math.max(1, Math.min(sourceWidth,
+                Math.round(HBO_CANVAS_WIDTH * sourceHeight / (float) HBO_CANVAS_HEIGHT)));
+        int[] letters = new int[letterColumns * sourceHeight];
+        for (int y = 0; y < sourceHeight; y++) {
+            System.arraycopy(source, y * sourceWidth, letters, y * letterColumns, letterColumns);
+        }
+        int[] scaledLetters = LogoScaler.areaDownscale(
+                letters, letterColumns, sourceHeight, letterWidth, letterHeight);
+        int suffixColumns = Math.max(0, sourceWidth - letterColumns);
+        int scaledSuffixWidth = suffixColumns > 0 ? Math.max(0, suffixWidth) : 0;
+        int[] scaledSuffix = null;
+        if (scaledSuffixWidth > 0 && suffixHeight > 0) {
+            int[] suffix = new int[suffixColumns * sourceHeight];
+            for (int y = 0; y < sourceHeight; y++) {
+                System.arraycopy(source, y * sourceWidth + letterColumns, suffix,
+                        y * suffixColumns, suffixColumns);
+            }
+            scaledSuffix = LogoScaler.areaDownscale(
+                    suffix, suffixColumns, sourceHeight, scaledSuffixWidth, suffixHeight);
+        }
+        int width = letterWidth + (scaledSuffix == null ? 0 : scaledSuffixWidth);
+        int height = Math.max(letterHeight, scaledSuffix == null ? 0 : suffixHeight);
+        int[] output = new int[width * height];
+        int letterTop = (height - letterHeight) / 2;
+        for (int y = 0; y < letterHeight; y++) {
+            System.arraycopy(scaledLetters, y * letterWidth, output,
+                    (letterTop + y) * width, letterWidth);
+        }
+        if (scaledSuffix != null) {
+            int suffixTop = (height - suffixHeight) / 2;
+            for (int y = 0; y < suffixHeight; y++) {
+                System.arraycopy(scaledSuffix, y * scaledSuffixWidth, output,
+                        (suffixTop + y) * width + letterWidth, scaledSuffixWidth);
             }
         }
         return new BelowComposite(output, width, height);
