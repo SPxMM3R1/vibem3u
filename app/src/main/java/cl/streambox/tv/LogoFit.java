@@ -63,19 +63,22 @@ final class LogoFit {
         final BelowAlign align;
         /** Columna del lienzo (512) sobre la que se centra si {@link #align} es CENTER. */
         final int centerColumn;
+        /** ¿La Guía dibuja lo de abajo? El OSD lo usa siempre ({@link #BELOW}). */
+        final boolean inGuide;
 
-        Below(String fileName, int gap, BelowAlign align, int centerColumn) {
+        Below(String fileName, int gap, BelowAlign align, int centerColumn, boolean inGuide) {
             this.fileName = fileName;
             this.gap = gap;
             this.align = align;
             this.centerColumn = centerColumn;
+            this.inGuide = inGuide;
         }
     }
 
     /** Archivos de abajo, por nombre base del logo. */
     static final Map<String, Below> BELOW = Map.of(
-            "espn-8", new Below("espn-8-abajo.png", 28, BelowAlign.LEFT, 0),
-            "espn-premium", new Below("espn-premium-abajo.png", 28, BelowAlign.CENTER, 196));
+            "espn-8", new Below("espn-8-abajo.png", 28, BelowAlign.LEFT, 0, false),
+            "espn-premium", new Below("espn-premium-abajo.png", 28, BelowAlign.CENTER, 196, true));
 
     /** Familia HBO: el lienzo de letras es el de hbo.png (266×110). */
     static final int HBO_CANVAS_WIDTH = 266;

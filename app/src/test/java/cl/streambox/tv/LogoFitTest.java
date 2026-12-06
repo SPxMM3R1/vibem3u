@@ -2,6 +2,7 @@ package cl.streambox.tv;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -175,6 +176,13 @@ public class LogoFitTest {
         assertEquals(28, below.gap);
         assertEquals(LogoFit.BelowAlign.LEFT, below.align);
         assertEquals(0, below.centerColumn);
+    }
+
+    @Test
+    public void onlyEspnPremiumShowsItsBelowTextInTheGuide() {
+        // ESPN 8 en la Guía muestra solo la fila «ESPN 8»; el OSD sigue usando THE OCHO.
+        assertFalse(LogoFit.below(java.net.URI.create("https://x/logos/espn-8.png")).inGuide);
+        assertTrue(LogoFit.below(java.net.URI.create("https://x/logos/espn-premium.png")).inGuide);
     }
 
     @Test

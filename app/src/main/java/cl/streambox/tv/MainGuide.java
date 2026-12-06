@@ -180,7 +180,10 @@ abstract class MainGuide extends MainOverlays {
                 || "https".equalsIgnoreCase(logoUri.getScheme()))) return null;
         String key = logoUri.toString();
         android.graphics.Bitmap bitmap = guideLogos.get(key);
-        URI belowUri = LogoFit.belowUri(logoUri);
+        LogoFit.Below belowSpec = LogoFit.below(logoUri);
+        // ESPN 8 en la Guía muestra solo la fila, sin THE OCHO: no se pide su archivo de abajo.
+        URI belowUri = belowSpec == null || !belowSpec.inGuide
+                ? null : LogoFit.belowUri(logoUri);
         String belowKey = belowUri == null ? null : belowUri.toString();
         boolean rowReady = bitmap != null;
         boolean belowReady = belowKey == null || guideBelowLogos.get(belowKey) != null;
@@ -235,6 +238,8 @@ abstract class MainGuide extends MainOverlays {
 
     /** Texto de abajo del logo en la Guía, si ya se cargó (lo pide {@link #guideLogo}). */
     android.graphics.Bitmap guideBelow(Channel channel) {
+        LogoFit.Below spec = LogoFit.below(channel.getLogoUri());
+        if (spec == null || !spec.inGuide) return null;
         URI belowUri = LogoFit.belowUri(channel.getLogoUri());
         return belowUri == null ? null : guideBelowLogos.get(belowUri.toString());
     }
@@ -287,7 +292,9 @@ abstract class MainGuide extends MainOverlays {
 
         @Override public LogoFit.Below logoBelowSpec(int row) {
             Channel channel = guideChannel(row);
-            return channel == null ? null : LogoFit.below(channel.getLogoUri());
+            if (channel == null) return null;
+            LogoFit.Below spec = LogoFit.below(channel.getLogoUri());
+            return spec == null || !spec.inGuide ? null : spec;
         }
 
         @Override public List<EpgProgramme> programmes(int row, long fromMillis, long toMillis) {
