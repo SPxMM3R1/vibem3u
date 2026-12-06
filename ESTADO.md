@@ -5,7 +5,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.7.2** (`versionCode` 311): HBO, HBO 2 y HBO Plus comparten las letras al píxel (sufijo aparte, alineado a la izquierda en OSD y Guía); la Guía revalida el logo por sesión (ESPN Premium ya blanco).
+- **0.7.3** (`versionCode` 312): Guía HBO Family/Pop/Xtreme con texto natural y sin filas recortadas; OSD con título de programa hasta 740 dp; Opciones sin textos cortados.
 - **0.6.96** (`versionCode` 305): ESPN 8 y Premium dibujan la fila exacta de ESPN 7; el texto de abajo se carga aparte sin volver a escalar la fila.
 - **0.6.95** (`versionCode` 304): logos achicados en la CPU al tamaño exacto y dibujados 1:1; Android 12 no usa mipmaps.
 - **0.6.94** (`versionCode` 303): HBO mide como su familia (`LogoFit`).
