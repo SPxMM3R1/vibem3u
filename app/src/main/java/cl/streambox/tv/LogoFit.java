@@ -173,6 +173,14 @@ final class LogoFit {
     /** Fila HBO (letras + sufijo) ya compuesta y en el tamaño de pantalla, por bitmap recortado. */
     private static final Map<Bitmap, HboRender> HBO_RENDERS =
             Collections.synchronizedMap(new WeakHashMap<>());
+    /**
+     * HBO apilado (Family, Pop, Xtreme) de la Guía: letras idénticas a HBO y el texto de abajo
+     * compuesto debajo, ya en el tamaño de pantalla.
+     */
+    private static final Map<Bitmap, HboStackedRender> HBO_STACKED_RENDERS =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    /** Hueco del archivo entre las letras de HBO y su texto de abajo, en la Guía. */
+    static final int HBO_STACKED_GAP_FILE_PX = 6;
     /** Dibujo ya achicado al tamaño exacto que se usará en pantalla, por bitmap recortado. */
     private static final Map<Bitmap, Bitmap> EXACT_RENDERS =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -611,11 +619,25 @@ final class LogoFit {
      * Arma el dibujo de un logo con texto aparte: copia la fila exacta sin remuestrearla y
      * agrega lo de abajo escalado con el mismo factor de pantalla por píxel de archivo
      * ({@code rowWidth / 512}), achicado si no cabe en {@code budgetPx}. El hueco no se achica.
+     * Para HBO el lienzo es de 266 columnas (ver la sobrecarga con {@code canvasColumns}).
      */
     static BelowComposite composeBelow(
             int[] row, int rowWidth, int rowHeight,
             int[] below, int belowWidth, int belowHeight,
             int gapFilePx, int centerColumn, BelowAlign align, int budgetPx) {
+        // ESPN usa un lienzo de 512 columnas; HBO, uno de 266.
+        return composeBelow(row, rowWidth, rowHeight, below, belowWidth, belowHeight,
+                gapFilePx, centerColumn, align, 512, budgetPx);
+    }
+
+    /**
+     * Como el anterior, con el ancho del lienzo del archivo ({@code canvasColumns}) para pasar
+     * de sus píxeles a los de pantalla. Con 512 da exactamente lo mismo que ESPN.
+     */
+    static BelowComposite composeBelow(
+            int[] row, int rowWidth, int rowHeight,
+            int[] below, int belowWidth, int belowHeight,
+            int gapFilePx, int centerColumn, BelowAlign align, int canvasColumns, int budgetPx) {
         if (row == null || rowWidth <= 0 || rowHeight <= 0 || row.length < rowWidth * rowHeight) {
             return new BelowComposite(new int[0], 0, 0);
         }
@@ -623,7 +645,7 @@ final class LogoFit {
                 || below.length < belowWidth * belowHeight || budgetPx <= 0) {
             return new BelowComposite(row.clone(), rowWidth, rowHeight);
         }
-        float k = rowWidth / 512f;
+        float k = canvasColumns > 0 ? rowWidth / (float) canvasColumns : rowWidth / 512f;
         float sourceToTarget = rowWidth / (float) belowWidth;
         float natural = belowHeight * sourceToTarget;
         int gapPx = Math.max(0, Math.round(gapFilePx * k));
@@ -661,6 +683,11 @@ final class LogoFit {
         return HBO_BITMAPS.get(bitmap);
     }
 
+    /** ¿El bitmap recortado es de la familia HBO (con o sin texto de abajo)? */
+    static boolean isHboBitmap(Bitmap bitmap) {
+        return bitmap != null && HBO_BITMAPS.containsKey(bitmap);
+    }
+
     /**
      * Escala de pantalla por píxel del archivo para la fila HBO: alto de las letras dividido
      * por el lienzo de hbo.png (110). Es la misma para hbo, hbo-2 y hbo-plus.
@@ -687,6 +714,20 @@ final class LogoFit {
             this.letterHeight = letterHeight;
             this.suffixWidth = suffixWidth;
             this.suffixHeight = suffixHeight;
+            this.bitmap = bitmap;
+        }
+    }
+
+    private static final class HboStackedRender {
+        final int letterWidth;
+        final int letterHeight;
+        final int budgetPx;
+        final Bitmap bitmap;
+
+        HboStackedRender(int letterWidth, int letterHeight, int budgetPx, Bitmap bitmap) {
+            this.letterWidth = letterWidth;
+            this.letterHeight = letterHeight;
+            this.budgetPx = budgetPx;
             this.bitmap = bitmap;
         }
     }
@@ -720,6 +761,43 @@ final class LogoFit {
         synchronized (HBO_RENDERS) {
             HBO_RENDERS.put(bitmap, new HboRender(letterWidth, letterHeight, suffixWidth,
                     suffixHeight, result));
+        }
+        return result;
+    }
+
+    /**
+     * HBO apilado de la Guía listo para dibujar 1:1: las letras salen exactamente iguales a
+     * las de HBO (misma escala y lugar) y el texto de abajo se agrega debajo, achicado si no
+     * cabe. Se guarda por bitmap y tamaño.
+     */
+    static Bitmap hboStackedForDisplay(Bitmap bitmap, int letterWidth, int letterHeight,
+            int budgetPx) {
+        if (bitmap == null || bitmap.isRecycled()) return bitmap;
+        Stacked spec = STACKED_BITMAPS.get(bitmap);
+        int[] file = HBO_BITMAPS.get(bitmap);
+        if (spec == null || file == null || letterWidth <= 0 || letterHeight <= 0) return bitmap;
+        synchronized (HBO_STACKED_RENDERS) {
+            HboStackedRender cached = HBO_STACKED_RENDERS.get(bitmap);
+            if (cached != null && !cached.bitmap.isRecycled()
+                    && cached.letterWidth == letterWidth && cached.letterHeight == letterHeight
+                    && cached.budgetPx == budgetPx) {
+                return cached.bitmap;
+            }
+        }
+        int width = bitmap.getWidth();
+        int height = bitmap.getHeight();
+        int[] pixels = new int[width * height];
+        bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+        BelowComposite composite = composeHboStacked(pixels, width, height, file[1],
+                spec.rowRows, spec.splitRow, letterWidth, letterHeight,
+                HBO_STACKED_GAP_FILE_PX, HBO_CANVAS_WIDTH / 2, budgetPx);
+        if (composite.width <= 0 || composite.height <= 0) return bitmap;
+        Bitmap result = Bitmap.createBitmap(composite.pixels, composite.width, composite.height,
+                Bitmap.Config.ARGB_8888);
+        result.prepareToDraw();
+        synchronized (HBO_STACKED_RENDERS) {
+            HBO_STACKED_RENDERS.put(bitmap,
+                    new HboStackedRender(letterWidth, letterHeight, budgetPx, result));
         }
         return result;
     }
@@ -773,6 +851,49 @@ final class LogoFit {
             }
         }
         return new BelowComposite(output, width, height);
+    }
+
+    /**
+     * Compone un HBO apilado (Family, Pop, Xtreme). Las letras salen de las filas 0..rowRows y
+     * las columnas del lienzo (266), es decir, lo mismo que HBO: por eso quedan idénticas. El
+     * texto de abajo va desde {@code splitRow} hasta el final, con el mismo factor por píxel
+     * del archivo, centrado bajo las letras y achicado solo si no cabe en {@code budgetPx}.
+     */
+    static BelowComposite composeHboStacked(
+            int[] source, int sourceWidth, int sourceHeight, int fileHeight,
+            int rowRows, int splitRow, int letterWidth, int letterHeight,
+            int gapFilePx, int centerColumn, int budgetPx) {
+        if (source == null || sourceWidth <= 0 || sourceHeight <= 0 || fileHeight <= 0
+                || source.length < sourceWidth * sourceHeight
+                || letterWidth <= 0 || letterHeight <= 0) {
+            return new BelowComposite(new int[0], 0, 0);
+        }
+        int letterRows = Math.max(1, Math.min(sourceHeight,
+                Math.round(rowRows * sourceHeight / (float) fileHeight)));
+        int letterColumns = Math.max(1, Math.round(
+                HBO_CANVAS_WIDTH * letterRows / (float) HBO_CANVAS_HEIGHT));
+        int[] letters = new int[letterColumns * letterRows];
+        int copyColumns = Math.min(sourceWidth, letterColumns);
+        for (int y = 0; y < letterRows; y++) {
+            System.arraycopy(source, y * sourceWidth, letters, y * letterColumns, copyColumns);
+        }
+        BelowComposite row = composeHboRow(letters, letterColumns, letterRows,
+                letterWidth, letterHeight, 0, 0);
+        if (row.width <= 0) return new BelowComposite(new int[0], 0, 0);
+        int splitRows = Math.max(0, Math.min(sourceHeight,
+                Math.round(splitRow * sourceHeight / (float) fileHeight)));
+        int belowHeight = sourceHeight - splitRows;
+        if (belowHeight <= 0) {
+            return new BelowComposite(row.pixels.clone(), row.width, row.height);
+        }
+        int[] below = new int[sourceWidth * belowHeight];
+        for (int y = 0; y < belowHeight; y++) {
+            System.arraycopy(source, (splitRows + y) * sourceWidth, below,
+                    y * sourceWidth, sourceWidth);
+        }
+        return composeBelow(row.pixels, row.width, row.height,
+                below, sourceWidth, belowHeight, gapFilePx, centerColumn, BelowAlign.CENTER,
+                HBO_CANVAS_WIDTH, budgetPx);
     }
 
     /** Factor de ancho de familia según el archivo: «…-uhd.png» → {@link #UHD_WIDTH_FACTOR}. */
