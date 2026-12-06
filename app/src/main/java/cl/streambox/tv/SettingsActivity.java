@@ -528,7 +528,7 @@ public final class SettingsActivity extends Activity {
         errorText.setVisibility(View.GONE);
     }
 
-    /** «Hardware · MediaTek» con el nombre técnico al lado, más chico y tenue; sin dato, oculta. */
+    /** «Hardware · MediaTek» y, debajo, el nombre técnico más chico y tenue; sin dato, oculta. */
     private void setDecoderCell(int cellId, int valueId, String label) {
         View cell = findViewById(cellId);
         TextView value = findViewById(valueId);
@@ -542,7 +542,7 @@ public final class SettingsActivity extends Activity {
         }
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder(text.substring(0, split));
         int start = line.length();
-        line.append("   ").append(text.substring(split + 1));
+        line.append('\n').append(text.substring(split + 1));
         line.setSpan(new android.text.style.ForegroundColorSpan(0x80FFFFFF), start, line.length(),
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         line.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, line.length(),
@@ -577,8 +577,8 @@ public final class SettingsActivity extends Activity {
             backupCell.setVisibility(backup.isEmpty() ? View.INVISIBLE : View.VISIBLE);
             setSignalText(R.id.signal_backup, backup);
         }
-        // Decodificadores (0.6.48, mockup aprobado): «Hardware · MediaTek» y, al lado en
-        // chico, el nombre técnico. Sin dato, la fila no se muestra.
+        // Decodificadores (0.6.48, mockup aprobado): «Hardware · MediaTek» y, debajo en chico,
+        // el nombre técnico. Sin dato, la fila no se muestra.
         setDecoderCell(R.id.signal_video_decoder_cell, R.id.signal_video_decoder,
                 intent.getStringExtra(EXTRA_SIGNAL_VIDEO_DECODER));
         setDecoderCell(R.id.signal_audio_decoder_cell, R.id.signal_audio_decoder,
@@ -716,6 +716,7 @@ public final class SettingsActivity extends Activity {
             String programme = safeString(intent.getStringExtra(EXTRA_PROGRAMME_TITLE));
             programmeTitle.setText(programme);
             programmeTitle.setVisibility(AppStrings.isBlank(programme) ? View.GONE : View.VISIBLE);
+            fitProgrammeTitle(programmeTitle, programme);
             currentChannelName.setVisibility(View.GONE);
         }
         if (!hasCurrentChannel) {
@@ -756,6 +757,37 @@ public final class SettingsActivity extends Activity {
         bindAudioOptions(intent);
         bindAudioSync(intent);
         updatePlaybackFirstFocus();
+    }
+
+    /**
+     * Baja el título del programa de 1 sp en 1 sp (23 → 17) hasta que quepa en la columna. Si
+     * todavía no tiene ancho, espera al primer layout; con 17 sp y sin caber queda con «…».
+     */
+    private void fitProgrammeTitle(TextView view, String programme) {
+        if (AppStrings.isBlank(programme)) return;
+        view.post(() -> fitProgrammeTitleWhenSized(view, programme));
+    }
+
+    private void fitProgrammeTitleWhenSized(TextView view, String programme) {
+        int available = view.getWidth() - view.getPaddingStart() - view.getPaddingEnd();
+        if (available <= 0) {
+            view.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override
+                public void onLayoutChange(View changed, int left, int top, int right, int bottom,
+                                           int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    if (view.getWidth() - view.getPaddingStart() - view.getPaddingEnd() <= 0) return;
+                    view.removeOnLayoutChangeListener(this);
+                    view.post(() -> fitProgrammeTitleWhenSized(view, programme));
+                }
+            });
+            return;
+        }
+        float size = 23f;
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        while (size > 17f && view.getPaint().measureText(programme) > available) {
+            size -= 1f;
+            view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        }
     }
 
     /** Fila «Audio» (0.6.11, mockup aprobado): solo en el moderno y con más de una pista. */
@@ -1109,7 +1141,8 @@ public final class SettingsActivity extends Activity {
             item.setBackgroundResource(R.drawable.focus_button);
             item.setTextColor(getColorStateList(R.color.settings_row_title));
             int side = Math.round((0) * density);
-            item.setPadding(side, 0, side, 0);
+            item.setPadding(side, Math.round(6 * density), Math.round(28 * density),
+                    Math.round(6 * density));
             // Recordatorio: anillo cian sin relleno (DISENO.md).
             android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
             ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
@@ -1122,21 +1155,21 @@ public final class SettingsActivity extends Activity {
                     getResources().getDimension(R.dimen.settings_action_text_size));
             item.setAllCaps(false);
             item.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
-            item.setSingleLine(true);
+            item.setMaxLines(3);
             item.setEllipsize(android.text.TextUtils.TruncateAt.END);
             item.setIncludeFontPadding(false);
-            item.setMinHeight(0);
-            item.setMinimumHeight(0);
-            item.setText(ReminderAlerts.when(reminder.startMillis) + "   " + reminder.title
-                    + "  ·  " + reminder.channelName);
+            item.setMinHeight(Math.round(40 * density));
+            item.setMinimumHeight(Math.round(40 * density));
+            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            item.setText(twoLine(reminder.title,
+                    ReminderAlerts.when(reminder.startMillis) + " · " + reminder.channelName));
             item.setOnClickListener(view -> {
                 ReminderAlerts.remove(this, reminder.id());
                 refreshReminderList();
             });
-            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
             android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    Math.round(36 * density));
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
             params.topMargin = Math.round((0) * density);
             params.bottomMargin = Math.round((4) * density);
             list.addView(item, params);
@@ -1485,7 +1518,19 @@ public final class SettingsActivity extends Activity {
         if (view == null || view instanceof EditText || view instanceof Switch) return;
         View target = view instanceof android.view.ViewGroup
                 ? firstTextView((android.view.ViewGroup) view) : view;
-        Motion.focusScale(target, focused, Motion.FOCUS_SCALE);
+        if (target == null) return;
+        // El pivote se decide según la columna que recorta (ScrollView), no según la pantalla:
+        // así no se cortan «Buscar actualizaciones» ni «Vincular cuenta Premium».
+        Motion.focusScaleWithin(target, focused, Motion.FOCUS_SCALE, nearestScrollView(target));
+    }
+
+    private static android.widget.ScrollView nearestScrollView(View view) {
+        android.view.ViewParent parent = view.getParent();
+        while (parent instanceof View) {
+            if (parent instanceof android.widget.ScrollView) return (android.widget.ScrollView) parent;
+            parent = parent.getParent();
+        }
+        return null;
     }
 
     /** Rebote corto cuando ◀ ▶ ▲ ▼ no tiene a dónde ir: «no hay más hacia allá». */
