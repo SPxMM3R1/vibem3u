@@ -1335,25 +1335,29 @@ public final class EpgGuideView extends View implements GuideSurface {
             return shown.getWidth();
         }
         if (LogoFit.stacked(bitmap) != null && LogoFit.isHboBitmap(bitmap)) {
-            // HBO Family, Pop y Xtreme: las letras miden y van exactamente como las de HBO;
-            // el conjunto «letras + hueco + texto» se centra en la franja y el texto usa su
-            // tamaño natural (solo se achica si no entra).
+            // HBO Family, Pop y Xtreme: el texto va siempre a su tamaño natural, con el mismo
+            // k que las letras; si «letras + hueco + texto» no entra en la franja, se achica k
+            // (letras y texto juntos) hasta que entre.
             float k = LogoFit.hboRowScale(bitmap, area, maxWidth, maxHeight);
             float hboFit = Math.min(1f, Math.min(bandHeight / (LogoFit.HBO_CANVAS_HEIGHT * k),
                     maxWidth * 1.2f / (LogoFit.HBO_CANVAS_WIDTH * k)));
             k *= hboFit;
+            LogoFit.Stacked spec = LogoFit.stacked(bitmap);
+            int[] file = LogoFit.hboFileSize(bitmap);
+            float stackRows = LogoFit.HBO_CANVAS_HEIGHT + LogoFit.HBO_STACKED_GAP_FILE_PX
+                    + (file[1] - spec.splitRow);
+            float available = bandHeight - 2f * dp(0.5f);
+            k = Math.min(k, available / stackRows);
             int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
             int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
             int left = Math.round(x + (maxWidth - letterWidth) / 2f);
-            LogoFit.Stacked spec = LogoFit.stacked(bitmap);
-            int[] file = LogoFit.hboFileSize(bitmap);
             float gapPx = Math.round(LogoFit.HBO_STACKED_GAP_FILE_PX * k);
             float belowNatural = (file[1] - spec.splitRow) * k;
             float total = letterHeight + gapPx + belowNatural;
-            int top = total <= bandHeight
-                    ? Math.round(y + (bandHeight - total) / 2f)
-                    : Math.round(y + dp(0.5f));
+            int top = Math.round(y + (bandHeight - total) / 2f);
             int budget = Math.round((y + bandHeight) - (top + letterHeight) - dp(0.5f));
+            // El redondeo no debe quitarle al texto ni un píxel de su tamaño natural.
+            if (budget < gapPx + belowNatural) budget++;
             Bitmap shown = LogoFit.hboStackedForDisplay(bitmap, letterWidth, letterHeight, budget);
             boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
             if (hboDark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
