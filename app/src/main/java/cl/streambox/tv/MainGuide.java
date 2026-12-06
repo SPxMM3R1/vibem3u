@@ -180,25 +180,28 @@ abstract class MainGuide extends MainOverlays {
                 || "https".equalsIgnoreCase(logoUri.getScheme()))) return null;
         String key = logoUri.toString();
         android.graphics.Bitmap bitmap = guideLogos.get(key);
-        if (bitmap != null || !guideLogoRequests.add(key)) return bitmap;
+        URI belowUri = LogoFit.belowUri(logoUri);
+        String belowKey = belowUri == null ? null : belowUri.toString();
+        boolean rowReady = bitmap != null;
+        boolean belowReady = belowKey == null || guideBelowLogos.get(belowKey) != null;
+        if (rowReady && belowReady) return bitmap;
+        if (!guideLogoRequests.add(key)) return bitmap;
         int width = dpToPx(90 * LogoFit.LOGO_SCALE);
         int height = dpToPx(36 * LogoFit.LOGO_SCALE);
         logoCacheExecutor.submit(() -> {
-            android.graphics.Bitmap loaded = channelLogoCache.loadCached(logoUri, width, height);
+            android.graphics.Bitmap loaded = rowReady ? bitmap : null;
             if (loaded == null) {
-                try {
-                    loaded = channelLogoCache.load(logoUri, width, height);
-                } catch (Exception ignored) {
-                    // Sin logo: la guía muestra el nombre del canal.
+                loaded = channelLogoCache.loadCached(logoUri, width, height);
+                if (loaded == null) {
+                    try {
+                        loaded = channelLogoCache.load(logoUri, width, height);
+                    } catch (Exception ignored) {
+                        // Sin logo: la guía muestra el nombre del canal.
+                    }
                 }
             }
-            LogoFit.Below belowSpec = LogoFit.below(logoUri);
-            if (loaded != null && belowSpec != null) {
-                // ESPN 8 y Premium traen el texto aparte: en la Guía se apila antes de recortar,
-                // como el archivo único que había antes de separarlo.
-                loaded = LogoFit.canvasForDisplay(loaded);
-                android.graphics.Bitmap below = null;
-                URI belowUri = LogoFit.belowUri(logoUri);
+            android.graphics.Bitmap below = null;
+            if (belowKey != null && !belowReady) {
                 try {
                     below = channelLogoCache.loadCached(belowUri, width, height);
                     if (below == null) below = channelLogoCache.load(belowUri, width, height);
@@ -206,39 +209,34 @@ abstract class MainGuide extends MainOverlays {
                     // Sin texto de abajo: se usa solo la fila.
                 }
                 below = LogoFit.canvasForDisplay(below);
-                if (below != null) {
-                    int rowWidth = loaded.getWidth();
-                    int rowHeight = loaded.getHeight();
-                    int[] rowPixels = new int[rowWidth * rowHeight];
-                    loaded.getPixels(rowPixels, 0, rowWidth, 0, 0, rowWidth, rowHeight);
-                    int belowWidth = below.getWidth();
-                    int belowHeight = below.getHeight();
-                    int[] belowPixels = new int[belowWidth * belowHeight];
-                    below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
-                    LogoFit.BelowComposite composite = LogoFit.stackForGuide(
-                            rowPixels, rowWidth, rowHeight,
-                            belowPixels, belowWidth, belowHeight, belowSpec.gap);
-                    if (composite.width > 0 && composite.height > 0) {
-                        loaded = android.graphics.Bitmap.createBitmap(composite.pixels,
-                                composite.width, composite.height,
-                                android.graphics.Bitmap.Config.ARGB_8888);
-                    }
-                }
             }
-            android.graphics.Bitmap result = LogoFit.trimForDisplay(loaded, logoUri);
+            android.graphics.Bitmap result = rowReady
+                    ? bitmap : LogoFit.trimForDisplay(loaded, logoUri);
+            android.graphics.Bitmap belowLoaded = below;
             mainHandler.post(() -> {
-                if (result == null) {
-                    guideLogoRequests.remove(key);
-                    return;
+                boolean changed = false;
+                if (!rowReady && result != null) {
+                    guideLogos.put(key, result);
+                    changed = true;
                 }
-                guideLogos.put(key, result);
-                if (isGuideVisible()) {
+                if (belowKey != null && belowLoaded != null) {
+                    guideBelowLogos.put(belowKey, belowLoaded);
+                    changed = true;
+                }
+                guideLogoRequests.remove(key);
+                if (changed && isGuideVisible()) {
                     if (guideView instanceof EpgGuideView) ((EpgGuideView) guideView).invalidateScene();
                     else guideView.invalidate();
                 }
             });
         });
-        return null;
+        return bitmap;
+    }
+
+    /** Texto de abajo del logo en la Guía, si ya se cargó (lo pide {@link #guideLogo}). */
+    android.graphics.Bitmap guideBelow(Channel channel) {
+        URI belowUri = LogoFit.belowUri(channel.getLogoUri());
+        return belowUri == null ? null : guideBelowLogos.get(belowUri.toString());
     }
 
     void closeGuide() {
@@ -280,6 +278,16 @@ abstract class MainGuide extends MainOverlays {
         @Override public android.graphics.Bitmap logo(int row) {
             Channel channel = guideChannel(row);
             return channel == null ? null : guideLogo(channel);
+        }
+
+        @Override public android.graphics.Bitmap logoBelow(int row) {
+            Channel channel = guideChannel(row);
+            return channel == null ? null : guideBelow(channel);
+        }
+
+        @Override public LogoFit.Below logoBelowSpec(int row) {
+            Channel channel = guideChannel(row);
+            return channel == null ? null : LogoFit.below(channel.getLogoUri());
         }
 
         @Override public List<EpgProgramme> programmes(int row, long fromMillis, long toMillis) {

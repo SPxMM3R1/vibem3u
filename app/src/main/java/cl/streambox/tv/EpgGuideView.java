@@ -43,6 +43,10 @@ public final class EpgGuideView extends View implements GuideSurface {
         String category(int row);
         /** Logo del canal si ya está cargado; si no, la fuente lo pide y redibuja la guía. */
         Bitmap logo(int row);
+        /** Texto de abajo del logo si ya está cargado; null si no lleva o aún no llega. */
+        Bitmap logoBelow(int row);
+        /** Texto que va aparte bajo la fila (ESPN 8/Premium); null si no lleva. */
+        LogoFit.Below logoBelowSpec(int row);
         List<EpgProgramme> programmes(int row, long fromMillis, long toMillis);
         int playingRow();
         /** True si el programa tiene un recordatorio (se dibuja un anillo cian). */
@@ -138,6 +142,9 @@ public final class EpgGuideView extends View implements GuideSurface {
     private final java.util.IdentityHashMap<EpgProgramme, String> staticRanges =
             new java.util.IdentityHashMap<>();
     private float titleLabelsGridWidth = Float.NaN;
+    /** Compuesto fila + texto de abajo ya armado, por bitmap exacto de la fila. */
+    private final java.util.IdentityHashMap<Bitmap, ComposedLogo> composedLogos =
+            new java.util.IdentityHashMap<>();
     /** Anchos de los filtros del encabezado; solo cambian al cambiar de filtro. */
     private List<String> filterWidthsKey;
     private int filterWidthsSelected = -1;
@@ -821,6 +828,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         sceneWidth = 0;
         sceneHeight = 0;
         sceneKey = Long.MIN_VALUE;
+        composedLogos.clear();
     }
 
     /** Rehace la escena cacheada (llegó un logo, cambió un recordatorio o los datos). */
@@ -1097,7 +1105,9 @@ public final class EpgGuideView extends View implements GuideSurface {
         float logoWidth = dp(60 * LogoFit.LOGO_SCALE);
         Bitmap logo = source.logo(row);
         if (logo != null) {
-            drawBitmapFit(canvas, logo, logoLeft, rowTop, rowHeight,
+            LogoFit.Below belowSpec = source.logoBelowSpec(row);
+            Bitmap below = belowSpec == null ? null : source.logoBelow(row);
+            drawBitmapFit(canvas, logo, below, belowSpec, logoLeft, rowTop, rowHeight,
                     dp(44 * LogoFit.LOGO_SCALE) * dp(15 * LogoFit.LOGO_SCALE), logoWidth,
                     dp(22 * LogoFit.LOGO_SCALE), true);
         } else {
@@ -1286,9 +1296,11 @@ public final class EpgGuideView extends View implements GuideSurface {
     /**
      * Dibuja el logo con tamaño óptico ({@link LogoFit}): la misma superficie visual para
      * todos, sin pasar {@code maxWidth}×{@code maxHeight}. Queda centrado en vertical dentro
-     * de la franja {@code y}..{@code y + bandHeight}; devuelve el ancho dibujado.
+     * de la franja {@code y}..{@code y + bandHeight}; devuelve el ancho dibujado. La fila se
+     * dibuja igual que la de ESPN 7; si hay texto aparte, se compone debajo sin tocarla.
      */
-    private float drawBitmapFit(Canvas canvas, Bitmap bitmap, float x, float y, float bandHeight,
+    private float drawBitmapFit(Canvas canvas, Bitmap bitmap, Bitmap below,
+                                LogoFit.Below belowSpec, float x, float y, float bandHeight,
                                 float area, float maxWidth, float maxHeight, boolean center) {
         if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;
         float[] size = LogoFit.opticalSize(bitmap, area, maxWidth, maxHeight);
@@ -1305,11 +1317,61 @@ public final class EpgGuideView extends View implements GuideSurface {
         int left = Math.round(drawLeft);
         int top = Math.round(drawTop);
         Bitmap exact = LogoFit.exactForDisplay(bitmap, width, height);
+        Bitmap shown = exact;
+        if (belowSpec != null && below != null && !below.isRecycled()) {
+            // Del borde de abajo de las letras al borde de la franja, menos 2 dp de aire.
+            int budget = Math.round((y + bandHeight) - (top + height) - dp(2));
+            Bitmap composite = guideComposite(exact, below, belowSpec, budget);
+            if (composite != null) shown = composite;
+        }
         boolean darkWordmark = LogoFit.isDarkMonochrome(bitmap);
         if (darkWordmark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
-        canvas.drawBitmap(exact, left, top, bitmapPaint);
+        canvas.drawBitmap(shown, left, top, bitmapPaint);
         if (darkWordmark) bitmapPaint.setColorFilter(null);
         return width;
+    }
+
+    /**
+     * Compone la fila exacta (sin remuestrearla) con el texto de abajo, como el OSD. Se guarda
+     * por bitmap de fila para no rearmarlo en cada cuadro; la fila queda en el mismo lugar.
+     */
+    private Bitmap guideComposite(Bitmap row, Bitmap below, LogoFit.Below spec, int budgetPx) {
+        ComposedLogo cached = composedLogos.get(row);
+        if (cached != null && cached.below == below && cached.spec == spec
+                && cached.budgetPx == budgetPx && !cached.bitmap.isRecycled()) {
+            return cached.bitmap;
+        }
+        int rowWidth = row.getWidth();
+        int rowHeight = row.getHeight();
+        int[] rowPixels = new int[rowWidth * rowHeight];
+        row.getPixels(rowPixels, 0, rowWidth, 0, 0, rowWidth, rowHeight);
+        int belowWidth = below.getWidth();
+        int belowHeight = below.getHeight();
+        int[] belowPixels = new int[belowWidth * belowHeight];
+        below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
+        LogoFit.BelowComposite composite = LogoFit.composeBelow(
+                rowPixels, rowWidth, rowHeight, belowPixels, belowWidth, belowHeight,
+                spec.gap, spec.centerColumn, spec.align, budgetPx);
+        if (composite.width <= 0 || composite.height <= rowHeight) return null;
+        Bitmap result = Bitmap.createBitmap(composite.pixels, composite.width, composite.height,
+                Bitmap.Config.ARGB_8888);
+        result.prepareToDraw();
+        composedLogos.put(row, new ComposedLogo(below, spec, budgetPx, result));
+        return result;
+    }
+
+    private static final class ComposedLogo {
+        final Bitmap below;
+        final LogoFit.Below spec;
+        final int budgetPx;
+        final Bitmap bitmap;
+
+        ComposedLogo(Bitmap below, LogoFit.Below spec, int budgetPx, Bitmap bitmap) {
+            this.below = below;
+            this.spec = spec;
+            this.budgetPx = budgetPx;
+            this.bitmap = bitmap;
+        }
     }
 
     private String scheduleText(EpgProgramme programme) {
