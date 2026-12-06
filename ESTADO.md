@@ -23,7 +23,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
     desde el hilo de fondo.
   - Guía: HBO Family, Pop y Xtreme usan las letras de HBO al píxel (issue #75); Pop y Xtreme
     piden el logo a un destino donde ningún archivo HBO se achica, para que no queden ~1 px
-    más bajas (issue #77). Falta verlo en la TV.
+    más bajas (issue #77); la familia HBO se recorta con umbral 0 y Xtreme conserva sus 181
+    filas. Falta verlo en la TV.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
