@@ -978,7 +978,7 @@ final class LogoFit {
         boolean family = exactFamily(logoUri) != null;
         boolean hbo = isHboFamily(logoUri);
         Stacked stackedSpec = STACKED.get(baseName(logoUri));
-        Bitmap trimmed = family ? trim(bitmap, 0) : trim(bitmap);
+        Bitmap trimmed = (family || hbo) ? trim(bitmap, 0) : trim(bitmap);
         float factor = familyWidthFactor(logoUri);
         if (trimmed != null && factor > 1f) WIDTH_FACTORS.put(trimmed, factor);
         int anchorRows = trimmed == null || stackedSpec == null

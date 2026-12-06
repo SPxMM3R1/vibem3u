@@ -9,7 +9,7 @@
 
     <LinearLayout
         android:id="@+id/osd_hero"
-        android:layout_width="500dp"
+        android:layout_width="740dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
         android:layout_marginStart="@dimen/channel_overlay_horizontal_margin"
