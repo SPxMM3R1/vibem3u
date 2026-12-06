@@ -983,6 +983,23 @@ abstract class MainOverlays extends MainPlayback {
                     Math.round((width - family[0] * fit) / 2f + stacked.contentLeft * perFileX),
                     Math.round(top));
         } else if (bitmap != null) {
+            int[] hboFile = LogoFit.hboRowFile(bitmap);
+            if (hboFile != null) {
+                // HBO, HBO 2 y HBO Plus comparten las letras: se escalan una vez con la misma
+                // k y el sufijo va aparte, pegado a la derecha. Se dibuja 1:1 alineado a la
+                // izquierda del cuadro (traslado x = 0), centrado en vertical.
+                float k = size[1] / LogoFit.HBO_CANVAS_HEIGHT;
+                int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
+                int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
+                int suffixWidth = Math.max(0,
+                        Math.round((hboFile[0] - LogoFit.HBO_CANVAS_WIDTH) * k));
+                shown = LogoFit.hboRowForDisplay(bitmap, letterWidth, letterHeight,
+                        suffixWidth, letterHeight);
+                width = Math.max(width, shown.getWidth());
+                height = Math.max(height, shown.getHeight());
+                matrix = new android.graphics.Matrix();
+                matrix.postTranslate(0f, Math.round((height - shown.getHeight()) / 2f));
+            } else {
             // El bitmap se achica en la CPU al tamaño con que FIT_CENTER lo dibujaría dentro del
             // cuadro y luego se dibuja 1:1, centrado en la vista.
             float fit = Math.min(width / (float) bitmap.getWidth(),
@@ -1023,6 +1040,7 @@ abstract class MainOverlays extends MainPlayback {
                             Math.round((width - exactWidth) / 2f),
                             Math.round((height - exactHeight) / 2f));
                 }
+            }
             }
         }
         ViewGroup.LayoutParams logoParams = channelLogo.getLayoutParams();

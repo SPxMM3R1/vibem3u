@@ -329,6 +329,8 @@ abstract class MainState extends Activity {
                 }
             };
     final Set<String> guideLogoRequests = new HashSet<>();
+    /** URLs de logo de la Guía ya revalidadas en esta sesión (como el OSD). */
+    final Set<String> guideLogoRevalidatedThisSession = new HashSet<>();
     View sourceSelectorOverlay;
     TextView sourceSelectorTitle;
     TextView sourceSelectorChannel;

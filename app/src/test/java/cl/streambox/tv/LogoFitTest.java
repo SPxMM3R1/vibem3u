@@ -303,6 +303,57 @@ public class LogoFitTest {
     }
 
     @Test
+    public void hboPlusLettersAreIdenticalToHboAndStartAtZero() {
+        int fileHeight = LogoFit.HBO_CANVAS_HEIGHT;
+        int lettersWidth = LogoFit.HBO_CANVAS_WIDTH;
+        int plusWidth = 345;
+        int suffixColumns = plusWidth - lettersWidth;
+        int[] letters = new int[lettersWidth * fileHeight];
+        for (int y = 0; y < fileHeight; y++) {
+            for (int x = 0; x < lettersWidth; x++) {
+                letters[y * lettersWidth + x] = (x + y) % 3 == 0
+                        ? 0xFFFFFFFF : 0xFF102030;
+            }
+        }
+        int[] hbo = letters.clone();
+        int[] hboPlus = new int[plusWidth * fileHeight];
+        for (int y = 0; y < fileHeight; y++) {
+            System.arraycopy(letters, y * lettersWidth, hboPlus, y * plusWidth, lettersWidth);
+            for (int x = 0; x < suffixColumns; x++) {
+                hboPlus[y * plusWidth + lettersWidth + x] = 0xFFFF0000;
+            }
+        }
+
+        for (float k : new float[] {0.22f, 0.27f, 0.35f, 0.55f}) {
+            int letterWidth = Math.round(lettersWidth * k);
+            int letterHeight = Math.round(fileHeight * k);
+            int suffixWidth = Math.round(suffixColumns * k);
+            LogoFit.BelowComposite only = LogoFit.composeHboRow(
+                    hbo, lettersWidth, fileHeight,
+                    letterWidth, letterHeight, 0, letterHeight);
+            LogoFit.BelowComposite withSuffix = LogoFit.composeHboRow(
+                    hboPlus, plusWidth, fileHeight,
+                    letterWidth, letterHeight, suffixWidth, letterHeight);
+
+            assertEquals(letterWidth, only.width);
+            assertEquals(letterHeight, only.height);
+            assertEquals(letterWidth + suffixWidth, withSuffix.width);
+            for (int y = 0; y < letterHeight; y++) {
+                for (int x = 0; x < letterWidth; x++) {
+                    assertEquals("k=" + k + " x=" + x + " y=" + y,
+                            only.pixels[y * only.width + x],
+                            withSuffix.pixels[y * withSuffix.width + x]);
+                }
+            }
+            // Las letras empiezan en x = 0; el sufijo queda a la derecha sin moverlas.
+            for (int y = 0; y < letterHeight; y++) {
+                assertEquals(only.pixels[y * only.width],
+                        withSuffix.pixels[y * withSuffix.width]);
+            }
+        }
+    }
+
+    @Test
     public void hboWithoutStoredFactorOrCoverageKeepsTheCanvasLetterHeight() {
         // opticalSize usa 1f y -1f cuando el logo HBO no tiene factor ni cobertura guardados:
         // ese camino no debe lanzar y mide las letras como el lienzo de hbo.png.

@@ -187,8 +187,13 @@ abstract class MainGuide extends MainOverlays {
         String belowKey = belowUri == null ? null : belowUri.toString();
         boolean rowReady = bitmap != null;
         boolean belowReady = belowKey == null || guideBelowLogos.get(belowKey) != null;
-        if (rowReady && belowReady) return bitmap;
+        boolean revalidateRow = !guideLogoRevalidatedThisSession.contains(key);
+        boolean revalidateBelow = belowKey != null
+                && !guideLogoRevalidatedThisSession.contains(belowKey);
+        if (rowReady && belowReady && !revalidateRow && !revalidateBelow) return bitmap;
         if (!guideLogoRequests.add(key)) return bitmap;
+        if (revalidateRow) guideLogoRevalidatedThisSession.add(key);
+        if (revalidateBelow) guideLogoRevalidatedThisSession.add(belowKey);
         int width = dpToPx(90 * LogoFit.LOGO_SCALE);
         int height = dpToPx(36 * LogoFit.LOGO_SCALE);
         logoCacheExecutor.submit(() -> {
@@ -232,6 +237,57 @@ abstract class MainGuide extends MainOverlays {
                     else guideView.invalidate();
                 }
             });
+            // Primera vez por sesión: el OSD pudo haber bajado un logo nuevo, pero el render
+            // guardado para la Guía (otro tamaño) sigue viejo. Se revalida sin ocultar lo que
+            // ya se mostró; sin red queda lo que había.
+            if (revalidateRow) {
+                try {
+                    ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
+                            logoUri, width, height);
+                    if (refreshed.isChanged()) {
+                        android.graphics.Bitmap fresh = LogoFit.trimForDisplay(
+                                refreshed.getBitmap(), logoUri);
+                        if (fresh != null) {
+                            mainHandler.post(() -> {
+                                guideLogos.put(key, fresh);
+                                if (isGuideVisible()) {
+                                    if (guideView instanceof EpgGuideView) {
+                                        ((EpgGuideView) guideView).invalidateScene();
+                                    } else {
+                                        guideView.invalidate();
+                                    }
+                                }
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // Sin red se conserva el logo en caché.
+                }
+            }
+            if (revalidateBelow && belowReady && belowUri != null) {
+                try {
+                    ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
+                            belowUri, width, height);
+                    if (refreshed.isChanged()) {
+                        android.graphics.Bitmap fresh = LogoFit.canvasForDisplay(
+                                refreshed.getBitmap());
+                        if (fresh != null) {
+                            mainHandler.post(() -> {
+                                guideBelowLogos.put(belowKey, fresh);
+                                if (isGuideVisible()) {
+                                    if (guideView instanceof EpgGuideView) {
+                                        ((EpgGuideView) guideView).invalidateScene();
+                                    } else {
+                                        guideView.invalidate();
+                                    }
+                                }
+                            });
+                        }
+                    }
+                } catch (Exception ignored) {
+                    // Sin red se conserva el texto de abajo en caché.
+                }
+            }
         });
         return bitmap;
     }
