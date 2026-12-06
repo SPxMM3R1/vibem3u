@@ -328,6 +328,38 @@ public class LogoFitTest {
     }
 
     @Test
+    public void guideUsesItsOwnSixPixelGapAndTheTextKeepsTwelvePixels() {
+        int rowWidth = 137;
+        int rowHeight = 26;
+        int belowWidth = 512;
+        int belowHeight = 75;
+        int[] row = new int[rowWidth * rowHeight];
+        java.util.Arrays.fill(row, 0xFF112233);
+        int[] below = new int[belowWidth * belowHeight];
+        java.util.Arrays.fill(below, 0xFFFF0000);
+
+        LogoFit.Below spec = LogoFit.BELOW.get("espn-8");
+        LogoFit.BelowComposite composite = LogoFit.composeBelow(
+                row, rowWidth, rowHeight, below, belowWidth, belowHeight,
+                6, spec.centerColumn, spec.align, 16);
+
+        int gap = Math.round(6 * rowWidth / 512f);
+        int textTop = rowHeight + gap;
+        // La fila de letras no se mueve ni cambia de tamaño.
+        for (int y = 0; y < rowHeight; y++) {
+            for (int x = 0; x < rowWidth; x++) {
+                assertEquals("fila y=" + y, row[y * rowWidth + x],
+                        composite.pixels[y * composite.width + x]);
+            }
+        }
+        // El texto empieza en la fila 26 + round(6*137/512), no en la del hueco del OSD.
+        assertEquals(0, composite.pixels[rowHeight * composite.width]);
+        assertEquals(0xFFFF0000, composite.pixels[textTop * composite.width]);
+        // Y mide al menos 12 px de alto.
+        assertTrue(composite.height - textTop >= 12);
+    }
+
+    @Test
     public void stackedBelowTextIsCenteredOnlyWhereTheLettersNeedIt() {
         LogoFit.Stacked family = LogoFit.STACKED.get("hbo-family");
         assertEquals(LogoFit.BelowAlign.CENTER, family.belowAlign);
