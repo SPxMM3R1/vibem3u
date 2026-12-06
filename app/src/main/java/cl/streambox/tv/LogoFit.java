@@ -688,6 +688,11 @@ final class LogoFit {
         return bitmap != null && HBO_BITMAPS.containsKey(bitmap);
     }
 
+    /** Medidas {ancho, alto} del archivo de cualquier HBO, o null si no es de la familia. */
+    static int[] hboFileSize(Bitmap bitmap) {
+        return bitmap == null ? null : HBO_BITMAPS.get(bitmap);
+    }
+
     /**
      * Escala de pantalla por píxel del archivo para la fila HBO: alto de las letras dividido
      * por el lienzo de hbo.png (110). Es la misma para hbo, hbo-2 y hbo-plus.

@@ -1336,7 +1336,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         }
         if (LogoFit.stacked(bitmap) != null && LogoFit.isHboBitmap(bitmap)) {
             // HBO Family, Pop y Xtreme: las letras miden y van exactamente como las de HBO;
-            // el texto de abajo solo se agrega debajo, sin mover ni achicar las letras.
+            // el conjunto «letras + hueco + texto» se centra en la franja y el texto usa su
+            // tamaño natural (solo se achica si no entra).
             float k = LogoFit.hboRowScale(bitmap, area, maxWidth, maxHeight);
             float hboFit = Math.min(1f, Math.min(bandHeight / (LogoFit.HBO_CANVAS_HEIGHT * k),
                     maxWidth * 1.2f / (LogoFit.HBO_CANVAS_WIDTH * k)));
@@ -1344,7 +1345,14 @@ public final class EpgGuideView extends View implements GuideSurface {
             int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
             int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
             int left = Math.round(x + (maxWidth - letterWidth) / 2f);
-            int top = Math.round(y + (bandHeight - letterHeight) / 2f);
+            LogoFit.Stacked spec = LogoFit.stacked(bitmap);
+            int[] file = LogoFit.hboFileSize(bitmap);
+            float gapPx = Math.round(LogoFit.HBO_STACKED_GAP_FILE_PX * k);
+            float belowNatural = (file[1] - spec.splitRow) * k;
+            float total = letterHeight + gapPx + belowNatural;
+            int top = total <= bandHeight
+                    ? Math.round(y + (bandHeight - total) / 2f)
+                    : Math.round(y + dp(0.5f));
             int budget = Math.round((y + bandHeight) - (top + letterHeight) - dp(0.5f));
             Bitmap shown = LogoFit.hboStackedForDisplay(bitmap, letterWidth, letterHeight, budget);
             boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
