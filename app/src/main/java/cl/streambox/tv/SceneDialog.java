@@ -76,9 +76,9 @@ final class SceneDialog {
     /** Negrita en la acción con foco (Button); el resto de los textos no cambia. */
     static void setBold(View view, boolean bold) {
         if (!(view instanceof android.widget.Button)) return;
-        ((android.widget.Button) view).setTypeface(android.graphics.Typeface.create(
-                android.graphics.Typeface.DEFAULT, bold ? android.graphics.Typeface.BOLD
-                        : android.graphics.Typeface.NORMAL));
+        ((android.widget.Button) view).setTypeface(bold
+                ? AppFonts.bold(view.getContext())
+                : AppFonts.regular(view.getContext()));
     }
 
     /** Lo mismo para acciones fuera de una escena (aviso de calidad). */

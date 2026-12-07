@@ -5,9 +5,9 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
-- **0.7.3** (`versionCode` 312): Guía HBO Family/Pop/Xtreme con texto natural y sin filas recortadas; OSD con título de programa hasta 740 dp; Opciones sin textos cortados.
-- **0.6.96** (`versionCode` 305): ESPN 8 y Premium dibujan la fila exacta de ESPN 7; el texto de abajo se carga aparte sin volver a escalar la fila.
-- **0.6.95** (`versionCode` 304): logos achicados en la CPU al tamaño exacto y dibujados 1:1; Android 12 no usa mipmaps.
+- **0.7.3** (`versionCode` 312): Guía HBO con texto natural; OSD con título hasta 740 dp; Opciones sin textos cortados.
+- **0.6.96** (`versionCode` 305): ESPN 8 y Premium dibujan la fila exacta de ESPN 7; el texto de abajo se carga aparte sin escalar la fila.
+- **0.6.95** (`versionCode` 304): logos achicados en CPU al tamaño exacto y 1:1; Android 12 no usa mipmaps.
 - **0.6.94** (`versionCode` 303): HBO mide como su familia (`LogoFit`).
 - **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa (PR #55). Sin prueba con Vavoo real.
 - **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano y telemetría de memoria (issues #45, #42 y #43). Pendiente: probarlo con canales reales y en la Hisense.
@@ -23,6 +23,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   - Selector de fuentes: «AC3» cuando alguna pista de la señal es AC3/E-AC3 (`ac3` de `backups.json`).
   - Guía: HBO Family, Pop y Xtreme van con la proporción oficial: el texto a su tamaño natural;
     las letras se achican si no entra (issues #75, #77 y #79). Xtreme conserva sus 181 filas.
+  - Toda la app usa la Roboto 3 incluida (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 

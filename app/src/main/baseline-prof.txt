@@ -8,6 +8,7 @@
 # La app
 HSPLcl/streambox/tv/**;->**(**)**
 Lcl/streambox/tv/**;
+Lcl/streambox/tv/AppFonts;
 
 # Reproductor (Media3/ExoPlayer: núcleo, HLS, DASH, OkHttp y vista)
 HSPLandroidx/media3/common/**;->**(**)**
