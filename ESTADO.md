@@ -66,5 +66,5 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Automatización
 
-- OpenCode Go (`.github/workflows/opencode.yml`, `deepseek-v4.1-flash`). Falta: GitHub App y
-  secreto `OPENCODE_API_KEY`, ambos los hace el usuario.
+- OpenCode Go (`.github/workflows/opencode.yml`, `deepseek-v4.1-flash`): `/opencode` en un issue.
+  Instala OpenCode con el token (la acción oficial moría por el límite de la API).

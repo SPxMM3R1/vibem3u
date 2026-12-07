@@ -32,11 +32,31 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      # 2026-12-07: la acción anomalyco/opencode/github pide la versión a la API de GitHub sin
+      # token y con pipefail; si la API limita al runner (60 consultas/h por IP) el job muere en
+      # «Get opencode version». Se hacen aquí los mismos pasos, pero consultando con el token.
+      - name: Instalar OpenCode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=""
+          for attempt in 1 2 3; do
+            version=$(gh api repos/anomalyco/opencode/releases/latest --jq .tag_name 2>/dev/null || true)
+            [ -n "$version" ] && break
+            sleep 10
+          done
+          if [ -n "$version" ]; then
+            curl -fsSL https://opencode.ai/install | bash -s -- --version "${version#v}"
+          else
+            curl -fsSL https://opencode.ai/install | bash
+          fi
+          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
+
       - name: Ejecutar OpenCode
-        uses: anomalyco/opencode/github@latest
+        run: opencode github run
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-        with:
           # Modelo de OpenCode Go (DeepSeek V4.1 Flash). Requiere que la privacidad del espacio de
           # trabajo esté en «Global» (Regions) en https://opencode.ai/console
-          model: opencode-go/deepseek-v4.1-flash
+          MODEL: opencode-go/deepseek-v4.1-flash
+          USE_GITHUB_TOKEN: "false"
