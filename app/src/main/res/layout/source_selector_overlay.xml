@@ -56,7 +56,7 @@
             android:letterSpacing="0.2"
             android:maxLines="1"
             android:textAllCaps="true"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/roboto_medium"
             android:textColor="#9EFFFFFF"
             android:textSize="9.5sp" />
 
@@ -89,7 +89,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="13dp"
                 android:ellipsize="end"
-                android:fontFamily="sans-serif-light"
+                android:fontFamily="@font/roboto_light"
                 android:maxLines="1"
                 android:shadowColor="#73000000"
                 android:shadowRadius="6"
@@ -146,7 +146,7 @@
             android:layout_marginTop="10dp"
             android:background="@drawable/scene_button"
             android:focusable="true"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/roboto_medium"
             android:includeFontPadding="false"
             android:minHeight="0dp"
             android:minWidth="0dp"

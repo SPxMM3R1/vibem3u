@@ -205,7 +205,7 @@ abstract class MainSelector extends MainGuide {
         label.setText(text.toUpperCase(java.util.Locale.ROOT));
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_LABEL_SP);
         label.setLetterSpacing(0.2f);
-        label.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        label.setTypeface(AppFonts.medium(this));
         label.setTextColor(0x73FFFFFF);
         label.setIncludeFontPadding(false);
         return label;
@@ -752,7 +752,7 @@ abstract class MainSelector extends MainGuide {
         TextView tag = new TextView(this);
         tag.setText(pulseNumber(position));
         tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
-        tag.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        tag.setTypeface(AppFonts.medium(this));
         tag.setTextColor(0xFFFFFFFF);
         tag.setFontFeatureSettings("tnum");
         tag.setIncludeFontPadding(false);
@@ -799,7 +799,7 @@ abstract class MainSelector extends MainGuide {
         pulseEyebrow = new TextView(this);
         pulseEyebrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
         pulseEyebrow.setLetterSpacing(0.24f);
-        pulseEyebrow.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        pulseEyebrow.setTypeface(AppFonts.medium(this));
         pulseEyebrow.setTextColor(0x73FFFFFF);
         pulseEyebrow.setIncludeFontPadding(false);
         pulseQualityLine = new TextView(this);

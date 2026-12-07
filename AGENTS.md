@@ -125,6 +125,8 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   prepara los del anterior y el siguiente solo desde la caché local (nunca red).
 - Perfil de arranque: `app/src/main/baseline-prof.txt` (reglas por paquete) lo instala
   `profileinstaller`. Una librería nueva que se use al abrir o zapear suma su paquete ahí.
+- Fuente: Roboto 3 incluida (`@font/roboto`, `_medium`, `_light`; en código `AppFonts`); nunca
+  `sans-serif*` ni `Typeface.DEFAULT`. Se regenera con `tools/fonts/build-roboto.sh`.
 - Textos dentro de filas enfocables: color con estado (`ColorStateList`), no colores fijos.
 - `Motion.run` pone capa de hardware solo a vistas de hasta ¼ de la pantalla mientras animan; una
   capa casi de pantalla completa empeora la Hisense. Medir fluidez en la TV con la variante

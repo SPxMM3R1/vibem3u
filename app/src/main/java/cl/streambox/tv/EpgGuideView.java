@@ -116,9 +116,9 @@ public final class EpgGuideView extends View implements GuideSurface {
     /** drawTile dibuja solo el fondo del bloque (el hueco del bloque con foco). */
     private boolean tileBodyOnly;
     private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Typeface bold = Typeface.create(Typeface.DEFAULT, Typeface.BOLD);
-    private final Typeface regular = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL);
-    private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+    private final Typeface bold;
+    private final Typeface regular;
+    private final Typeface medium;
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
     private final SimpleDateFormat dayFormat = new SimpleDateFormat("EEEE d", Locale.forLanguageTag("es-CL"));
     private final SimpleDateFormat dayKeyFormat = new SimpleDateFormat("yyyyMMdd", Locale.ROOT);
@@ -161,6 +161,12 @@ public final class EpgGuideView extends View implements GuideSurface {
 
     public EpgGuideView(Context context, AttributeSet attrs) {
         super(context, attrs);
+        regular = AppFonts.regular(context);
+        medium = AppFonts.medium(context);
+        bold = AppFonts.bold(context);
+        textPaint.setTypeface(regular);
+        smallPaint.setTypeface(regular);
+        descriptionPaint.setTypeface(regular);
         heroTitlePaint.setTypeface(bold);
         heroTitlePaint.setColor(WHITE);
         heroTitlePaint.setLetterSpacing(-0.015f);
