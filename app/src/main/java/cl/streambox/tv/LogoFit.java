@@ -424,6 +424,20 @@ final class LogoFit {
         return Math.min(1f, budget / natural);
     }
 
+    /**
+     * Escala de lo de abajo de un logo apilado: los HBO apilados (Family, Pop, Xtreme) van a
+     * tamaño oficial (1); el resto se achica si no cabe.
+     */
+    static float stackedBelowScale(boolean hboStacked, float natural, float budget) {
+        return hboStacked ? 1f : belowScale(natural, budget);
+    }
+
+    /** Cuánto baja la línea «027 · …» para dejar libre el texto de abajo de un HBO apilado. */
+    static int hboStackedEyebrowShift(float fixedGap, float natural, float budget) {
+        float overflow = fixedGap + natural - budget;
+        return overflow > 0f ? (int) Math.ceil(overflow) : 0;
+    }
+
     /** Filas de lo de abajo ya achicado; al menos 1 si queda algo. */
     static int belowRows(int height, int anchorRows, float scale) {
         if (anchorRows <= 0 || anchorRows >= height || !(scale > 0f)) return 0;
