@@ -9,7 +9,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - **0.6.96** (`versionCode` 305): ESPN 8 y Premium dibujan la fila exacta de ESPN 7; el texto de abajo se carga aparte sin volver a escalar la fila.
 - **0.6.95** (`versionCode` 304): logos achicados en la CPU al tamaño exacto y dibujados 1:1; Android 12 no usa mipmaps.
 - **0.6.94** (`versionCode` 303): HBO mide como su familia (`LogoFit`).
-- **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa (PR #55); 0.6.92 dejó de rendirse por búfer bajo (PR #49). Sin prueba con Vavoo real.
+- **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa (PR #55). Sin prueba con Vavoo real.
 - **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano y telemetría de memoria (issues #45, #42 y #43). Pendiente: probarlo con canales reales y en la Hisense.
 - Contenido reciente que conviene conocer:
   - 0.6.85: perfil de arranque (`baseline-prof.txt`); Vavoo reutiliza la lista de la prueba
@@ -23,7 +23,6 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   - Selector de fuentes: «AC3» cuando alguna pista de la señal es AC3/E-AC3 (`ac3` de `backups.json`).
   - Guía: HBO Family, Pop y Xtreme van con la proporción oficial: el texto a su tamaño natural;
     las letras se achican si no entra (issues #75, #77 y #79). Xtreme conserva sus 181 filas.
-    Falta verlo en la TV.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
@@ -40,6 +39,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Que Opciones no corte textos (puntos 1 a 5) y el título del OSD llegue a 740 dp.
 - Nitidez de los logos con el achicado en CPU (0.6.95).
 - Que ESPN 8 y Premium se vean al píxel (0.6.96).
+- Texto de abajo de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).
 - Roberto: tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y
   `committedSequences` de `HttpResourceCache` (512) y `TvVooDeadVersions` (256, vencidas primero),

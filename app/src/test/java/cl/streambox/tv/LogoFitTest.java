@@ -247,6 +247,21 @@ public class LogoFitTest {
     }
 
     @Test
+    public void stackedHboTextKeepsItsOfficialSize() {
+        // Los HBO apilados no se achican aunque el hueco sea chico; el resto, sí.
+        assertEquals(1f, LogoFit.stackedBelowScale(true, 40f, 5f), 0.0001f);
+        assertEquals(0.125f, LogoFit.stackedBelowScale(false, 40f, 5f), 0.0001f);
+    }
+
+    @Test
+    public void stackedHboEyebrowShiftOnlyCoversTheOverflow() {
+        assertEquals(0, LogoFit.hboStackedEyebrowShift(4f, 10f, 20f));
+        assertEquals(0, LogoFit.hboStackedEyebrowShift(4f, 16f, 20f));
+        // El texto oficial se pasa por 9,4 px: la línea baja 10 px (ceil).
+        assertEquals(10, LogoFit.hboStackedEyebrowShift(4f, 25.4f, 20f));
+    }
+
+    @Test
     public void baseNameIgnoresFolderAndExtension() {
         assertEquals("espn-8", LogoFit.baseName(java.net.URI.create("https://x/logos/ESPN-8.png")));
         assertEquals("espn-7", LogoFit.baseName(java.net.URI.create("logos/espn-7.png")));

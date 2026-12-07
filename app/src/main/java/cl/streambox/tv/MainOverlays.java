@@ -938,6 +938,7 @@ abstract class MainOverlays extends MainPlayback {
                 dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP));
         android.graphics.Bitmap shown = bitmap;
         android.graphics.Matrix matrix = null;
+        int eyebrowShiftPx = 0;
         LogoFit.Stacked stacked = LogoFit.stacked(bitmap);
         if (stacked != null) {
             // Apilados HBO: el cuadro mide exactamente lo que el del logo de su familia
@@ -973,8 +974,15 @@ abstract class MainOverlays extends MainPlayback {
             // Entre las letras y el corte el hueco queda igual; lo que se achica es lo de abajo.
             float fixedGap = (splitRows - stacked.rowRows(bitmap.getHeight())) * scale;
             float natural = (bitmap.getHeight() - splitRows) * scale;
+            // Los HBO apilados muestran su texto a tamaño oficial (escala 1); el resto se achica
+            // si no cabe en el hueco.
+            boolean hboStacked = LogoFit.isHboBitmap(bitmap);
             shown = LogoFit.stackedComposite(bitmap, splitRows,
-                    LogoFit.belowScale(natural, budget - fixedGap));
+                    LogoFit.stackedBelowScale(hboStacked, natural, budget - fixedGap));
+            if (hboStacked) {
+                // Si el texto oficial no cabe, la línea «027 · …» baja para no encimarse.
+                eyebrowShiftPx = Math.max(0, LogoFit.hboStackedEyebrowShift(fixedGap, natural, budget));
+            }
             int scaledWidth = Math.max(1, Math.round(shown.getWidth() * scaleX));
             int scaledHeight = Math.max(1, Math.round(shown.getHeight() * scaleY));
             shown = LogoScaler.toSize(shown, scaledWidth, scaledHeight);
@@ -1058,6 +1066,19 @@ abstract class MainOverlays extends MainPlayback {
                 || ((android.graphics.drawable.BitmapDrawable) current).getBitmap() != shown) {
             channelLogo.setImageBitmap(shown);
         }
+        setOsdEyebrowTopMargin(eyebrowShiftPx);
+    }
+
+    /** Baja la línea «027 · …» lo justo para dejar libre el texto de abajo de un HBO apilado. */
+    void setOsdEyebrowTopMargin(int shiftPx) {
+        if (osdEyebrow == null) return;
+        ViewGroup.LayoutParams params = osdEyebrow.getLayoutParams();
+        if (!(params instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+        int topMargin = dpToPx(OSD_EYEBROW_MARGIN_TOP_DP) + Math.max(0, shiftPx);
+        if (margins.topMargin == topMargin) return;
+        margins.topMargin = topMargin;
+        osdEyebrow.setLayoutParams(margins);
     }
 
     // ---------------------------------------------------------------------------------
