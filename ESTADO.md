@@ -20,6 +20,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
     el cuadro del canal nuevo se dibuja antes de guardar la fuente y los logos suben a la GPU
     desde el hilo de fondo.
+  - Selector de fuentes: «AC3» cuando alguna pista de la señal es AC3/E-AC3 (`ac3` de `backups.json`).
   - Guía: HBO Family, Pop y Xtreme van con la proporción oficial: el texto a su tamaño natural;
     las letras se achican si no entra (issues #75, #77 y #79). Xtreme conserva sus 181 filas.
     Falta verlo en la TV.

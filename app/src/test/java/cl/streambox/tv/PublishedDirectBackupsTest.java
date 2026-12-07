@@ -75,6 +75,21 @@ public final class PublishedDirectBackupsTest {
     }
 
     @Test
+    public void qualityCarriesAc3FlagFromBackupsJson() {
+        PublishedDirectBackups.update("{\"schema\":1,\"channels\":{\"0104\":{"
+                + "\"principal_quality\":{\"height\":1080,\"kbps\":4000,\"ok\":true,\"ac3\":true},"
+                + "\"backups\":[{\"tvg_id\":\"PublicDirect.ccc\",\"display_name\":\"TVN 2\","
+                + "\"url\":\"https://example.test/c.m3u8\","
+                + "\"quality\":{\"height\":720,\"kbps\":2000,\"ok\":true}}]}}}");
+
+        PublishedDirectBackups.Quality principal = PublishedDirectBackups.qualityFor("0104");
+        assertTrue(principal != null && principal.ac3);
+        PublishedDirectBackups.Quality backup = PublishedDirectBackups.qualityFor("PublicDirect.ccc");
+        assertTrue(backup != null && !backup.ac3);
+        PublishedDirectBackups.update(null);
+    }
+
+    @Test
     public void publishedBackupsReachTheChannelPlaybackOrder() throws Exception {
         PublishedDirectBackups.update(DOCUMENT);
         PublishedPlaybackCatalog catalog = PublishedPlaybackCatalog.parse(
