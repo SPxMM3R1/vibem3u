@@ -49,18 +49,25 @@ final class PublishedDirectBackups {
         final boolean daily;
         /** Códec declarado o leído del SPS («h264», «hevc», …); vacío si no se sabe. */
         final String codec;
+        /** Alguna pista de audio es AC3 o E-AC3 (backups.json, campo «ac3»). */
+        final boolean ac3;
 
         Quality(int height, int kbps, float fps, boolean ok, boolean live) {
-            this(height, kbps, fps, ok, live, false, false, false, false, "");
+            this(height, kbps, fps, ok, live, false, false, false, false, "", false);
         }
 
         Quality(int height, int kbps, float fps, boolean ok, boolean live, boolean interlaced,
                 boolean scanKnown) {
-            this(height, kbps, fps, ok, live, interlaced, scanKnown, false, false, "");
+            this(height, kbps, fps, ok, live, interlaced, scanKnown, false, false, "", false);
         }
 
         Quality(int height, int kbps, float fps, boolean ok, boolean live, boolean interlaced,
                 boolean scanKnown, boolean declared, boolean daily, String codec) {
+            this(height, kbps, fps, ok, live, interlaced, scanKnown, declared, daily, codec, false);
+        }
+
+        Quality(int height, int kbps, float fps, boolean ok, boolean live, boolean interlaced,
+                boolean scanKnown, boolean declared, boolean daily, String codec, boolean ac3) {
             this.height = height;
             this.kbps = kbps;
             this.fps = fps;
@@ -71,6 +78,7 @@ final class PublishedDirectBackups {
             this.declared = declared;
             this.daily = daily || !live;
             this.codec = codec == null ? "" : codec;
+            this.ac3 = ac3;
         }
     }
 
@@ -123,8 +131,10 @@ final class PublishedDirectBackups {
         int height = Math.max(0, Math.min(8640, value.optInt("height", 0)));
         int kbps = Math.max(0, Math.min(200_000, value.optInt("kbps", 0)));
         float fps = (float) Math.max(0d, Math.min(240d, value.optDouble("fps", 0d)));
+        boolean ac3 = value.optBoolean("ac3", false);
         return new Quality(height, kbps, fps, value.optBoolean("ok", false) && height > 0, false,
-                value.optBoolean("interlaced", false), value.has("interlaced"));
+                value.optBoolean("interlaced", false), value.has("interlaced"), false, true, "",
+                ac3);
     }
 
     /** Copias de respaldo del canal de Lista 1 con ese tvg-id, en orden; vacía si no tiene. */

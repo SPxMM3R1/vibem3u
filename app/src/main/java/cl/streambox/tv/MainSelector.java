@@ -459,7 +459,8 @@ abstract class MainSelector extends MainGuide {
                 base.height > 0 ? base.scanKnown : daily.scanKnown,
                 base.declared,
                 missingKbps,
-                AppStrings.isBlank(base.codec) ? daily.codec : base.codec
+                AppStrings.isBlank(base.codec) ? daily.codec : base.codec,
+                base.ac3 || daily.ac3
         );
     }
 
@@ -838,6 +839,12 @@ abstract class MainSelector extends MainGuide {
             if (quality.kbps > 0) parts.add(formatBitrate(quality.kbps * 1000L));
             if (quality.fps > 0) parts.add(fpsText(quality.fps, quality.interlaced) + " fps");
             if (!AppStrings.isBlank(quality.codec)) parts.add(DirectPulse.codecLabel(quality.codec));
+            boolean ac3 = quality.ac3;
+            if (!ac3 && quality.live) {
+                PublishedDirectBackups.Quality daily = pulseQuality.get(item.variant);
+                ac3 = daily != null && daily.ac3;
+            }
+            if (ac3) parts.add("AC3");
             if (quality.declared) parts.add(getString(R.string.source_selector_pulse_declared));
             else if (quality.daily) parts.add(getString(R.string.source_selector_pulse_daily));
             if (!quality.ok) parts.add(getString(R.string.source_selector_pulse_no_signal_now));
