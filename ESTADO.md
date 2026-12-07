@@ -68,4 +68,5 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 ## Automatización
 
 - OpenCode Go (`.github/workflows/opencode.yml`, `deepseek-v4.1-flash`): `/opencode` en un issue.
-  Instala OpenCode con el token (la acción oficial moría por el límite de la API).
+  Instala la última OpenCode 1.x con el token (la acción oficial moría por el límite de la API;
+  la 2 no la instala el instalador v1).
