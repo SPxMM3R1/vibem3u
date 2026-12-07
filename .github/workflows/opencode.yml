@@ -35,21 +35,25 @@ jobs:
       # 2026-12-07: la acción anomalyco/opencode/github pide la versión a la API de GitHub sin
       # token y con pipefail; si la API limita al runner (60 consultas/h por IP) el job muere en
       # «Get opencode version». Se hacen aquí los mismos pasos, pero consultando con el token.
+      # Se fija la última 1.x: desde OpenCode 2.4.5 el instalador v1 no instala la 2 y
+      # `opencode github run` es de la 1 (pasar a la 2 es un cambio aparte).
       - name: Instalar OpenCode
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=""
           for attempt in 1 2 3; do
-            version=$(gh api repos/anomalyco/opencode/releases/latest --jq .tag_name 2>/dev/null || true)
+            version=$(gh api "repos/anomalyco/opencode/releases?per_page=100" \
+              --jq '[.[] | select(.prerelease | not) | .tag_name | select(test("^v?1\\."))][0] // ""' 2>/dev/null || true)
             [ -n "$version" ] && break
             sleep 10
           done
-          if [ -n "$version" ]; then
-            curl -fsSL https://opencode.ai/install | bash -s -- --version "${version#v}"
-          else
-            curl -fsSL https://opencode.ai/install | bash
+          if [ -z "$version" ]; then
+            echo "No se encontró una versión 1.x de OpenCode"
+            exit 1
           fi
+          echo "OpenCode ${version}"
+          curl -fsSL https://opencode.ai/install | bash -s -- --version "${version#v}"
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
 
       - name: Ejecutar OpenCode
