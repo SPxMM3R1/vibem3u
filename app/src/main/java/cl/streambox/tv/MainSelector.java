@@ -1090,10 +1090,57 @@ abstract class MainSelector extends MainGuide {
         return minimalFocusActions ? minimalItemGroup.indexOf(MINIMAL_GROUP_ACTIONS) : -1;
     }
 
-    /** «Cambio automático · Ocultar en esta TV · Papelera» a la derecha de la escala. */
+    /**
+     * Respaldo directo que el usuario eligió a mano y que está sonando, o null. Si la falla lo
+     * pasó sola a respaldo, la preferencia de fuente no calza y el botón no aparece.
+     */
+    Channel manualDirectBackup(Channel channel) {
+        if (channel == null || currentPlaybackSource == null) return null;
+        if (!AppStrings.isBlank(currentPlaybackSource.getVariantId())) return null;
+        if (!tvvooBackupActive || playbackPreferences == null) return null;
+        String rowKey = PublishedPlaybackCatalog.editorRowKey(channel);
+        if (rowKey == null || !rowKey.startsWith("m3u:") || TvVooBackup.isPromoted(channel)) return null;
+        List<URI> backups = TvVooBackup.directBackupsOf(channel);
+        if (directBackupIndex < 0 || directBackupIndex >= backups.size()) return null;
+        if (!PlaybackPreferences.directBackupChoice(backups.get(directBackupIndex))
+                .equals(playbackPreferences.getSourceChoice(channel))) return null;
+        return TvVooBackup.directResolutionChannel(channel, directBackupIndex);
+    }
+
+    /** Mantiene el color de la opción al perder el foco (atención en cian). */
+    void tintMinimalOption(View option, int color) {
+        LinearLayout box = (LinearLayout) option;
+        LinearLayout titleLine = (LinearLayout) box.getChildAt(0);
+        TextView titleView = (TextView) titleLine.getChildAt(0);
+        View underline = box.getChildAt(1);
+        titleView.setTextColor(color);
+        option.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
+            titleView.setTextColor(focused ? 0xFFFFFFFF : color);
+            titleView.setTypeface(null, focused ? android.graphics.Typeface.BOLD
+                    : android.graphics.Typeface.NORMAL);
+            Motion.focusLine(underline, focused);
+            Motion.focusScale(option, focused, Motion.FOCUS_SCALE);
+        });
+    }
+
+    /** «Promover a principal» y luego «Cambio automático · Ocultar en esta TV · Papelera». */
     void minimalActions(int line) {
         Channel channel = playbackChannel;
-        if (channel == null || stageActions == null) return;
+        if (channel == null || stageActions == null || stageRight == null) return;
+        Channel manualBackup = manualDirectBackup(channel);
+        if (manualBackup != null) {
+            View promote = minimalOption(getString(R.string.source_selector_promote), false, false,
+                    false, TYPE_OPTION_SP);
+            tintMinimalOption(promote, 0xFF5FD4F4);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.gravity = Gravity.END;
+            params.bottomMargin = dp(8);
+            stageRight.addView(promote, 0, params);
+            Runnable click = () -> confirmPromoteMain(channel, manualBackup);
+            sourceActionRunnables.add(click);
+            registerMinimalItem(promote, MINIMAL_GROUP_ACTIONS, click, line);
+        }
         List<View> items = new ArrayList<>();
         List<Runnable> clicks = new ArrayList<>();
         if (TvVooBackup.has(channel)) {
@@ -2970,13 +3017,35 @@ abstract class MainSelector extends MainGuide {
                 () -> trashWhenLinked(channel, key, requestKey, null));
     }
 
+    /** Respaldo directo elegido a mano: se intercambia con la principal sin ir a la papelera. */
+    void confirmPromoteMain(Channel channel, Channel backup) {
+        String key = PublishedPlaybackCatalog.editorRowKey(channel);
+        if (AppStrings.isBlank(key) || !key.startsWith("m3u:") || backup == null) return;
+        closePlaybackSourceSelector();
+        int position = TvVooBackup.directBackupsOf(channel).indexOf(backup.getStreamUri());
+        String backupLabel = getString(R.string.source_selector_backup_numbered_label,
+                Math.max(1, position + 1));
+        ChannelActionScenes.showPromoteMain(this, channel.getName(), backupLabel,
+                () -> trashWhenLinked(channel, key, key, backup, true));
+    }
+
     private void trashWhenLinked(Channel channel, String key, String requestKey, Channel backup) {
-        if (new GitHubCredentialStore(this).linked()) sendChannelToTrash(channel, key, requestKey, backup, true);
-        else ChannelActionScenes.showGitHubLink(this, () -> sendChannelToTrash(channel, key, requestKey, backup, true));
+        trashWhenLinked(channel, key, requestKey, backup, false);
+    }
+
+    private void trashWhenLinked(Channel channel, String key, String requestKey, Channel backup,
+            boolean keepOldMain) {
+        if (new GitHubCredentialStore(this).linked()) {
+            sendChannelToTrash(channel, key, requestKey, backup, keepOldMain, true);
+        } else {
+            ChannelActionScenes.showGitHubLink(this,
+                    () -> sendChannelToTrash(channel, key, requestKey, backup, keepOldMain, true));
+        }
     }
 
     /** Deja el pedido en GitHub; solo reabre el Device Flow si GitHub confirma que no puede renovar. */
-    void sendChannelToTrash(Channel channel, String key, String requestKey, Channel backup, boolean mayRelink) {
+    void sendChannelToTrash(Channel channel, String key, String requestKey, Channel backup,
+            boolean keepOldMain, boolean mayRelink) {
         String name = channel.getName();
         boolean promote = backup != null;
         int failedText = promote ? R.string.channel_promote_failed : R.string.channel_trash_failed;
@@ -2992,14 +3061,15 @@ abstract class MainSelector extends MainGuide {
                     mainHandler.post(() -> {
                         if (!isFinishing() && mayRelink) {
                             ChannelActionScenes.showGitHubLink(this,
-                                    () -> sendChannelToTrash(channel, key, requestKey, backup, false));
+                                    () -> sendChannelToTrash(channel, key, requestKey, backup,
+                                            keepOldMain, false));
                         }
                     });
                     return;
                 }
                 try {
                     new GitHubChannelTrash().requestTrash(credentials, requestKey, name,
-                            promote ? backup.getTvgId() : null, BuildConfig.VERSION_NAME,
+                            promote ? backup.getTvgId() : null, keepOldMain, BuildConfig.VERSION_NAME,
                             rotated -> {
                                 try {
                                     store.save(rotated);
@@ -3014,8 +3084,14 @@ abstract class MainSelector extends MainGuide {
                             // Al tiro en esta TV; la lista publicada la alcanza después.
                             channelPromotions.add(key.substring("m3u:".length()), backup.getTvgId(),
                                     backup.getStreamUri(), System.currentTimeMillis());
-                            showNotice(NOTICE_OK, R.string.notice_list,
-                                    getString(R.string.channel_promote_done, name), true);
+                            if (keepOldMain) {
+                                rememberSourceChoice(channel, PlaybackPreferences.SOURCE_PRINCIPAL);
+                                showNotice(NOTICE_OK, R.string.notice_list,
+                                        getString(R.string.channel_promote_main_done, name), true);
+                            } else {
+                                showNotice(NOTICE_OK, R.string.notice_list,
+                                        getString(R.string.channel_promote_done, name), true);
+                            }
                             reapplyChannelList();
                             return;
                         }
@@ -3030,7 +3106,8 @@ abstract class MainSelector extends MainGuide {
                         if (isFinishing()) return;
                         if (mayRelink) {
                             ChannelActionScenes.showGitHubLink(this,
-                                    () -> sendChannelToTrash(channel, key, requestKey, backup, false));
+                                    () -> sendChannelToTrash(channel, key, requestKey, backup,
+                                            keepOldMain, false));
                         } else {
                             showNotice(NOTICE_WARN, R.string.notice_trash,
                                     getString(failedText, reauthorizationRequired.getMessage()), true);
@@ -3045,7 +3122,8 @@ abstract class MainSelector extends MainGuide {
                                 getString(failedText, refreshFailed.getMessage()), true);
                         if (mayRelink) {
                             ChannelActionScenes.showGitHubLink(this,
-                                    () -> sendChannelToTrash(channel, key, requestKey, backup, false));
+                                    () -> sendChannelToTrash(channel, key, requestKey, backup,
+                                            keepOldMain, false));
                         }
                     });
                 } catch (java.io.IOException error) {

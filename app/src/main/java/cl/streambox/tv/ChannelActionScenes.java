@@ -102,6 +102,29 @@ final class ChannelActionScenes {
         });
     }
 
+    /** Respaldo directo elegido a mano: dejarlo como principal, con la de hoy como respaldo. */
+    static Dialog showPromoteMain(Activity activity, String channelName, String backupLabel,
+            Runnable onConfirm) {
+        Dialog dialog = SceneDialog.create(activity, R.layout.dialog_scene);
+        ((TextView) dialog.findViewById(R.id.scene_kicker)).setText(R.string.github_link_kicker);
+        ((TextView) dialog.findViewById(R.id.scene_title)).setText(
+                activity.getString(R.string.channel_promote_main_title, backupLabel));
+        ((TextView) dialog.findViewById(R.id.scene_message)).setText(R.string.channel_promote_main_detail);
+        Button primary = dialog.findViewById(R.id.scene_primary);
+        Button secondary = dialog.findViewById(R.id.scene_secondary);
+        primary.setText(R.string.channel_promote_main_confirm);
+        secondary.setText(R.string.cancel);
+        primary.setOnClickListener(view -> {
+            dialog.dismiss();
+            onConfirm.run();
+        });
+        secondary.setOnClickListener(view -> dialog.dismiss());
+        dialog.setOnShowListener(ignored -> secondary.requestFocus());
+        dialog.show();
+        SceneDialog.hideSystemBars(dialog);
+        return dialog;
+    }
+
     /** «Cinecanal 38.87.224.19 · 1080p · 3.0 Mbps»; sin medición, solo el nombre y el servidor. */
     static String describeBackup(String name, String host, PublishedDirectBackups.Quality quality) {
         StringBuilder text = new StringBuilder(name == null ? "" : name);

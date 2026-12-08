@@ -32,6 +32,16 @@ public final class ChannelTrashTest {
     }
 
     @Test
+    public void promoteMainRequestSwapsThePrincipalAndKeepsItsBackupId() throws Exception {
+        JSONObject request = GitHubChannelTrash.promoteMainDocument("m3u:P", "Cinecanal", "B2", "0.7.4", 0L);
+        assertEquals(1, request.getInt("schema"));
+        assertEquals("promote-main", request.getString("action"));
+        assertEquals("m3u:P", request.getString("rowKey"));
+        assertEquals("B2", request.getString("backupTvgId"));
+        assertEquals("Cinecanal", request.getString("name"));
+    }
+
+    @Test
     public void promoteRequestNamesTheBackupThatTakesThePlace() throws Exception {
         JSONObject request = GitHubChannelTrash.promoteDocument("m3u:P", "Cinecanal", "B1", "0.6.57", 0L);
         assertEquals(1, request.getInt("schema"));
@@ -55,6 +65,25 @@ public final class ChannelTrashTest {
             assertEquals("promote-backup", request.getString("action"));
             assertEquals("m3u:P", request.getString("rowKey"));
             assertEquals("B1", request.getString("backupTvgId"));
+        }
+    }
+
+    @Test
+    public void promoteMainLeavesTheSwapRequestInGitHub() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setResponseCode(201).setBody("{}"));
+
+            github(server).requestTrash("gho_accessToken0123456789ABCDEFGHIJ", "m3u:P", "Cinecanal", "B2", true,
+                    "0.7.4");
+
+            JSONObject body = new JSONObject(server.takeRequest().getBody().readUtf8());
+            assertEquals("Principal desde la app: Cinecanal", body.getString("message"));
+            JSONObject request = new JSONObject(new String(
+                    java.util.Base64.getDecoder().decode(body.getString("content")),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            assertEquals("promote-main", request.getString("action"));
+            assertEquals("m3u:P", request.getString("rowKey"));
+            assertEquals("B2", request.getString("backupTvgId"));
         }
     }
 

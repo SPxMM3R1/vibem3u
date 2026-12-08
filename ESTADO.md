@@ -21,15 +21,13 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   - Guía: HBO Family, Pop y Xtreme van con la proporción oficial: el texto a su tamaño natural;
     las letras se achican si no entra (issues #75, #77 y #79). Xtreme conserva sus 181 filas.
   - Toda la app usa la Roboto 3 incluida (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
+  - Selector: «Promover a principal» al elegir a mano un respaldo directo; pide `promote-main` a Lista M3U.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
-- Hisense «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), pantalla 4K a
-  60 Hz; las apps dibujan a 1920 × 1080. El cuello de botella es la GPU y el trabajo puntual al
-  abrir un canal, no la CPU de la UI.
+- Hisense «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando a 1920 × 1080; el cuello es la GPU.
 - Guía: casi siempre en tiempo (GPU p50 ~5 ms); los tirones son al rehacer la escena al bajar.
-- Zapeo: cuadros tarde por el hilo principal al abrir el canal (p90 48 ms), la subida de logos
-  nuevos y la GPU (~10 ms). 0.6.82 y 0.6.85 sin medir en la TV por decisión del usuario.
+- Zapeo: cuadros tarde al abrir canal (p90 48 ms), logos nuevos y GPU (~10 ms); 0.6.82 y 0.6.85 sin medir.
 - Con el OSD quieto la app no dibuja (0 cuadros): no hay redibujos innecesarios.
 
 ## Pendiente de verificar en la TV del usuario (Hisense)
