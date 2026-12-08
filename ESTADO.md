@@ -5,10 +5,10 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 
 ## Versión publicada
 
+- **0.7.6** (`versionCode` 315): «Promover a principal» en el selector al elegir a mano un respaldo directo (#104).
 - **0.7.5** (`versionCode` 314): selector con calidad en dos líneas, acciones fijas y lo que suena abajo a la derecha como el OSD (#101).
 - **0.7.4** (`versionCode` 313): Roboto 3 incluida en toda la app; AC3 en el selector; texto de HBO Family/Pop/Xtreme a tamaño oficial en el OSD.
 - **0.7.3** (`versionCode` 312): Guía HBO con texto natural; OSD con título hasta 740 dp; Opciones sin textos cortados.
-- **0.6.95** (`versionCode` 304): logos achicados en CPU al tamaño exacto y 1:1; Android 12 no usa mipmaps.
 - **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa.
 - **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano y telemetría de memoria (issues #45, #42 y #43). Pendiente: probarlo con canales reales y en la Hisense.
 - Contenido reciente que conviene conocer:
