@@ -98,6 +98,8 @@ abstract class MainState extends Activity {
     static final long RESOLUTION_HARD_TIMEOUT_MS = 25_000L;
     /** Sin primer cuadro, el arranque de Media3 se recupera a los 30 s (issue #107). */
     static final long PLAYBACK_STARTUP_TIMEOUT_MS = 30_000L;
+    /** Tras este tiempo en segundo plano se descartan las conexiones ociosas (issue #107). */
+    static final long BACKGROUND_EVICT_AFTER_MS = 30_000L;
     final MediaTransferProgress mediaTransferProgress = new MediaTransferProgress();
     static final long PLAYBACK_DIAGNOSTIC_STALL_TIMEOUT_NS =
             PLAYBACK_FREEZE_TIMEOUT_MS * 1_000_000L;
@@ -528,6 +530,8 @@ abstract class MainState extends Activity {
     Future<?> playbackResolutionTask;
     /** Momento del submit de la resolución en curso; -1 sin tarea (issue #107). */
     long playbackResolutionStartedElapsedRealtime = -1L;
+    /** Momento de `onStop`; -1 en primer plano (issue #107). */
+    long backgroundSinceElapsedRealtime = -1L;
     ResolutionContext playbackResolutionContext;
     Future<?> sourceCandidateTask;
     ResolutionContext sourceCandidateContext;

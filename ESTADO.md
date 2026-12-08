@@ -42,7 +42,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Letras iguales en los 6 HBO (0.6.94).
 - Roberto (#107): «Preparando reproducción…» sin tope. La resolución corta a los 25 s y
   el arranque sin primer cuadro a los 30 s; `playbackExecutor` es elástico (2→6) y
-  `MemoryTelemetry` va fuera. Buscar «resolución colgada»/«arranque sin imagen» en
+  `MemoryTelemetry` va fuera. Tras ≥30 s en segundo plano descarta las conexiones ociosas
+  («vuelta a primer plano tras N s»). Buscar «resolución colgada»/«arranque sin imagen» en
   `VibeM3U-Playback` en la Hisense.
 - Fluidez de Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms).
 - Que las barras de avance se vean finas (aviso de actualización).

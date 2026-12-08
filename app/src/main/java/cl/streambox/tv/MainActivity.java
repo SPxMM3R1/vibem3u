@@ -1973,9 +1973,23 @@ public final class MainActivity extends MainSelector {
         }
     }
 
+    private void evictIdleConnectionsAfterBackground() {
+        long since = backgroundSinceElapsedRealtime;
+        backgroundSinceElapsedRealtime = -1L;
+        long now = SystemClock.elapsedRealtime();
+        if (!ResolutionWatchdog.shouldEvictAfterBackground(
+                since, now, BACKGROUND_EVICT_AFTER_MS)) {
+            return;
+        }
+        Log.i(PLAYBACK_HEALTH_TAG, "vuelta a primer plano tras "
+                + ((now - since) / 1000L) + " s");
+        SharedHttpClient.evictIdleConnections();
+    }
+
     @Override
     protected void onStart() {
         super.onStart();
+        evictIdleConnectionsAfterBackground();
         ensurePlayerAfterFocusLoss();
         // Al volver a la app (TV encendida de nuevo), catálogo y enlaces se renuevan si son viejos.
         if (!settingsOpen && catalogUpdatedAtMillis > 0L
@@ -2057,6 +2071,7 @@ public final class MainActivity extends MainSelector {
 
     @Override
     protected void onStop() {
+        backgroundSinceElapsedRealtime = SystemClock.elapsedRealtime();
         if (!settingsOpen && !isFinishing() && !resourcesReleased) {
             stopPlaybackForFocusLoss();
         }

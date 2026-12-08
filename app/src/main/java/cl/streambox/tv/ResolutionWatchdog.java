@@ -15,4 +15,16 @@ final class ResolutionWatchdog {
                 && nowElapsedRealtime >= startedAtElapsedRealtime
                 && nowElapsedRealtime - startedAtElapsedRealtime >= timeoutMs;
     }
+
+    /**
+     * Verdadero cuando la app estuvo en segundo plano al menos {@code thresholdMs}: al volver
+     * conviene descartar las conexiones ociosas del pool compartido (issue #107).
+     */
+    static boolean shouldEvictAfterBackground(
+            long backgroundSinceElapsedRealtime, long nowElapsedRealtime, long thresholdMs) {
+        return backgroundSinceElapsedRealtime >= 0L
+                && thresholdMs > 0L
+                && nowElapsedRealtime >= backgroundSinceElapsedRealtime
+                && nowElapsedRealtime - backgroundSinceElapsedRealtime >= thresholdMs;
+    }
 }
