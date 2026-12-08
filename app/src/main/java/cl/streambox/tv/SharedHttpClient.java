@@ -68,6 +68,18 @@ public final class SharedHttpClient {
     }
 
     /**
+     * Descarta las conexiones ociosas del pool compartido (issue #107). Cerrar un socket TLS
+     * escribe en él, así que se hace en un hilo daemon de fondo y no se espera: el llamador
+     * (primer plano tras un segundo plano largo) nunca bloquea el hilo principal.
+     */
+    static void evictIdleConnections() {
+        Thread evictor = new Thread(
+                () -> INSTANCE.connectionPool().evictAll(), "VibeM3U-http-evict");
+        evictor.setDaemon(true);
+        evictor.start();
+    }
+
+    /**
      * Creates a short-lived client sharing the singleton's dispatcher, pool,
      * cache and TLS configuration while applying a per-attempt deadline.
      */

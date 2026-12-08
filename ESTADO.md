@@ -40,10 +40,11 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Selector de 0.7.5 (#101).
 - Texto de abajo de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).
-- Roberto: tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y
-  `committedSequences` de `HttpResourceCache` (512) y `TvVooDeadVersions` (256, vencidas primero),
-  y se agregó `VibeM3U-Memory` (ejecutores, hilos, memoria y heap) al abrir y cada 60 s.
-  Falta leerlo en la TV; no tocar `playbackExecutor` sin esos logs.
+- Roberto (#107): «Preparando reproducción…» sin tope. La resolución corta a los 25 s y
+  el arranque sin primer cuadro a los 30 s; `playbackExecutor` es elástico (2→6) y
+  `MemoryTelemetry` va fuera. Tras ≥30 s en segundo plano descarta las conexiones ociosas
+  («vuelta a primer plano tras N s»). Buscar «resolución colgada»/«arranque sin imagen» en
+  `VibeM3U-Playback` en la Hisense.
 - Fluidez de Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms).
 - Que las barras de avance se vean finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).
