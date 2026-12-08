@@ -38,7 +38,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Que la Roboto 3 incluida se vea igual que en los mockups (0.7.4).
 - Nitidez de los logos con el achicado en CPU (0.6.95).
 - Que ESPN 8 y Premium se vean al píxel (0.6.96).
-- Selector: calidad en dos líneas y línea técnica junto a la calidad grande, sin empujar acciones (#101).
+- Selector: calidad en dos líneas y línea técnica debajo de las acciones, sin empujar acciones (#101).
 - Texto de abajo de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).
 - Roberto: tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y

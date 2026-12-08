@@ -186,10 +186,10 @@ abstract class MainSelector extends MainGuide {
 
     // Escenario (0.6.22, mockup «F2» aprobado): el selector moderno es una franja abajo con el
     // lenguaje del OSD. Etiqueta con punto verde, la calidad actual grande, una escala de tramos
-    // (el que está en uso en cian), la señal en una línea y, a la derecha, las acciones; la
-    // línea técnica va junto a la calidad grande. Tamaños: los del mockup de 1920×1080 a la mitad.
+    // (el que está en uso en cian), la señal en una línea y, a la derecha, las acciones con la
+    // línea técnica debajo. Tamaños: los del mockup de 1920×1080 a la mitad.
     static final float TYPE_TITLE_SP = 30f;      // calidad actual («720p»)
-    static final float TYPE_META_SP = 14f;       // «2.2 Mbps · 60 fps» junto a la calidad
+    static final float TYPE_META_SP = 14f;       // etiqueta junto a la calidad
     static final float TYPE_OPTION_SP = 12f;     // tramos de la escala y acciones
     static final float TYPE_INLINE_SP = 11f;     // señal o versiones en línea
     static final float TYPE_DETAIL_SP = 8.5f;    // Mbps bajo cada tramo
@@ -1009,9 +1009,9 @@ abstract class MainSelector extends MainGuide {
     LinearLayout stageBottom;
 
     /**
-     * Escenario: arriba la escala y, a la derecha, las acciones; la línea técnica va junto a la
-     * calidad grande. Abajo, la señal en línea con todo el ancho (hasta 9 versiones TvVoo). Las
-     * opciones se agregan después con {@link #stageAdd}.
+     * Escenario: arriba la escala y, a la derecha, las acciones con la línea técnica debajo.
+     * Abajo, la señal en línea con todo el ancho (hasta 9 versiones TvVoo). Las opciones se
+     * agregan después con {@link #stageAdd}.
      */
     void minimalStage(String inlineLabel) {
         LinearLayout top = new LinearLayout(this);
@@ -1160,10 +1160,11 @@ abstract class MainSelector extends MainGuide {
         knob.setLayoutParams(params);
     }
 
-    /** Línea técnica a la derecha de la señal: resolución, cuadros, códec y tasa medida. */
+    /** Línea técnica bajo las acciones: resolución, cuadros, códecs, tasa y punto verde. */
     TextView minimalTech() {
         if (player == null) return null;
         Format video = player.getVideoFormat();
+        Format audio = player.getAudioFormat();
         PlaybackDiagnosticsWorker.Snapshot measurements = playbackBitrateMeter == null
                 ? PlaybackDiagnosticsWorker.Snapshot.EMPTY : playbackBitrateMeter.snapshot();
         List<String> parts = new ArrayList<>();
@@ -1171,11 +1172,19 @@ abstract class MainSelector extends MainGuide {
         float frameRate = shownFrameRate(measurements);
         if (frameRate > 0) parts.add(fpsText(frameRate, playingInterlaced()) + " FPS");
         if (video != null && video.sampleMimeType != null) parts.add(codecName(video.sampleMimeType));
+        if (audio != null && audio.sampleMimeType != null) parts.add(codecName(audio.sampleMimeType));
         long bitrate = measurements.muxedStream ? measurements.streamBitrate : measurements.videoBitrate;
         if (bitrate > 0) parts.add(formatBitrate(bitrate));
         if (parts.isEmpty()) return null;
+        android.text.SpannableStringBuilder text =
+                new android.text.SpannableStringBuilder(TextUtils.join(" · ", parts));
+        text.append(" · ");
+        int dot = text.length();
+        text.append("●");
+        text.setSpan(new ForegroundColorSpan(0xFF4ADE80), dot, text.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         TextView meta = new TextView(this);
-        meta.setText(TextUtils.join(" · ", parts));
+        meta.setText(text);
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_TECH_SP);
         meta.setTextColor(0x8CFFFFFF);
         meta.setFontFeatureSettings("tnum");
@@ -1185,34 +1194,23 @@ abstract class MainSelector extends MainGuide {
         return meta;
     }
 
-    /**
-     * La línea técnica va a la derecha de la calidad grande; así el hueco sobre las acciones
-     * queda libre (ahí irá luego «Promover a principal»).
-     */
-    void attachMinimalTech() {
-        LinearLayout hero = (LinearLayout) findViewById(R.id.source_selector_hero);
-        if (hero == null) return;
-        // El título y el estado son los dos primeros hijos fijos del layout.
-        while (hero.getChildCount() > 2) hero.removeViewAt(2);
+    /** La línea técnica va debajo de las acciones, alineada a la derecha de {@link #stageRight}. */
+    void attachStageTech() {
+        if (stageRight == null) return;
         TextView tech = minimalTech();
         if (tech == null) return;
-        hero.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        FrameLayout box = new FrameLayout(this);
-        box.addView(tech, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL | Gravity.END));
-        LinearLayout.LayoutParams boxParams = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        boxParams.gravity = Gravity.CENTER_VERTICAL;
-        hero.addView(box, boxParams);
+        params.topMargin = dp(10);
+        stageRight.addView(tech, params);
     }
 
-    /** El detalle no empuja las acciones: deja 24 dp libres antes de {@link #stageRight}. */
+    /** El detalle no empuja las acciones: deja 24 dp libres antes de {@link #stageActions}. */
     void limitPulseSideWidth(LinearLayout side) {
         View panel = findViewById(R.id.source_selector_panel);
-        if (side == null || stageRight == null || panel == null) return;
+        if (side == null || stageActions == null || panel == null) return;
         side.post(() -> {
-            if (side.getParent() == null || stageRight == null || !isSourceSelectorVisible()) return;
+            if (side.getParent() == null || stageActions == null || !isSourceSelectorVisible()) return;
             // Un callback de un render anterior no debe tocar las líneas del actual.
             if (pulseQualityLine == null || pulseQualityLine.getParent() != side) return;
             int[] sideAt = new int[2];
@@ -1220,7 +1218,7 @@ abstract class MainSelector extends MainGuide {
             side.getLocationOnScreen(sideAt);
             panel.getLocationOnScreen(panelAt);
             int panelRight = panelAt[0] + panel.getWidth() - panel.getPaddingRight();
-            int available = panelRight - stageRight.getWidth() - sideAt[0] - dp(24);
+            int available = panelRight - stageActions.getWidth() - sideAt[0] - dp(24);
             if (available <= 0) return;
             if (pulseEyebrow != null) pulseEyebrow.setMaxWidth(available);
             if (pulseQualityLine != null) pulseQualityLine.setMaxWidth(available);
@@ -1344,16 +1342,9 @@ abstract class MainSelector extends MainGuide {
         return interlacedValue;
     }
 
-    /** «2.2 Mbps · 59.9 fps [INTERLACED]»: junto a la calidad grande. */
+    /** «[INTERLACED]»: la calidad grande lleva solo la etiqueta; Mbps y fps van en la línea técnica. */
     CharSequence minimalHeroMeta() {
-        List<String> parts = new ArrayList<>();
-        PlaybackDiagnosticsWorker.Snapshot measurements = playbackBitrateMeter == null
-                ? PlaybackDiagnosticsWorker.Snapshot.EMPTY : playbackBitrateMeter.snapshot();
-        long bitrate = measurements.muxedStream ? measurements.streamBitrate : measurements.videoBitrate;
-        if (bitrate > 0) parts.add(formatBitrate(bitrate));
-        float frameRate = shownFrameRate(measurements);
-        if (frameRate > 0) parts.add(fpsText(frameRate, playingInterlaced()) + " fps");
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(TextUtils.join(" · ", parts));
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
         if (playingScanKnown()) appendScanChip(text, playingInterlaced());
         return text;
     }
@@ -1560,7 +1551,7 @@ abstract class MainSelector extends MainGuide {
             setMinimalStatus(fallbackStatus, false);
         }
         minimalActions(actionsLine);
-        attachMinimalTech();
+        attachStageTech();
         fitSourceSelectorList(sourceCandidateViews.size());
         int focusIndex = 0;
         for (int index = 0; index < playbackOptions.size(); index++) {
@@ -1943,8 +1934,8 @@ abstract class MainSelector extends MainGuide {
         sourceSelectorTitle.setText(!AppStrings.isBlank(hero) ? hero : section);
         setMinimalStatus(minimalHeroMeta(), true);
         minimalActions(0);
-        // Acciones a la altura de las pantallas; la línea técnica, junto a la calidad grande.
-        attachMinimalTech();
+        // Acciones a la altura de las pantallas y la línea técnica debajo.
+        attachStageTech();
         fitSourceSelectorList(sourceCandidateViews.size());
         if (inUseQuality >= 0) showScreenDetail(playbackOptions.get(inUseQuality));
         else if (autoIndex >= 0) showScreenDetail(playbackOptions.get(autoIndex));
