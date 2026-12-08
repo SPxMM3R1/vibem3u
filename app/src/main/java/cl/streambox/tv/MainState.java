@@ -94,6 +94,10 @@ abstract class MainState extends Activity {
     /** Con bytes de video llegando, un corte se espera hasta 30 s antes de reiniciar (0.5.89). */
     static final long PLAYBACK_RECEIVING_WINDOW_MS = 4_000L;
     static final long PLAYBACK_MAX_WAIT_WHILE_RECEIVING_MS = 30_000L;
+    /** Tope duro de la resolución: 20 s del contexto + 5 s de margen (issue #107). */
+    static final long RESOLUTION_HARD_TIMEOUT_MS = 25_000L;
+    /** Sin primer cuadro, el arranque de Media3 se recupera a los 30 s (issue #107). */
+    static final long PLAYBACK_STARTUP_TIMEOUT_MS = 30_000L;
     final MediaTransferProgress mediaTransferProgress = new MediaTransferProgress();
     static final long PLAYBACK_DIAGNOSTIC_STALL_TIMEOUT_NS =
             PLAYBACK_FREEZE_TIMEOUT_MS * 1_000_000L;
@@ -112,7 +116,9 @@ abstract class MainState extends Activity {
     // Resolver calls can spend several seconds in provider HTTP/TLS
     // handshakes. Keep them out of the executor that refreshes the playlist,
     // EPG and logos so maintenance work cannot delay channel startup.
-    final ExecutorService playbackExecutor = idlePool(2, "vibem3u-playback", false);
+    // Un hilo colgado en una lectura HTTP no debe dejar en cola las resoluciones siguientes
+    // (issue #107): el grupo crece hasta 6 y, si todos están bloqueados, usa un hilo de respaldo.
+    final ExecutorService playbackExecutor = elasticPool("vibem3u-playback", 2, 6);
     final ExecutorService logoCacheExecutor = idlePool(2, "vibem3u-logos", false);
     /**
      * Logos del OSD ya recortados y subidos a la GPU (el actual, los vecinos y los recientes):
@@ -143,6 +149,32 @@ abstract class MainState extends Activity {
 
     static ExecutorService backgroundExecutor(String name) {
         return idlePool(1, name, true);
+    }
+
+    /**
+     * Grupo elástico (issue #107): crece de {@code core} a {@code max} hilos cuando los actuales
+     * están ocupados (SynchronousQueue), así un hilo colgado en una lectura que no responde a la
+     * interrupción no bloquea las resoluciones siguientes. Los hilos ociosos se cierran a los
+     * 30 s. Si se alcanza {@code max}, la tarea corre en un hilo de respaldo en vez de rechazarse:
+     * una resolución nunca debe perder su tarea por saturación.
+     */
+    static ExecutorService elasticPool(String name, int core, int max) {
+        java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ThreadFactory factory = runnable -> {
+            Thread thread = new Thread(runnable, name + "-" + count.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
+        java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(
+                core, max, 30L, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.SynchronousQueue<>(), factory,
+                (runnable, executor) -> {
+                    if (executor.isShutdown()) return;
+                    Thread fallback = factory.newThread(runnable);
+                    fallback.start();
+                });
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
     }
 
     /**
@@ -494,6 +526,8 @@ abstract class MainState extends Activity {
     String playbackSourceStabilityScheduledFor = "";
     long lastPlaybackDiagnosticCode;
     Future<?> playbackResolutionTask;
+    /** Momento del submit de la resolución en curso; -1 sin tarea (issue #107). */
+    long playbackResolutionStartedElapsedRealtime = -1L;
     ResolutionContext playbackResolutionContext;
     Future<?> sourceCandidateTask;
     ResolutionContext sourceCandidateContext;

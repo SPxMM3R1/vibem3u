@@ -30,6 +30,15 @@ public final class PlaybackStallPolicyTest {
     }
 
     @Test
+    public void startupWithoutFirstFrameExpiresAtThirtySeconds() {
+        assertFalse(PlaybackStallPolicy.isExpired(1_000L, 30_999L, 30_000L));
+        assertTrue(PlaybackStallPolicy.isExpired(1_000L, 31_000L, 30_000L));
+        // Aun recibiendo, a los 30 s el arranque sin imagen se recupera.
+        assertFalse(PlaybackStallPolicy.keepWaitingWhileReceiving(
+                1_000L, 31_000L, 30_500L, 4_000L, 30_000L));
+    }
+
+    @Test
     public void slowButReceivingSegmentsAreNotRestartedUntilTheCap() {
         // Corte desde 10 s; bytes de video hace 1 s: se espera (hay servidores que tardan >5 s por segmento).
         assertTrue(PlaybackStallPolicy.keepWaitingWhileReceiving(10_000L, 17_000L, 16_000L, 4_000L, 30_000L));

@@ -86,6 +86,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -340,7 +341,7 @@ abstract class MainPlayback extends MainState {
         PlaybackBufferManager buffer = playbackBufferManager;
         PlaybackBufferManager.Snapshot snapshot = buffer == null ? null : buffer.snapshot();
         try {
-            playbackExecutor.submit(() -> MemoryTelemetry.log(
+            resourceCacheExecutor.submit(() -> MemoryTelemetry.log(
                     context, source, playbackExecutor, snapshot));
         } catch (RejectedExecutionException ignored) {
             // La app se está cerrando: no hay nada que medir.
@@ -629,9 +630,9 @@ abstract class MainPlayback extends MainState {
                 && player.getVideoFormat() != null
                 && !renderedFrame);
         if (playbackResolutionTask != null) {
-            // The resolver has its own bounded HTTP timeout. Do not start a
-            // second recovery while a fresh source is still being
-            // requested.
+            // El plazo de ResolutionContext es cooperativo: un hilo bloqueado en una lectura
+            // HTTP puede quedar colgado indefinidamente. El tope duro lo rescata (issue #107).
+            if (rescueHungResolution(nowMs)) return;
             if (playbackLoadingSinceElapsedRealtime < 0L) {
                 playbackLoadingSinceElapsedRealtime = nowMs;
             }
@@ -663,6 +664,26 @@ abstract class MainPlayback extends MainState {
                     return;
                 }
                 requestFullPlaybackRecovery(classifyPlaybackStall(measurements));
+                return;
+            }
+            // Sin primer cuadro, Media3 tampoco tiene tope: se recupera como un corte.
+            if (!playbackHasStarted
+                    && (currentPlaybackSource != null || player.getCurrentMediaItem() != null)
+                    && (state == Player.STATE_IDLE || state == Player.STATE_BUFFERING)
+                    && PlaybackStallPolicy.isExpired(
+                    playbackLoadingSinceElapsedRealtime,
+                    nowMs,
+                    PLAYBACK_STARTUP_TIMEOUT_MS)) {
+                if (PlaybackStallPolicy.keepWaitingWhileReceiving(
+                        playbackLoadingSinceElapsedRealtime,
+                        nowMs,
+                        mediaTransferProgress.lastMediaBytesElapsedMs(),
+                        PLAYBACK_RECEIVING_WINDOW_MS,
+                        PLAYBACK_MAX_WAIT_WHILE_RECEIVING_MS)) {
+                    return;
+                }
+                requestFullPlaybackRecovery("arranque sin imagen");
+                return;
             }
             return;
         } else if (state == Player.STATE_READY && renderedFrame) {
@@ -1163,7 +1184,61 @@ abstract class MainPlayback extends MainState {
         }
     }
 
+    /**
+     * Rescata una resolución que pasó {@link MainState#RESOLUTION_HARD_TIMEOUT_MS} (issue #107):
+     * el hilo del resolutor puede estar bloqueado en una lectura que no responde a la
+     * interrupción, así que la tarea nunca arranca y el canal queda en «Preparando
+     * reproducción…». Se registra una vez con las pilas, se cancela y se sigue el camino normal
+     * de reintentos/respaldo. Devuelve true si actuó.
+     */
+    boolean rescueHungResolution(long nowMs) {
+        if (playbackResolutionTask == null) return false;
+        if (!ResolutionWatchdog.isHung(
+                playbackResolutionStartedElapsedRealtime, nowMs, RESOLUTION_HARD_TIMEOUT_MS)) {
+            return false;
+        }
+        logHungResolution();
+        Channel channel = playbackChannel;
+        long generation = playbackGeneration;
+        Channel resolutionChannel = channel == null ? null : resolutionChannelFor(channel);
+        StreamResolver resolver = resolutionChannel == null || streamResolverRegistry == null
+                ? null : streamResolverRegistry.find(resolutionChannel);
+        cancelPlaybackResolution();
+        if (channel == null) {
+            showPlaybackFailure();
+            return true;
+        }
+        handleResolutionFailure(channel, resolver, generation,
+                new java.io.IOException("Tiempo de resolución agotado."));
+        return true;
+    }
+
+    /** Una sola línea con los hilos de reproducción colgados (issue #107). */
+    private void logHungResolution() {
+        int active = -1;
+        int queued = -1;
+        if (playbackExecutor instanceof ThreadPoolExecutor) {
+            ThreadPoolExecutor pool = (ThreadPoolExecutor) playbackExecutor;
+            active = pool.getActiveCount();
+            queued = pool.getQueue().size();
+        }
+        StringBuilder line = new StringBuilder(128);
+        line.append("resolución colgada active=").append(active)
+                .append(" queued=").append(queued);
+        for (Map.Entry<Thread, StackTraceElement[]> entry
+                : Thread.getAllStackTraces().entrySet()) {
+            Thread thread = entry.getKey();
+            if (!thread.getName().startsWith("vibem3u-playback")) continue;
+            line.append('\n').append(thread.getName());
+            for (StackTraceElement frame : entry.getValue()) {
+                line.append("\n    at ").append(frame);
+            }
+        }
+        Log.i(PLAYBACK_HEALTH_TAG, line.toString());
+    }
+
     void cancelPlaybackResolution() {
+        playbackResolutionStartedElapsedRealtime = -1L;
         // A cancelled resolver may still finish its HTTP call. Incrementing
         // the request generation makes its token unusable even if its
         // callback arrives after a new channel or retry has started.
@@ -1236,6 +1311,7 @@ abstract class MainPlayback extends MainState {
                 showResolutionProgress(progress);
             }
         });
+        playbackResolutionStartedElapsedRealtime = SystemClock.elapsedRealtime();
         playbackResolutionTask = playbackExecutor.submit(() -> {
             try (ResolutionContext.Scope ignored = resolutionContext.activate()) {
                 resolutionContext.check();
@@ -1265,6 +1341,7 @@ abstract class MainPlayback extends MainState {
                     if (!isCurrentPlayback(channel, expectedGeneration)
                             || requestId != playbackResolutionRequestId) return;
                     playbackResolutionTask = null;
+                    playbackResolutionStartedElapsedRealtime = -1L;
                     playbackResolutionContext = null;
                     playbackManifestCache = resolutionContext.manifests();
                     startResolvedPlayback(channel, source, expectedGeneration, requestId);
@@ -1275,6 +1352,7 @@ abstract class MainPlayback extends MainState {
                     if (!isCurrentPlayback(channel, expectedGeneration)
                             || requestId != playbackResolutionRequestId) return;
                     playbackResolutionTask = null;
+                    playbackResolutionStartedElapsedRealtime = -1L;
                     playbackResolutionContext = null;
                     startupMetrics.failed(measurementId);
                     resolutionContext.cancel();
@@ -1987,8 +2065,14 @@ abstract class MainPlayback extends MainState {
             requestFullPlaybackRecovery("reanudación tras error", true, true);
             return;
         }
-        if (playbackResolutionTask != null || playbackAutoRecoveryInFlight) {
-            // El canal ya está cargando o reconectando: no reiniciarlo.
+        if (playbackResolutionTask != null) {
+            // OK/Play también rescata una resolución colgada (issue #107).
+            if (rescueHungResolution(SystemClock.elapsedRealtime())) return;
+            // El canal ya está cargando: no reiniciarlo.
+            return;
+        }
+        if (playbackAutoRecoveryInFlight) {
+            // El canal ya está reconectando: no reiniciarlo.
             return;
         }
         if (player.getPlayerError() != null || player.getPlaybackState() == Player.STATE_IDLE) {
