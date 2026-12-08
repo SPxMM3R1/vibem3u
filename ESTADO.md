@@ -22,6 +22,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
     las letras se achican si no entra (issues #75, #77 y #79). Xtreme conserva sus 181 filas.
   - Toda la app usa la Roboto 3 incluida (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
   - Selector: «Promover a principal» al elegir a mano un respaldo directo; pide `promote-main` a Lista M3U.
+    Con `keepOldMain` el paso `swap` no es fila nueva y vence a las 24 h.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 

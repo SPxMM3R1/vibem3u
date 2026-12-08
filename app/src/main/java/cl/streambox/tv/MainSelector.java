@@ -3083,7 +3083,7 @@ abstract class MainSelector extends MainGuide {
                         if (promote) {
                             // Al tiro en esta TV; la lista publicada la alcanza después.
                             channelPromotions.add(key.substring("m3u:".length()), backup.getTvgId(),
-                                    backup.getStreamUri(), System.currentTimeMillis());
+                                    backup.getStreamUri(), System.currentTimeMillis(), keepOldMain);
                             if (keepOldMain) {
                                 rememberSourceChoice(channel, PlaybackPreferences.SOURCE_PRINCIPAL);
                                 showNotice(NOTICE_OK, R.string.notice_list,

@@ -152,6 +152,34 @@ public final class ChannelTrashTest {
     }
 
     @Test
+    public void swapStepsSurviveSerialization() {
+        String text = ChannelPromotions.serialize(Collections.singletonList(new ChannelPromotions.Entry("P", 10L,
+                Arrays.asList(new ChannelPromotions.Step("B1", java.net.URI.create("http://b1/a.m3u8")),
+                        new ChannelPromotions.Step("B2", java.net.URI.create("http://b2/a.m3u8"), true)))));
+        Map<String, ChannelPromotions.Entry> parsed = ChannelPromotions.parse(text);
+        assertFalse(parsed.get("P").steps.get(0).swap);
+        assertTrue(parsed.get("P").steps.get(1).swap);
+    }
+
+    @Test
+    public void swapPromotionsAreNotNewRowsAndExpireAfterADay() {
+        ChannelPromotions.Entry entry = new ChannelPromotions.Entry("P", 10L, Arrays.asList(
+                new ChannelPromotions.Step("B1", java.net.URI.create("http://b1/a.m3u8")),
+                new ChannelPromotions.Step("B2", java.net.URI.create("http://b2/a.m3u8"), true)));
+        long hour = 60L * 60L * 1000L;
+        // El swap no es una fila nueva: solo B1 queda como identidad promovida.
+        assertEquals(Collections.singletonList("B1"),
+                ChannelPromotions.promotedIds(entry, 10L + 23L * hour));
+        // El último paso es swap: vence a las 24 h (la lista ya trae la URL nueva).
+        assertTrue(ChannelPromotions.promotedIds(entry, 10L + 24L * hour).isEmpty());
+
+        ChannelPromotions.Entry plain = new ChannelPromotions.Entry("Q", 10L, Collections.singletonList(
+                new ChannelPromotions.Step("B1", java.net.URI.create("http://b1/a.m3u8"))));
+        assertEquals(Collections.singletonList("B1"),
+                ChannelPromotions.promotedIds(plain, 10L + 24L * hour));
+    }
+
+    @Test
     public void nextBackupIsDescribedWithItsServerAndMeasuredQuality() {
         assertEquals("Cinecanal 38.87.224.19 · 1080p · 3.0 Mbps", ChannelActionScenes.describeBackup(
                 "Cinecanal", "38.87.224.19", new PublishedDirectBackups.Quality(1080, 3042, 29.97f, true, false)));
