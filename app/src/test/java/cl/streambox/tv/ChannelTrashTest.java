@@ -32,6 +32,16 @@ public final class ChannelTrashTest {
     }
 
     @Test
+    public void promoteMainRequestSwapsThePrincipalAndKeepsItsBackupId() throws Exception {
+        JSONObject request = GitHubChannelTrash.promoteMainDocument("m3u:P", "Cinecanal", "B2", "0.7.4", 0L);
+        assertEquals(1, request.getInt("schema"));
+        assertEquals("promote-main", request.getString("action"));
+        assertEquals("m3u:P", request.getString("rowKey"));
+        assertEquals("B2", request.getString("backupTvgId"));
+        assertEquals("Cinecanal", request.getString("name"));
+    }
+
+    @Test
     public void promoteRequestNamesTheBackupThatTakesThePlace() throws Exception {
         JSONObject request = GitHubChannelTrash.promoteDocument("m3u:P", "Cinecanal", "B1", "0.6.57", 0L);
         assertEquals(1, request.getInt("schema"));
@@ -55,6 +65,25 @@ public final class ChannelTrashTest {
             assertEquals("promote-backup", request.getString("action"));
             assertEquals("m3u:P", request.getString("rowKey"));
             assertEquals("B1", request.getString("backupTvgId"));
+        }
+    }
+
+    @Test
+    public void promoteMainLeavesTheSwapRequestInGitHub() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setResponseCode(201).setBody("{}"));
+
+            github(server).requestTrash("gho_accessToken0123456789ABCDEFGHIJ", "m3u:P", "Cinecanal", "B2", true,
+                    "0.7.4");
+
+            JSONObject body = new JSONObject(server.takeRequest().getBody().readUtf8());
+            assertEquals("Principal desde la app: Cinecanal", body.getString("message"));
+            JSONObject request = new JSONObject(new String(
+                    java.util.Base64.getDecoder().decode(body.getString("content")),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            assertEquals("promote-main", request.getString("action"));
+            assertEquals("m3u:P", request.getString("rowKey"));
+            assertEquals("B2", request.getString("backupTvgId"));
         }
     }
 
@@ -120,6 +149,34 @@ public final class ChannelTrashTest {
         assertEquals("http://b2/a.m3u8", parsed.get("P").steps.get(1).uri.toString());
         assertTrue(ChannelPromotions.parse("{roto").isEmpty());
         assertTrue(ChannelPromotions.parse("[{\"origin\":\"P\",\"steps\":[{\"id\":\"B\",\"url\":\"file:///x\"}]}]").isEmpty());
+    }
+
+    @Test
+    public void swapStepsSurviveSerialization() {
+        String text = ChannelPromotions.serialize(Collections.singletonList(new ChannelPromotions.Entry("P", 10L,
+                Arrays.asList(new ChannelPromotions.Step("B1", java.net.URI.create("http://b1/a.m3u8")),
+                        new ChannelPromotions.Step("B2", java.net.URI.create("http://b2/a.m3u8"), true)))));
+        Map<String, ChannelPromotions.Entry> parsed = ChannelPromotions.parse(text);
+        assertFalse(parsed.get("P").steps.get(0).swap);
+        assertTrue(parsed.get("P").steps.get(1).swap);
+    }
+
+    @Test
+    public void swapPromotionsAreNotNewRowsAndExpireAfterADay() {
+        ChannelPromotions.Entry entry = new ChannelPromotions.Entry("P", 10L, Arrays.asList(
+                new ChannelPromotions.Step("B1", java.net.URI.create("http://b1/a.m3u8")),
+                new ChannelPromotions.Step("B2", java.net.URI.create("http://b2/a.m3u8"), true)));
+        long hour = 60L * 60L * 1000L;
+        // El swap no es una fila nueva: solo B1 queda como identidad promovida.
+        assertEquals(Collections.singletonList("B1"),
+                ChannelPromotions.promotedIds(entry, 10L + 23L * hour));
+        // El último paso es swap: vence a las 24 h (la lista ya trae la URL nueva).
+        assertTrue(ChannelPromotions.promotedIds(entry, 10L + 24L * hour).isEmpty());
+
+        ChannelPromotions.Entry plain = new ChannelPromotions.Entry("Q", 10L, Collections.singletonList(
+                new ChannelPromotions.Step("B1", java.net.URI.create("http://b1/a.m3u8"))));
+        assertEquals(Collections.singletonList("B1"),
+                ChannelPromotions.promotedIds(plain, 10L + 24L * hour));
     }
 
     @Test

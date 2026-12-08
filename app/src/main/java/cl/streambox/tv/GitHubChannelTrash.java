@@ -224,11 +224,21 @@ final class GitHubChannelTrash {
     GitHubCredentialStore.Credentials requestTrash(GitHubCredentialStore.Credentials credentials,
             String rowKey, String channelName, String backupTvgId, String appVersion,
             CredentialPersister persister) throws IOException {
+        return requestTrash(credentials, rowKey, channelName, backupTvgId, false, appVersion, persister);
+    }
+
+    /**
+     * Con {@code keepOldMain} intercambia la principal con el respaldo ({@code promote-main}); la
+     * señal de hoy queda como respaldo y no va a la papelera.
+     */
+    GitHubCredentialStore.Credentials requestTrash(GitHubCredentialStore.Credentials credentials,
+            String rowKey, String channelName, String backupTvgId, boolean keepOldMain,
+            String appVersion, CredentialPersister persister) throws IOException {
         if (credentials == null || !GitHubCredentialStore.isPlausibleToken(credentials.accessToken)) {
             throw new ReauthorizationRequiredException();
         }
         try {
-            requestTrash(credentials.accessToken, rowKey, channelName, backupTvgId, appVersion);
+            requestTrash(credentials.accessToken, rowKey, channelName, backupTvgId, keepOldMain, appVersion);
             return credentials;
         } catch (InvalidAccessTokenException invalidAccessToken) {
             if (AppStrings.isBlank(credentials.refreshToken)) throw new ReauthorizationRequiredException();
@@ -238,7 +248,7 @@ final class GitHubChannelTrash {
             // del segundo pedido evita perder la nueva sesión si la app se interrumpe.
             persister.save(refreshed);
             try {
-                requestTrash(refreshed.accessToken, rowKey, channelName, backupTvgId, appVersion);
+                requestTrash(refreshed.accessToken, rowKey, channelName, backupTvgId, keepOldMain, appVersion);
                 return refreshed;
             } catch (InvalidAccessTokenException secondRejection) {
                 throw new ReauthorizationRequiredException();
@@ -275,6 +285,11 @@ final class GitHubChannelTrash {
 
     void requestTrash(String token, String rowKey, String channelName, String backupTvgId, String appVersion)
             throws IOException {
+        requestTrash(token, rowKey, channelName, backupTvgId, false, appVersion);
+    }
+
+    void requestTrash(String token, String rowKey, String channelName, String backupTvgId, boolean keepOldMain,
+            String appVersion) throws IOException {
         if (AppStrings.isBlank(rowKey) || rowKey.length() > 600) throw new IOException("Canal sin fila en el editor.");
         String fileName = requestFileName(System.currentTimeMillis(), new SecureRandom().nextInt(1 << 24));
         String payload;
@@ -282,6 +297,8 @@ final class GitHubChannelTrash {
             long now = System.currentTimeMillis();
             payload = (backupTvgId == null
                     ? requestDocument(rowKey, channelName, appVersion, now)
+                    : keepOldMain
+                    ? promoteMainDocument(rowKey, channelName, backupTvgId, appVersion, now)
                     : promoteDocument(rowKey, channelName, backupTvgId, appVersion, now)).toString(2) + "\n";
         } catch (JSONException error) {
             throw new IOException("No se pudo armar el pedido.", error);
@@ -289,7 +306,8 @@ final class GitHubChannelTrash {
         JSONObject body;
         try {
             body = new JSONObject()
-                    .put("message", "Papelera desde la app: " + safeName(channelName))
+                    .put("message", (keepOldMain ? "Principal desde la app: " : "Papelera desde la app: ")
+                            + safeName(channelName))
                     .put("content", Base64.getEncoder().encodeToString(payload.getBytes(StandardCharsets.UTF_8)))
                     .put("branch", "main");
         } catch (JSONException error) {
@@ -336,6 +354,14 @@ final class GitHubChannelTrash {
             long nowMillis) throws JSONException {
         return requestDocument(rowKey, channelName, appVersion, nowMillis)
                 .put("action", "promote-backup")
+                .put("backupTvgId", backupTvgId);
+    }
+
+    /** La fila intercambia con {@code backupTvgId}: la principal de hoy queda como respaldo. */
+    static JSONObject promoteMainDocument(String rowKey, String channelName, String backupTvgId, String appVersion,
+            long nowMillis) throws JSONException {
+        return requestDocument(rowKey, channelName, appVersion, nowMillis)
+                .put("action", "promote-main")
                 .put("backupTvgId", backupTvgId);
     }
 

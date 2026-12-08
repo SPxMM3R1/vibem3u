@@ -25,14 +25,23 @@ final class ChannelPromotions {
     private static final String KEY = "entries";
     private static final int MAX_ENTRIES = 200;
     private static final int MAX_STEPS = 32;
+    /** Con {@code promote-main} la fila publicada no cambia de tvg-id; basta un día. */
+    private static final long SWAP_MAX_MS = 24L * 60L * 60L * 1000L;
 
     static final class Step {
         final String tvgId;
         final URI uri;
+        /** {@code true} en {@code promote-main}: solo sube el respaldo, la fila no es nueva. */
+        final boolean swap;
 
         Step(String tvgId, URI uri) {
+            this(tvgId, uri, false);
+        }
+
+        Step(String tvgId, URI uri, boolean swap) {
             this.tvgId = tvgId;
             this.uri = uri;
+            this.swap = swap;
         }
     }
 
@@ -58,20 +67,31 @@ final class ChannelPromotions {
     }
 
     synchronized void add(String originId, String backupTvgId, URI backupUri, long nowMillis) {
+        add(originId, backupTvgId, backupUri, nowMillis, false);
+    }
+
+    synchronized void add(String originId, String backupTvgId, URI backupUri, long nowMillis,
+            boolean swap) {
         Entry previous = entries.remove(originId);
         List<Step> steps = previous == null ? new ArrayList<>() : new ArrayList<>(previous.steps);
-        steps.add(new Step(backupTvgId, backupUri));
+        steps.add(new Step(backupTvgId, backupUri, swap));
         entries.put(originId, new Entry(originId, nowMillis, steps));
         while (entries.size() > MAX_ENTRIES) entries.remove(entries.keySet().iterator().next());
         save();
     }
 
-    /** tvg-id de las señales ya promovidas de ese canal, en orden; el último es el principal real. */
+    /** tvg-id de las filas realmente promovidas, en orden; un swap no cambia la fila. */
     synchronized List<String> promotedIds(String originId, long nowMillis) {
-        Entry entry = entries.get(originId);
+        return promotedIds(entries.get(originId), nowMillis);
+    }
+
+    static List<String> promotedIds(Entry entry, long nowMillis) {
         if (entry == null || expired(entry, nowMillis)) return Collections.emptyList();
         List<String> ids = new ArrayList<>();
-        for (Step step : entry.steps) ids.add(step.tvgId);
+        for (Step step : entry.steps) {
+            // Un swap no es una fila nueva: la identidad del canal no cambió.
+            if (!step.swap) ids.add(step.tvgId);
+        }
         return ids;
     }
 
@@ -97,7 +117,9 @@ final class ChannelPromotions {
     }
 
     private static boolean expired(Entry entry, long nowMillis) {
-        return nowMillis - entry.atMillis >= ChannelVisibility.TRASH_PENDING_MAX_MS;
+        boolean swap = !entry.steps.isEmpty() && entry.steps.get(entry.steps.size() - 1).swap;
+        long maxMillis = swap ? SWAP_MAX_MS : ChannelVisibility.TRASH_PENDING_MAX_MS;
+        return nowMillis - entry.atMillis >= maxMillis;
     }
 
     private void save() {
@@ -110,7 +132,9 @@ final class ChannelPromotions {
             try {
                 JSONArray steps = new JSONArray();
                 for (Step step : entry.steps) {
-                    steps.put(new JSONObject().put("id", step.tvgId).put("url", step.uri.toString()));
+                    JSONObject value = new JSONObject().put("id", step.tvgId).put("url", step.uri.toString());
+                    if (step.swap) value.put("swap", true);
+                    steps.put(value);
                 }
                 array.put(new JSONObject().put("origin", entry.originId).put("at", entry.atMillis).put("steps", steps));
             } catch (org.json.JSONException ignored) {
@@ -138,7 +162,7 @@ final class ChannelPromotions {
                     String url = item.optString("url", "").trim();
                     if (id.isEmpty() || !(url.startsWith("http://") || url.startsWith("https://"))) continue;
                     try {
-                        steps.add(new Step(id, URI.create(url)));
+                        steps.add(new Step(id, URI.create(url), item.optBoolean("swap", false)));
                     } catch (IllegalArgumentException invalid) {
                         // Dirección dañada: esa señal se omite.
                     }
