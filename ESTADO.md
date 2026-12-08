@@ -12,9 +12,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa.
 - **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano y telemetría de memoria (issues #45, #42 y #43). Pendiente: probarlo con canales reales y en la Hisense.
 - Contenido reciente que conviene conocer:
-  - 0.6.85: perfil de arranque (`baseline-prof.txt`); Vavoo reutiliza la lista de la prueba
-    liviana (`RecentPlaylists`); logos del OSD y vecinos listos antes; Guía con una `RenderNode`
-    por fila y sin el título doble del bloque con foco.
+  - 0.6.85: perfil de arranque (`baseline-prof.txt`), `RecentPlaylists`, logos listos antes y Guía con `RenderNode` por fila.
   - 0.6.84: el logo del layout manda sobre el `tvg-logo` de la M3U y los wordmarks oscuros se
     dibujan en blanco. Pendiente en Lista M3U: logo de Golden (fila 58 aún con `GOLDEN HD` viejo).
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
@@ -40,6 +38,7 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Que la Roboto 3 incluida se vea igual que en los mockups (0.7.4).
 - Nitidez de los logos con el achicado en CPU (0.6.95).
 - Que ESPN 8 y Premium se vean al píxel (0.6.96).
+- Selector: calidad en dos líneas y línea técnica junto a la calidad grande, sin empujar acciones (#101).
 - Texto de abajo de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).
 - Roberto: tras un rato los canales dejan de abrir o se pegan. Se acotaron `urlLocks` y

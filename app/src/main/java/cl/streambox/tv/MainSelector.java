@@ -186,8 +186,8 @@ abstract class MainSelector extends MainGuide {
 
     // Escenario (0.6.22, mockup «F2» aprobado): el selector moderno es una franja abajo con el
     // lenguaje del OSD. Etiqueta con punto verde, la calidad actual grande, una escala de tramos
-    // (el que está en uso en cian), la señal en una línea y, a la derecha, las acciones y la
-    // línea técnica. Tamaños: los del mockup de 1920×1080 a la mitad.
+    // (el que está en uso en cian), la señal en una línea y, a la derecha, las acciones; la
+    // línea técnica va junto a la calidad grande. Tamaños: los del mockup de 1920×1080 a la mitad.
     static final float TYPE_TITLE_SP = 30f;      // calidad actual («720p»)
     static final float TYPE_META_SP = 14f;       // «2.2 Mbps · 60 fps» junto a la calidad
     static final float TYPE_OPTION_SP = 12f;     // tramos de la escala y acciones
@@ -323,6 +323,7 @@ abstract class MainSelector extends MainGuide {
     final Map<String, PublishedDirectBackups.Quality> pulseQuality = new HashMap<>();
     TextView pulseEyebrow;
     TextView pulseQualityLine;
+    TextView pulseTagsLine;
 
     static boolean isDirectSignal(ResolvedPlaybackCandidate candidate) {
         return candidate != null && candidate.getVariantId().startsWith("direct-");
@@ -445,13 +446,13 @@ abstract class MainSelector extends MainGuide {
     ) {
         if (base == null) return daily;
         if (daily == null) return base;
-        boolean missingKbps = base.kbps <= 0 && daily.kbps > 0;
+        boolean missingKbps = base.kbps < 64 && daily.kbps > 0;
         boolean missingHeight = base.height <= 0 && daily.height > 0;
         boolean missingFps = base.fps <= 0 && daily.fps > 0;
         if (!missingKbps && !missingHeight && !missingFps) return base;
         return new PublishedDirectBackups.Quality(
                 base.height > 0 ? base.height : daily.height,
-                base.kbps > 0 ? base.kbps : daily.kbps,
+                missingKbps ? daily.kbps : base.kbps,
                 base.fps > 0 ? base.fps : daily.fps,
                 base.ok,
                 base.live,
@@ -802,20 +803,36 @@ abstract class MainSelector extends MainGuide {
         pulseEyebrow.setTypeface(AppFonts.medium(this));
         pulseEyebrow.setTextColor(0x73FFFFFF);
         pulseEyebrow.setIncludeFontPadding(false);
+        // Una sola línea: el total («RESPALDO 11 DE 15») no se pierde al partirse.
+        pulseEyebrow.setSingleLine(true);
         pulseQualityLine = new TextView(this);
         pulseQualityLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
         pulseQualityLine.setTextColor(0xFFFFFFFF);
         pulseQualityLine.setFontFeatureSettings("tnum");
         pulseQualityLine.setIncludeFontPadding(false);
         pulseQualityLine.setSingleLine(true);
+        pulseQualityLine.setEllipsize(TextUtils.TruncateAt.END);
         pulseQualityLine.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
-        // Sin línea de estado (0.6.68): el bloque termina en la calidad, que queda a la altura de
-        // «Auto» y «Cambio automático» (la fila del escenario alinea por abajo).
+        pulseTagsLine = new TextView(this);
+        pulseTagsLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+        pulseTagsLine.setTextColor(0xB3FFFFFF);
+        pulseTagsLine.setFontFeatureSettings("tnum");
+        pulseTagsLine.setIncludeFontPadding(false);
+        pulseTagsLine.setSingleLine(true);
+        pulseTagsLine.setEllipsize(TextUtils.TruncateAt.END);
+        pulseTagsLine.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
+        pulseTagsLine.setVisibility(View.GONE);
+        // La calidad y su segunda línea de etiquetas cierran el bloque (la fila del escenario
+        // alinea por abajo).
         side.addView(pulseEyebrow);
         LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lineParams.topMargin = dp(5);
         side.addView(pulseQualityLine, lineParams);
+        LinearLayout.LayoutParams tagsParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tagsParams.topMargin = dp(4);
+        side.addView(pulseTagsLine, tagsParams);
         return side;
     }
 
@@ -828,6 +845,7 @@ abstract class MainSelector extends MainGuide {
         pulseEyebrow.setText(position == 0 ? getString(R.string.source_selector_pulse_principal)
                 : getString(R.string.source_selector_pulse_backup, pulseNumber(position), pulseTotal));
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
+        android.text.SpannableStringBuilder tags = new android.text.SpannableStringBuilder();
         // Con dato diario se muestra aunque la lista no responda ahora, y se avisa el estado.
         if (quality != null && (quality.ok || quality.daily)) {
             if (quality.height > 0) {
@@ -835,25 +853,39 @@ abstract class MainSelector extends MainGuide {
                 line.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, line.length(),
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
-            List<String> parts = new ArrayList<>();
-            if (quality.kbps > 0) parts.add(formatBitrate(quality.kbps * 1000L));
-            if (quality.fps > 0) parts.add(fpsText(quality.fps, quality.interlaced) + " fps");
-            if (!AppStrings.isBlank(quality.codec)) parts.add(DirectPulse.codecLabel(quality.codec));
+            // Primera línea: alto en negrita, Mbps y fps.
+            List<String> head = new ArrayList<>();
+            if (quality.kbps > 0) head.add(formatBitrate(quality.kbps * 1000L));
+            if (quality.fps > 0) head.add(fpsText(quality.fps, quality.interlaced) + " fps");
+            if (!head.isEmpty()) {
+                int start = line.length();
+                line.append(start > 0 ? "  " : "").append(TextUtils.join(" · ", head));
+                line.setSpan(new ForegroundColorSpan(0xB3FFFFFF), start, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                line.setSpan(new android.text.style.RelativeSizeSpan(0.87f), start, line.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            // Segunda línea: códec, AC3, origen del dato y estado.
+            List<String> rest = new ArrayList<>();
+            if (!AppStrings.isBlank(quality.codec)) rest.add(DirectPulse.codecLabel(quality.codec));
             boolean ac3 = quality.ac3;
             if (!ac3 && quality.live) {
                 PublishedDirectBackups.Quality daily = pulseQuality.get(item.variant);
                 ac3 = daily != null && daily.ac3;
             }
-            if (ac3) parts.add("AC3");
-            if (quality.declared) parts.add(getString(R.string.source_selector_pulse_declared));
-            else if (quality.daily) parts.add(getString(R.string.source_selector_pulse_daily));
-            if (!quality.ok) parts.add(getString(R.string.source_selector_pulse_no_signal_now));
-            if (!parts.isEmpty()) {
-                int start = line.length();
-                line.append(start > 0 ? "  " : "").append(TextUtils.join(" · ", parts));
-                line.setSpan(new ForegroundColorSpan(0xB3FFFFFF), start, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                line.setSpan(new android.text.style.RelativeSizeSpan(0.87f), start, line.length(),
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (ac3) rest.add("AC3");
+            if (quality.declared) rest.add(getString(R.string.source_selector_pulse_declared));
+            else if (quality.daily) rest.add(getString(R.string.source_selector_pulse_daily));
+            if (!quality.ok) rest.add(getString(R.string.source_selector_pulse_no_signal_now));
+            if (!rest.isEmpty()) {
+                tags.append(TextUtils.join(" · ", rest));
+                if (!quality.ok) {
+                    String noSignal = getString(R.string.source_selector_pulse_no_signal_now);
+                    int at = tags.toString().lastIndexOf(noSignal);
+                    if (at >= 0) {
+                        tags.setSpan(new ForegroundColorSpan(0xFFFFC266), at, at + noSignal.length(),
+                                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    }
+                }
             }
             if (line.length() == 0) {
                 line.append(getString(R.string.source_selector_pulse_unmeasured));
@@ -865,6 +897,15 @@ abstract class MainSelector extends MainGuide {
                     : R.string.source_selector_pulse_no_signal));
         }
         pulseQualityLine.setText(line);
+        if (pulseTagsLine != null) {
+            if (tags.length() > 0) {
+                pulseTagsLine.setText(tags);
+                pulseTagsLine.setVisibility(View.VISIBLE);
+            } else {
+                pulseTagsLine.setText("");
+                pulseTagsLine.setVisibility(View.GONE);
+            }
+        }
         if (pulseCompact != null) {
             android.text.SpannableStringBuilder compact = new android.text.SpannableStringBuilder(position == 0
                     ? getString(R.string.source_selector_compact_principal)
@@ -874,6 +915,9 @@ abstract class MainSelector extends MainGuide {
             compact.setSpan(new ForegroundColorSpan(0xFFFFFFFF), 0, compact.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             if (position > 0) compact.append(getString(R.string.source_selector_compact_of, pulseTotal));
             String plain = line.toString().trim().replace("  ", " · ");
+            if (tags.length() > 0) {
+                plain = plain.isEmpty() ? tags.toString() : plain + " · " + tags;
+            }
             compact.append(" · ").append(plain);
             pulseCompact.setText(compact);
         }
@@ -965,9 +1009,9 @@ abstract class MainSelector extends MainGuide {
     LinearLayout stageBottom;
 
     /**
-     * Escenario: arriba la escala y, a la derecha, las acciones con la línea técnica debajo;
-     * abajo, la señal en línea con todo el ancho (hasta 9 versiones TvVoo). Las opciones se
-     * agregan después con {@link #stageAdd}.
+     * Escenario: arriba la escala y, a la derecha, las acciones; la línea técnica va junto a la
+     * calidad grande. Abajo, la señal en línea con todo el ancho (hasta 9 versiones TvVoo). Las
+     * opciones se agregan después con {@link #stageAdd}.
      */
     void minimalStage(String inlineLabel) {
         LinearLayout top = new LinearLayout(this);
@@ -1139,6 +1183,49 @@ abstract class MainSelector extends MainGuide {
         meta.setSingleLine(true);
         meta.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
         return meta;
+    }
+
+    /**
+     * La línea técnica va a la derecha de la calidad grande; así el hueco sobre las acciones
+     * queda libre (ahí irá luego «Promover a principal»).
+     */
+    void attachMinimalTech() {
+        LinearLayout hero = (LinearLayout) findViewById(R.id.source_selector_hero);
+        if (hero == null) return;
+        // El título y el estado son los dos primeros hijos fijos del layout.
+        while (hero.getChildCount() > 2) hero.removeViewAt(2);
+        TextView tech = minimalTech();
+        if (tech == null) return;
+        hero.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        FrameLayout box = new FrameLayout(this);
+        box.addView(tech, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL | Gravity.END));
+        LinearLayout.LayoutParams boxParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        boxParams.gravity = Gravity.CENTER_VERTICAL;
+        hero.addView(box, boxParams);
+    }
+
+    /** El detalle no empuja las acciones: deja 24 dp libres antes de {@link #stageRight}. */
+    void limitPulseSideWidth(LinearLayout side) {
+        View panel = findViewById(R.id.source_selector_panel);
+        if (side == null || stageRight == null || panel == null) return;
+        side.post(() -> {
+            if (side.getParent() == null || stageRight == null || !isSourceSelectorVisible()) return;
+            // Un callback de un render anterior no debe tocar las líneas del actual.
+            if (pulseQualityLine == null || pulseQualityLine.getParent() != side) return;
+            int[] sideAt = new int[2];
+            int[] panelAt = new int[2];
+            side.getLocationOnScreen(sideAt);
+            panel.getLocationOnScreen(panelAt);
+            int panelRight = panelAt[0] + panel.getWidth() - panel.getPaddingRight();
+            int available = panelRight - stageRight.getWidth() - sideAt[0] - dp(24);
+            if (available <= 0) return;
+            if (pulseEyebrow != null) pulseEyebrow.setMaxWidth(available);
+            if (pulseQualityLine != null) pulseQualityLine.setMaxWidth(available);
+            if (pulseTagsLine != null) pulseTagsLine.setMaxWidth(available);
+        });
     }
 
     /** La calidad que se está viendo («720p»), o vacío si el video aún no informa su alto. */
@@ -1450,7 +1537,9 @@ abstract class MainSelector extends MainGuide {
             LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             sideParams.setMarginStart(dp(22));
-            stageInline.addView(pulseSide(), sideParams);
+            LinearLayout side = pulseSide();
+            stageInline.addView(side, sideParams);
+            limitPulseSideWidth(side);
             refreshPulseBars();
             showPulseDetail(pulseBars.get(Math.min(Math.max(0, pulseInUse), pulseBars.size() - 1)));
             Channel pulseChannel = playbackChannel;
@@ -1471,13 +1560,7 @@ abstract class MainSelector extends MainGuide {
             setMinimalStatus(fallbackStatus, false);
         }
         minimalActions(actionsLine);
-        TextView tech = minimalTech();
-        if (tech != null) {
-            LinearLayout.LayoutParams techParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            techParams.topMargin = dp(10);
-            stageRight.addView(tech, techParams);
-        }
+        attachMinimalTech();
         fitSourceSelectorList(sourceCandidateViews.size());
         int focusIndex = 0;
         for (int index = 0; index < playbackOptions.size(); index++) {
@@ -1799,7 +1882,9 @@ abstract class MainSelector extends MainGuide {
             LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             sideParams.setMarginStart(dp(26));
-            stageLadder.addView(pulseSide(), sideParams);
+            LinearLayout side = pulseSide();
+            stageLadder.addView(side, sideParams);
+            limitPulseSideWidth(side);
         } else {
             // Detalle sin mostrar: showScreenDetail y showPulseDetail lo siguen llenando.
             pulseSide();
@@ -1858,14 +1943,8 @@ abstract class MainSelector extends MainGuide {
         sourceSelectorTitle.setText(!AppStrings.isBlank(hero) ? hero : section);
         setMinimalStatus(minimalHeroMeta(), true);
         minimalActions(0);
-        // Acciones a la altura de las pantallas; la línea técnica, encima.
-        TextView tech = minimalTech();
-        if (tech != null) {
-            LinearLayout.LayoutParams techParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            techParams.bottomMargin = dp(12);
-            stageRight.addView(tech, 0, techParams);
-        }
+        // Acciones a la altura de las pantallas; la línea técnica, junto a la calidad grande.
+        attachMinimalTech();
         fitSourceSelectorList(sourceCandidateViews.size());
         if (inUseQuality >= 0) showScreenDetail(playbackOptions.get(inUseQuality));
         else if (autoIndex >= 0) showScreenDetail(playbackOptions.get(autoIndex));
@@ -2253,6 +2332,10 @@ abstract class MainSelector extends MainGuide {
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         pulseQualityLine.setText(line);
+        if (pulseTagsLine != null) {
+            pulseTagsLine.setText("");
+            pulseTagsLine.setVisibility(View.GONE);
+        }
     }
 
     /**
