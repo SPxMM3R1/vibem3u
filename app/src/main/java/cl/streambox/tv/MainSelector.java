@@ -186,8 +186,8 @@ abstract class MainSelector extends MainGuide {
 
     // Escenario (0.6.22, mockup «F2» aprobado): el selector moderno es una franja abajo con el
     // lenguaje del OSD. Etiqueta con punto verde, la calidad actual grande, una escala de tramos
-    // (el que está en uso en cian), la señal en una línea y, a la derecha, las acciones con la
-    // línea técnica debajo. Tamaños: los del mockup de 1920×1080 a la mitad.
+    // (el que está en uso en cian), la señal en una línea y, a la derecha, las acciones; la línea
+    // técnica va en su propia fila al final. Tamaños: los del mockup de 1920×1080 a la mitad.
     static final float TYPE_TITLE_SP = 30f;      // calidad actual («720p»)
     static final float TYPE_META_SP = 14f;       // etiqueta junto a la calidad
     static final float TYPE_OPTION_SP = 12f;     // tramos de la escala y acciones
@@ -1007,11 +1007,13 @@ abstract class MainSelector extends MainGuide {
     LinearLayout stageActions;
     LinearLayout stageRight;
     LinearLayout stageBottom;
+    /** Línea técnica del render actual, para no duplicarla. */
+    TextView stageTechView;
 
     /**
-     * Escenario: arriba la escala y, a la derecha, las acciones con la línea técnica debajo.
-     * Abajo, la señal en línea con todo el ancho (hasta 9 versiones TvVoo). Las opciones se
-     * agregan después con {@link #stageAdd}.
+     * Escenario: arriba la escala y, a la derecha, las acciones. Abajo, la señal en línea con todo
+     * el ancho (hasta 9 versiones TvVoo); la línea técnica se agrega al final con
+     * {@link #attachStageTech}. Las opciones se agregan después con {@link #stageAdd}.
      */
     void minimalStage(String inlineLabel) {
         LinearLayout top = new LinearLayout(this);
@@ -1194,15 +1196,18 @@ abstract class MainSelector extends MainGuide {
         return meta;
     }
 
-    /** La línea técnica va debajo de las acciones, alineada a la derecha de {@link #stageRight}. */
+    /** La línea técnica va como fila propia al final de {@link #sourceSelectorOptions}. */
     void attachStageTech() {
-        if (stageRight == null) return;
+        if (sourceSelectorOptions == null) return;
+        if (stageTechView != null && stageTechView.getParent() == sourceSelectorOptions) return;
         TextView tech = minimalTech();
         if (tech == null) return;
+        tech.setGravity(Gravity.END);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(10);
-        stageRight.addView(tech, params);
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(6);
+        sourceSelectorOptions.addView(tech, params);
+        stageTechView = tech;
     }
 
     /** El detalle no empuja las acciones: deja 24 dp libres antes de {@link #stageActions}. */
@@ -1411,8 +1416,8 @@ abstract class MainSelector extends MainGuide {
 
     /**
      * Render final: la escala (calidades; si no hay, las señales o versiones), la señal o
-     * versión en línea debajo, las acciones y la línea técnica. Las vistas se registran en el
-     * orden de playbackOptions: selectFocusedSource usa ese mismo índice.
+     * versión en línea debajo, las acciones y, al final, la línea técnica. Las vistas se registran
+     * en el orden de playbackOptions: selectFocusedSource usa ese mismo índice.
      */
     void renderMinimalOptions(String fallbackStatus) {
         beginMinimalSelector();
@@ -1934,7 +1939,7 @@ abstract class MainSelector extends MainGuide {
         sourceSelectorTitle.setText(!AppStrings.isBlank(hero) ? hero : section);
         setMinimalStatus(minimalHeroMeta(), true);
         minimalActions(0);
-        // Acciones a la altura de las pantallas y la línea técnica debajo.
+        // Acciones a la altura de las pantallas; la línea técnica va en su propia fila al final.
         attachStageTech();
         fitSourceSelectorList(sourceCandidateViews.size());
         if (inUseQuality >= 0) showScreenDetail(playbackOptions.get(inUseQuality));
