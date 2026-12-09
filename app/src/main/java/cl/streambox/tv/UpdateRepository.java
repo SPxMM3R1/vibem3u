@@ -15,6 +15,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
+import okhttp3.Call;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -40,9 +41,13 @@ final class UpdateRepository {
     private static final long MAX_APK_BYTES = 250L * 1024L * 1024L;
     private static final String USER_AGENT = "VibeM3U-Android-TV";
 
-    private final OkHttpClient client;
+    /**
+     * Los dos clientes que usa la clase, creados una vez en el constructor (#119):
+     * antes cada pedido derivaba uno nuevo con {@code newBuilder()}.
+     */
+    private final OkHttpClient latestClient;
+    private final OkHttpClient downloadClient;
     private final URI latestReleaseUri;
-    private final long latestCallTimeoutMs;
     private final long downloadCallTimeoutMs;
     private final long slowWindowMs;
     private final long minSlowWindowBytes;
@@ -90,9 +95,13 @@ final class UpdateRepository {
             long minSlowWindowBytes,
             boolean validateReleaseUris
     ) {
-        this.client = client;
+        // Consulta del release: tope total de {@code latestCallTimeoutMs} y
+        // redirecciones automáticas. Descarga: sin seguimiento automático (los
+        // saltos se siguen a mano en {@link #openFollowingRedirects}); su plazo
+        // restante por salto va por llamada, sobre este mismo cliente.
+        this.latestClient = buildClient(client, latestCallTimeoutMs, true);
+        this.downloadClient = buildClient(client, downloadCallTimeoutMs, false);
         this.latestReleaseUri = latestReleaseUri;
-        this.latestCallTimeoutMs = latestCallTimeoutMs;
         this.downloadCallTimeoutMs = downloadCallTimeoutMs;
         this.slowWindowMs = slowWindowMs;
         this.minSlowWindowBytes = minSlowWindowBytes;
@@ -112,7 +121,7 @@ final class UpdateRepository {
                 .header("X-GitHub-Api-Version", "2022-11-28")
                 .build();
         String response;
-        try (Response httpResponse = clientFor(latestCallTimeoutMs, true).newCall(request).execute()) {
+        try (Response httpResponse = latestClient.newCall(request).execute()) {
             if (httpResponse.code() != 200) {
                 throw new IOException("GitHub respondió " + httpResponse.code() + ".");
             }
@@ -288,9 +297,12 @@ final class UpdateRepository {
             long remainingMs = Math.max(
                     1L,
                     TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
-            Response response = clientFor(remainingMs, false)
-                    .newCall(requestBuilder(current).build())
-                    .execute();
+            // El plazo restante reemplaza el {@code callTimeout} del cliente de
+            // descarga en esta llamada (#119): así el plazo total se mantiene entre
+            // saltos sin construir un cliente nuevo por salto.
+            Call call = downloadClient.newCall(requestBuilder(current).build());
+            call.timeout().timeout(remainingMs, TimeUnit.MILLISECONDS);
+            Response response = call.execute();
             int status = response.code();
             if (status < 300 || status >= 400) return response;
 
@@ -307,8 +319,12 @@ final class UpdateRepository {
         throw new IOException("Demasiadas redirecciones al descargar.");
     }
 
-    private OkHttpClient clientFor(long callTimeoutMs, boolean followRedirects) {
-        return client.newBuilder()
+    private static OkHttpClient buildClient(
+            OkHttpClient base,
+            long callTimeoutMs,
+            boolean followRedirects
+    ) {
+        return base.newBuilder()
                 .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                 .callTimeout(Math.max(1L, callTimeoutMs), TimeUnit.MILLISECONDS)
