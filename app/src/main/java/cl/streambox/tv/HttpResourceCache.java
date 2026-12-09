@@ -142,6 +142,14 @@ final class HttpResourceCache {
     static final long TEXT_CALL_TIMEOUT_MS = 60_000L;
     static final long LOGO_CALL_TIMEOUT_MS = 20_000L;
     static final long EPG_CALL_TIMEOUT_MS = 180_000L;
+    /**
+     * Un cliente por tope, creado una sola vez al cargar la clase (#119): antes
+     * {@link #newCall} derivaba un cliente nuevo en cada pedido. Todos comparten el
+     * pool, el dispatcher y el DNS de {@link SharedHttpClient} vía {@code newBuilder()}.
+     */
+    private static final OkHttpClient TEXT_CLIENT = buildClient(TEXT_CALL_TIMEOUT_MS);
+    private static final OkHttpClient LOGO_CLIENT = buildClient(LOGO_CALL_TIMEOUT_MS);
+    private static final OkHttpClient EPG_CLIENT = buildClient(EPG_CALL_TIMEOUT_MS);
     /** Gracia sobre el tope total para los hilos que esperan una descarga compartida (#109). */
     private static final long AWAIT_GRACE_MS = 5_000L;
     /**
@@ -368,10 +376,10 @@ final class HttpResourceCache {
     }
 
     /**
-     * Arma un pedido OkHttp derivado del cliente compartido (mismo pool, dispatcher y
-     * DNS), con los tiempos de conexión/lectura de siempre y el tope total del pedido
-     * como {@code callTimeout}. Sin {@code Accept-Encoding} manual, OkHttp transparenta
-     * gzip igual que antes.
+     * Arma un pedido sobre el cliente del tope, derivado del cliente compartido
+     * (mismo pool, dispatcher y DNS), con los tiempos de conexión/lectura de siempre
+     * y el tope total del pedido como {@code callTimeout}. Sin {@code Accept-Encoding}
+     * manual, OkHttp transparenta gzip igual que antes.
      */
     private static Call newCall(
             String url,
@@ -389,15 +397,27 @@ final class HttpResourceCache {
             if (userAgent != null) builder.header("User-Agent", userAgent);
             if (!AppStrings.isBlank(etag)) builder.header("If-None-Match", etag);
             if (!AppStrings.isBlank(lastModified)) builder.header("If-Modified-Since", lastModified);
-            OkHttpClient client = SharedHttpClient.get().newBuilder()
-                    .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                    .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
-                    .callTimeout(Math.max(1L, callTimeoutMs), TimeUnit.MILLISECONDS)
-                    .build();
-            return client.newCall(builder.build());
+            return clientFor(callTimeoutMs).newCall(builder.build());
         } catch (IllegalArgumentException error) {
             throw new IOException("La URL del recurso no es válida.", error);
         }
+    }
+
+    /** Cliente reutilizable del tope; un tope sin cliente propio (p. ej. en pruebas) deriva uno en el momento. */
+    private static OkHttpClient clientFor(long callTimeoutMs) {
+        long timeoutMs = Math.max(1L, callTimeoutMs);
+        if (timeoutMs == TEXT_CALL_TIMEOUT_MS) return TEXT_CLIENT;
+        if (timeoutMs == LOGO_CALL_TIMEOUT_MS) return LOGO_CLIENT;
+        if (timeoutMs == EPG_CALL_TIMEOUT_MS) return EPG_CLIENT;
+        return buildClient(timeoutMs);
+    }
+
+    private static OkHttpClient buildClient(long callTimeoutMs) {
+        return SharedHttpClient.get().newBuilder()
+                .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .callTimeout(Math.max(1L, callTimeoutMs), TimeUnit.MILLISECONDS)
+                .build();
     }
 
     private static FetchResult awaitFetch(
