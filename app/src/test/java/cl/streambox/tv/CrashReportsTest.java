@@ -341,7 +341,7 @@ public final class CrashReportsTest {
 
     @Test
     public void issueBodyCarriesSanitizedReportAndFooter() {
-        String report = "fallo https://tv.example.com/lista.m3u?token=abc123 desde 192.168.1.20\n"
+        String report = "fallo https://tv.example.com/lista.m3u?token=abc123 desde 192.168.1.20 token=xyz789\n"
                 + "```\n";
 
         String body = CrashReports.issueBody(report, "0.7.6");
@@ -352,6 +352,7 @@ public final class CrashReportsTest {
         assertTrue(body.contains("<ip>"));
         assertFalse(body.contains("tv.example.com"));
         assertFalse(body.contains("abc123"));
+        assertFalse(body.contains("xyz789"));
         assertFalse(body.contains("192.168.1.20"));
         assertTrue(body.contains("\n```\n\nEnviado automáticamente por VibeM3U 0.7.6.\n"));
         assertTrue(body.endsWith("Enviado automáticamente por VibeM3U 0.7.6.\n"));
