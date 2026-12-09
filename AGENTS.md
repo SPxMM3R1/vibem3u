@@ -37,6 +37,7 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   (`trash`, `promote-backup`) que Lista M3U aplica.
 - Credenciales (GitHub, Highfly Premium) solo cifradas con Android Keystore; URL y tokens de
   sesión solo en RAM.
+- Informes de cierre (#110): `CrashReports` los guarda saneados en `filesDir/crash` (máx. 12 KB y 3 pendientes); el envío a GitHub solo va con la TV vinculada y ningún token en el APK.
 
 ## Arquitectura
 
