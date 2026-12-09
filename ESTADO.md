@@ -55,6 +55,7 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
 - En pausa por decisión del usuario: mascotas (Pixi y Ghosty) y animación de inicio.
+- Seguir separando `MainSelector`, `MainPlayback` y `SettingsActivity` (#111).
 
 ## Entorno
 

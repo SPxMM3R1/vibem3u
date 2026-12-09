@@ -48,6 +48,7 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   método que una capa usa y otra superior implementa se declara `abstract` en `MainState`.
 - Lint de Media3: `MainActivity` es API inestable; otras clases no leen sus constantes (van en
   clases propias como `LogoFit`). Marcar `@UnstableApi`/`@OptIn` solo en la clase que lo usa.
+- Las piezas puras del selector viven en `SelectorPulseModel`, `SelectorLabels` y `SelectorViews`.
 - Opciones: una página por `res/layout/settings_page_*.xml`; pestañas desde `tabIds`/`pageIds`;
   usar `providersTab`/`updatesTab`, no constantes fijas. Los interruptores se guardan al instante.
 - Contratos: `docs/osd-hilos.md` (hilos y superficies del OSD), `docs/contrato-resolutores.md`,

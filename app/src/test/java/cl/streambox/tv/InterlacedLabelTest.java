@@ -10,11 +10,11 @@ import static org.junit.Assert.assertTrue;
 public final class InterlacedLabelTest {
     @Test
     public void labelUsesIForInterlaced() {
-        assertEquals("1080p", MainSelector.scanLabel(1080, true));
-        assertEquals("720p", MainSelector.scanLabel(720, false));
-        assertEquals("59.9", MainSelector.fpsText(29.97f, true));
-        assertEquals("30", MainSelector.fpsText(30f, false));
-        assertEquals("50", MainSelector.fpsText(25f, true));
+        assertEquals("1080p", SelectorLabels.scanLabel(1080, true));
+        assertEquals("720p", SelectorLabels.scanLabel(720, false));
+        assertEquals("59.9", SelectorLabels.fpsText(29.97f, true));
+        assertEquals("30", SelectorLabels.fpsText(30f, false));
+        assertEquals("50", SelectorLabels.fpsText(25f, true));
     }
 
     @Test
