@@ -95,9 +95,9 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   registra «hilos de reproducción saturados» y falla normal. Las esperas de `HttpResourceCache`
   y `ChannelLogoCache` usan `task.get` con tiempo. Tras ≥30 s en segundo plano, al volver se
   descartan las conexiones ociosas de `SharedHttpClient` en un hilo de fondo.
-- Todo HTTP de `HttpResourceCache` va por OkHttp derivado de `SharedHttpClient`, con
-  `callTimeout` total por pedido: 60 s texto/JSON/M3U, 20 s logos y 180 s EPG; no volver a
-  `HttpURLConnection` ahí. (`UpdateRepository` sigue en `HttpURLConnection` hasta su paso aparte.)
+- Todo HTTP va por OkHttp derivado de `SharedHttpClient`, con `callTimeout` total por pedido
+  (60 s texto/JSON/M3U, 20 s logos, 180 s EPG; actualizador 20 s y APK 10 min); no volver a
+  `HttpURLConnection`.
 - Aviso de mejor calidad: se programa desde `markPlaybackStarted`; exige `measureSustained`
   (2 segmentos ≥1,5× tiempo real, con un reintento); si el cambio falla en 20 s vuelve atrás.
 - `TsAudioFilterDataSource` envuelve toda fuente: solo edita tipo y CRC de la PMT; acepta segmentos
