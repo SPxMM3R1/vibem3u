@@ -22,10 +22,13 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -126,6 +129,12 @@ final class HttpResourceCache {
 
     private static final int CONNECT_TIMEOUT_MS = 12_000;
     private static final int READ_TIMEOUT_MS = 25_000;
+    /**
+     * Tope de espera de una descarga compartida (issue #109): una lectura que no responde
+     * no debe dejar esperando para siempre a los hilos que comparten la misma tarea. El
+     * plazo total por descarga que corta la conexión queda en #112.
+     */
+    private static final long AWAIT_TIMEOUT_MS = 65_000L;
     /**
      * Tope de los mapas de sesión. Cada logo o lista distinta suma una URL; sin tope la
      * memoria de la app crecía durante días aunque cada entrada sea chica.
@@ -254,12 +263,12 @@ final class HttpResourceCache {
         );
         FutureTask<FetchResult> active = inFlight.putIfAbsent(url, task);
         if (active != null) {
-            return awaitFetch(active);
+            return awaitFetch(active, false);
         }
 
         try {
             task.run();
-            return awaitFetch(task);
+            return awaitFetch(task, true);
         } finally {
             removeInFlight(url, task);
         }
@@ -343,12 +352,19 @@ final class HttpResourceCache {
         }
     }
 
-    private static FetchResult awaitFetch(FutureTask<FetchResult> task) throws IOException {
+    private static FetchResult awaitFetch(FutureTask<FetchResult> task, boolean owner)
+            throws IOException {
         try {
-            return task.get();
+            return task.get(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw new IOException("La solicitud de caché fue interrumpida.", error);
+        } catch (TimeoutException error) {
+            // Solo el dueño de la descarga puede cancelar la tarea compartida.
+            if (owner) task.cancel(true);
+            throw new IOException("La solicitud de caché tardó demasiado.", error);
+        } catch (CancellationException error) {
+            throw new IOException("La solicitud de caché fue cancelada.", error);
         } catch (ExecutionException error) {
             Throwable cause = error.getCause();
             if (cause instanceof IOException) throw (IOException) cause;

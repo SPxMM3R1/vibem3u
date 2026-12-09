@@ -20,13 +20,18 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public final class ChannelLogoCache {
     private static final int MAX_LOGO_BYTES = 2 * 1024 * 1024;
+    /** Tope de espera de una descarga/render compartido (issue #109); el total va en #112. */
+    private static final long AWAIT_TIMEOUT_MS = 25_000L;
     // 0.6.45: con 96 archivos el caché no alcanzaba para los ~166 logos de las listas
     // (y cada logo se guarda dibujado en dos tamaños, guía y OSD): se borraban y se volvían
     // a descargar al recorrer la guía. 1.024 cubre Lista 1 + Lista 2 con margen; los logos
@@ -196,10 +201,10 @@ public final class ChannelLogoCache {
                 () -> refreshIfChangedOnce(url, targetWidthPx, targetHeightPx)
         );
         FutureTask<RefreshResult> active = refreshInFlight.putIfAbsent(refreshKey, task);
-        if (active != null) return awaitRefresh(active);
+        if (active != null) return awaitRefresh(active, false);
         try {
             task.run();
-            return awaitRefresh(task);
+            return awaitRefresh(task, true);
         } finally {
             removeRefreshInFlight(refreshKey, task);
         }
@@ -297,21 +302,26 @@ public final class ChannelLogoCache {
                 () -> fetchAndDecode(url, targetWidthPx, targetHeightPx)
         );
         FutureTask<Bitmap> active = fetchInFlight.putIfAbsent(fetchKey, task);
-        if (active != null) return awaitBitmap(active);
+        if (active != null) return awaitBitmap(active, false);
         try {
             task.run();
-            return awaitBitmap(task);
+            return awaitBitmap(task, true);
         } finally {
             removeFetchInFlight(fetchKey, task);
         }
     }
 
-    private static Bitmap awaitBitmap(FutureTask<Bitmap> task) throws IOException {
+    private static Bitmap awaitBitmap(FutureTask<Bitmap> task, boolean owner) throws IOException {
         try {
-            return task.get();
+            return task.get(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw new IOException("La carga del logo fue interrumpida.", error);
+        } catch (TimeoutException error) {
+            if (owner) task.cancel(true);
+            throw new IOException("La carga del logo tardó demasiado.", error);
+        } catch (CancellationException error) {
+            throw new IOException("La carga del logo fue cancelada.", error);
         } catch (ExecutionException error) {
             Throwable cause = error.getCause();
             if (cause instanceof IOException) throw (IOException) cause;
@@ -321,12 +331,18 @@ public final class ChannelLogoCache {
         }
     }
 
-    private static RefreshResult awaitRefresh(FutureTask<RefreshResult> task) throws IOException {
+    private static RefreshResult awaitRefresh(FutureTask<RefreshResult> task, boolean owner)
+            throws IOException {
         try {
-            return task.get();
+            return task.get(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             throw new IOException("La actualización del logo fue interrumpida.", error);
+        } catch (TimeoutException error) {
+            if (owner) task.cancel(true);
+            throw new IOException("La actualización del logo tardó demasiado.", error);
+        } catch (CancellationException error) {
+            throw new IOException("La actualización del logo fue cancelada.", error);
         } catch (ExecutionException error) {
             Throwable cause = error.getCause();
             if (cause instanceof IOException) throw (IOException) cause;

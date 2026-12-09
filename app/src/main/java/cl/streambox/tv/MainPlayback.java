@@ -363,14 +363,19 @@ abstract class MainPlayback extends MainState {
             return;
         }
         if (!resolver.cacheResolvedSource() || resolver.cacheTtlMillis() <= 0L) return;
-        playbackExecutor.submit(() -> {
-            ResolutionContext context = new ResolutionContext(15_000L);
-            try (ResolutionContext.Scope ignored = context.activate()) {
-                resolverCoordinator.resolve(last, resolver, false, ResolutionProgressListener.NONE);
-            } catch (Exception ignored) {
-                // Si falla, el canal se resuelve como siempre al abrirse.
-            }
-        });
+        try {
+            playbackExecutor.submit(() -> {
+                ResolutionContext context = new ResolutionContext(15_000L);
+                try (ResolutionContext.Scope ignored = context.activate()) {
+                    resolverCoordinator.resolve(last, resolver, false, ResolutionProgressListener.NONE);
+                } catch (Exception ignored) {
+                    // Si falla, el canal se resuelve como siempre al abrirse.
+                }
+            });
+        } catch (RejectedExecutionException rejected) {
+            // Sin hilos libres: el canal se resolverá igualmente al abrirse.
+            logPlaybackSaturation();
+        }
     }
 
     /**
@@ -1312,7 +1317,7 @@ abstract class MainPlayback extends MainState {
             }
         });
         playbackResolutionStartedElapsedRealtime = SystemClock.elapsedRealtime();
-        playbackResolutionTask = playbackExecutor.submit(() -> {
+        Runnable resolutionWork = () -> {
             try (ResolutionContext.Scope ignored = resolutionContext.activate()) {
                 resolutionContext.check();
                 startupMetrics.dequeued(measurementId);
@@ -1359,7 +1364,23 @@ abstract class MainPlayback extends MainState {
                     handleResolutionFailure(channel, resolver, expectedGeneration, error);
                 });
             }
-        });
+        };
+        try {
+            playbackResolutionTask = playbackExecutor.submit(resolutionWork);
+        } catch (RejectedExecutionException rejected) {
+            playbackResolutionStartedElapsedRealtime = -1L;
+            playbackResolutionContext = null;
+            playbackResolutionTask = null;
+            startupMetrics.failed(measurementId);
+            resolutionContext.cancel();
+            logPlaybackSaturation();
+            handleResolutionFailure(
+                    channel,
+                    resolver,
+                    expectedGeneration,
+                    new java.io.IOException("Sin hilos libres")
+            );
+        }
     }
 
     /** La fuente elegida la última vez en el selector, si el resolutor todavía la ofrece. */

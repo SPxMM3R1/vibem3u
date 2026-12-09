@@ -91,9 +91,10 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   decodificador (`getVideoDecoderCounters`), válido también en modo túnel.
 - Topes duros: la resolución tiene 25 s y el arranque de Media3 30 s sin primer cuadro; al vencer
   se registra «resolución colgada»/«arranque sin imagen» y se sigue por reintentos/respaldo.
-  `playbackExecutor` es elástico (2→6) y `MemoryTelemetry` corre fuera de él. Tras ≥30 s en
-  segundo plano, al volver se descartan las conexiones ociosas de `SharedHttpClient` en un hilo
-  de fondo.
+  `playbackExecutor` es elástico (2→6) con techo de 4 hilos de respaldo (total 10); saturado
+  registra «hilos de reproducción saturados» y falla normal. Las esperas de `HttpResourceCache`
+  y `ChannelLogoCache` usan `task.get` con tiempo. Tras ≥30 s en segundo plano, al volver se
+  descartan las conexiones ociosas de `SharedHttpClient` en un hilo de fondo.
 - Aviso de mejor calidad: se programa desde `markPlaybackStarted`; exige `measureSustained`
   (2 segmentos ≥1,5× tiempo real, con un reintento); si el cambio falla en 20 s vuelve atrás.
 - `TsAudioFilterDataSource` envuelve toda fuente: solo edita tipo y CRC de la PMT; acepta segmentos

@@ -80,6 +80,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -2652,7 +2653,7 @@ abstract class MainSelector extends MainGuide {
                 sourceSelectorStatus.setText(sourceSelectorProgressText(progress, providerLabel(resolver)));
             }
         });
-        sourceCandidateTask = playbackExecutor.submit(() -> {
+        Runnable candidateWork = () -> {
             try (ResolutionContext.Scope ignored = context.activate()) {
                 context.check();
                 List<ResolvedPlaybackCandidate> resolved = withDirectPrincipal(
@@ -2675,7 +2676,13 @@ abstract class MainSelector extends MainGuide {
                         expectedGeneration
                 ));
             }
-        });
+        };
+        try {
+            sourceCandidateTask = playbackExecutor.submit(candidateWork);
+        } catch (RejectedExecutionException rejected) {
+            logPlaybackSaturation();
+            failSourceSelectorQuery(requestId, channel, expectedGeneration);
+        }
     }
 
     void finishSourceSelectorQuery(

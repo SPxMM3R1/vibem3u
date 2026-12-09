@@ -40,11 +40,9 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Selector de 0.7.5 (#101).
 - Texto de abajo de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).
-- Roberto (#107): «Preparando reproducción…» sin tope. La resolución corta a los 25 s y
-  el arranque sin primer cuadro a los 30 s; `playbackExecutor` es elástico (2→6) y
-  `MemoryTelemetry` va fuera. Tras ≥30 s en segundo plano descarta las conexiones ociosas
-  («vuelta a primer plano tras N s»). Buscar «resolución colgada»/«arranque sin imagen» en
-  `VibeM3U-Playback` en la Hisense.
+- Roberto (#107/#109): resolución 25 s, arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
+  de respaldo. Buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
+  saturados» en `VibeM3U-Playback`. Topes totales de descarga: #112.
 - Fluidez de Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms).
 - Que las barras de avance se vean finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).

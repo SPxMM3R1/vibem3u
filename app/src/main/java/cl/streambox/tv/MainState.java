@@ -79,7 +79,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Estado compartido de la pantalla principal: constantes, campos y tipos anidados.
@@ -157,11 +159,14 @@ abstract class MainState extends Activity {
      * Grupo elástico (issue #107): crece de {@code core} a {@code max} hilos cuando los actuales
      * están ocupados (SynchronousQueue), así un hilo colgado en una lectura que no responde a la
      * interrupción no bloquea las resoluciones siguientes. Los hilos ociosos se cierran a los
-     * 30 s. Si se alcanza {@code max}, la tarea corre en un hilo de respaldo en vez de rechazarse:
-     * una resolución nunca debe perder su tarea por saturación.
+     * 30 s. Si se alcanza {@code max}, la tarea corre en un hilo de respaldo; hay como mucho
+     * {@link #MAX_ELASTIC_FALLBACK_THREADS} de esos y la siguiente se rechaza (issue #109).
      */
+    static final int MAX_ELASTIC_FALLBACK_THREADS = 4;
+
     static ExecutorService elasticPool(String name, int core, int max) {
         java.util.concurrent.atomic.AtomicInteger count = new java.util.concurrent.atomic.AtomicInteger();
+        AtomicInteger fallbackThreads = new AtomicInteger();
         java.util.concurrent.ThreadFactory factory = runnable -> {
             Thread thread = new Thread(runnable, name + "-" + count.incrementAndGet());
             thread.setDaemon(true);
@@ -172,11 +177,54 @@ abstract class MainState extends Activity {
                 new java.util.concurrent.SynchronousQueue<>(), factory,
                 (runnable, executor) -> {
                     if (executor.isShutdown()) return;
-                    Thread fallback = factory.newThread(runnable);
-                    fallback.start();
+                    if (fallbackThreads.incrementAndGet() > MAX_ELASTIC_FALLBACK_THREADS) {
+                        fallbackThreads.decrementAndGet();
+                        throw new RejectedExecutionException("Sin hilos de respaldo libres.");
+                    }
+                    try {
+                        Thread fallback = factory.newThread(() -> {
+                            try {
+                                runnable.run();
+                            } finally {
+                                fallbackThreads.decrementAndGet();
+                            }
+                        });
+                        fallback.start();
+                    } catch (RuntimeException | Error error) {
+                        fallbackThreads.decrementAndGet();
+                        throw error;
+                    }
                 });
         pool.allowCoreThreadTimeOut(true);
         return pool;
+    }
+
+    /** Último registro de saturación de los hilos de reproducción (issue #109). */
+    long lastPlaybackSaturationLogElapsedRealtime = -1L;
+
+    /**
+     * Los hilos de respaldo de {@code playbackExecutor} están al tope (issue #109). Se registra
+     * como mucho una vez por minuto, con las pilas de los hilos del reproductor.
+     */
+    synchronized void logPlaybackSaturation() {
+        long now = SystemClock.elapsedRealtime();
+        if (lastPlaybackSaturationLogElapsedRealtime >= 0L
+                && now - lastPlaybackSaturationLogElapsedRealtime < 60_000L) {
+            return;
+        }
+        lastPlaybackSaturationLogElapsedRealtime = now;
+        StringBuilder line = new StringBuilder(128);
+        line.append("hilos de reproducción saturados");
+        for (Map.Entry<Thread, StackTraceElement[]> entry
+                : Thread.getAllStackTraces().entrySet()) {
+            Thread thread = entry.getKey();
+            if (!thread.getName().startsWith("vibem3u-playback")) continue;
+            line.append('\n').append(thread.getName());
+            for (StackTraceElement frame : entry.getValue()) {
+                line.append("\n    at ").append(frame);
+            }
+        }
+        Log.i(PLAYBACK_HEALTH_TAG, line.toString());
     }
 
     /**
