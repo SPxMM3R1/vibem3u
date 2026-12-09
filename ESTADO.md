@@ -1,7 +1,7 @@
 # ESTADO.md — VibeM3U hoy
 
-Cómo está todo **ahora** y qué falta. No es un diario: al cambiar algo se reemplaza lo que dejó de
-ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGENTS.md`.
+Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que dejó de ser cierto
+(historia en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
@@ -10,31 +10,31 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - **0.7.4** (`versionCode` 313): Roboto 3 incluida en toda la app; AC3 en el selector; texto de HBO Family/Pop/Xtreme a tamaño oficial en el OSD.
 - **0.7.3** (`versionCode` 312): Guía HBO con texto natural; OSD con título hasta 740 dp; Opciones sin textos cortados.
 - **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa.
-- **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector de respaldos liviano y telemetría de memoria (issues #45, #42 y #43). Pendiente: probarlo con canales reales y en la Hisense.
+- **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector liviano y telemetría de memoria (#45/#42/#43). Pendiente: canales reales e Hisense.
 - Contenido reciente que conviene conocer:
-  - 0.6.85: perfil de arranque (`baseline-prof.txt`), `RecentPlaylists`, logos listos antes y Guía con `RenderNode` por fila.
-  - 0.6.84: el logo del layout manda sobre el `tvg-logo` de la M3U y los wordmarks oscuros se
-    dibujan en blanco. Pendiente en Lista M3U: logo de Golden (fila 58 aún con `GOLDEN HD` viejo).
+  - 0.6.85: perfil de arranque (`baseline-prof.txt`), `RecentPlaylists`, logos listos y Guía `RenderNode` por fila.
+  - 0.6.84: manda el logo del layout sobre el `tvg-logo`; wordmarks oscuros van en blanco.
+    Pendiente en Lista M3U: logo de Golden (fila 58 aún con `GOLDEN HD` viejo).
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
-    el cuadro del canal nuevo se dibuja antes de guardar la fuente y los logos suben a la GPU
-    desde el hilo de fondo.
-  - Guía: HBO Family, Pop y Xtreme van con la proporción oficial: el texto a su tamaño natural;
-    las letras se achican si no entra (issues #75, #77 y #79). Xtreme conserva sus 181 filas.
-  - Toda la app usa la Roboto 3 incluida (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
-  - Selector: «Promover a principal» al elegir a mano un respaldo directo; pide `promote-main` a Lista M3U.
-    Con `keepOldMain` el paso `swap` no es fila nueva y vence a las 24 h.
+    se pinta el cuadro antes de guardar la fuente y los logos suben a la GPU en segundo plano.
+  - Guía: HBO Family, Pop y Xtreme a proporción oficial (texto natural; se achica si no entra, #75/#77/#79). Xtreme: 181 filas.
+  - Roboto 3 incluida en toda la app (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
+  - Selector: «Promover a principal» al elegir un respaldo directo (`promote-main`); con `keepOldMain`, `swap` vence a las 24 h sin fila nueva.
+  - Cierres (#110/1): `CrashReports` guarda el informe saneado al caer (Java) y lee ANR/nativo
+    al arrancar (`ApplicationExitInfo`); 12 KB máx. y 3 pendientes. Log «informe de cierre
+    guardado» en `VibeM3U-Startup`; el envío a GitHub va aparte.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
 - Hisense «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando a 1920 × 1080; el cuello es la GPU.
 - Guía: casi siempre en tiempo (GPU p50 ~5 ms); los tirones son al rehacer la escena al bajar.
 - Zapeo: cuadros tarde al abrir canal (p90 48 ms), logos nuevos y GPU (~10 ms); 0.6.82 y 0.6.85 sin medir.
-- Con el OSD quieto la app no dibuja (0 cuadros): no hay redibujos innecesarios.
+- Con el OSD quieto no dibuja (0 cuadros).
 
 ## Pendiente de verificar en la TV del usuario (Hisense)
 
 - Que Opciones no corte textos (puntos 1 a 5) y el título del OSD llegue a 740 dp.
-- Que la Roboto 3 incluida se vea igual que en los mockups (0.7.4).
+- Roboto 3 incluida igual que en mockups (0.7.4).
 - Nitidez de los logos con el achicado en CPU (0.6.95).
 - Que ESPN 8 y Premium se vean al píxel (0.6.96).
 - Selector de 0.7.5 (#101).
@@ -44,13 +44,13 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
   de respaldo. Buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
   saturados» en `VibeM3U-Playback`. Todo el HTTP ya va por OkHttp con `callTimeout`:
   caché 60/20/180 s y actualizador 20 s / APK 10 min (#112).
-- Fluidez de Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms).
-- Que las barras de avance se vean finas (aviso de actualización).
+- Fluidez de Guía/animaciones con 0.6.80 (p99 UI 83→13 ms).
+- Barras de avance finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).
 - Si los segmentos TS llegan cortados en la TV (`VibeM3U-Playback`, «segmento TS incompleto aceptado»); en el emulador pasa siempre. Pedir mirarlo.
-- El aviso de mejor calidad busca también el respaldo TvVoo cuando se ve la principal
-  (Highfly o directa), no solo si la fuente es TvVoo; al aceptar pasa al respaldo y si falla en
-  20 s vuelve a la principal. Falta verlo en la Hisense con `VibeM3U-Quality`.
+- El aviso de mejor calidad también busca el respaldo TvVoo con principal Highfly/directa; al
+  aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
+- Que un ANR/cierre nativo deje su informe en `filesDir/crash` (#110/1).
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
