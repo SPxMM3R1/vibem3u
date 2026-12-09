@@ -219,7 +219,8 @@ public final class ChannelLogoCache {
                 url,
                 MAX_LOGO_BYTES,
                 USER_AGENT,
-                "image/*,*/*;q=0.8"
+                "image/*,*/*;q=0.8",
+                HttpResourceCache.LOGO_CALL_TIMEOUT_MS
         );
         if (!fetched.isChanged()) {
             String version = cachedRenderVersion(url);
@@ -369,7 +370,8 @@ public final class ChannelLogoCache {
                 url,
                 MAX_LOGO_BYTES,
                 USER_AGENT,
-                "image/*,*/*;q=0.8"
+                "image/*,*/*;q=0.8",
+                HttpResourceCache.LOGO_CALL_TIMEOUT_MS
         );
         byte[] bytes = fetched.getResource().getBytes();
         Bitmap downloadedBitmap = decodeLogo(bytes, url, targetWidthPx, targetHeightPx);

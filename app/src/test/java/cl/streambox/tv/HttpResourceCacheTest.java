@@ -2,8 +2,11 @@ package cl.streambox.tv;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -23,6 +26,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
 
 public class HttpResourceCacheTest {
     @Rule
@@ -95,6 +102,118 @@ public class HttpResourceCacheTest {
 
         assertNotNull(cached);
         assertArrayEquals(rendered, cached.getBytes());
+    }
+
+    @Test(timeout = 10_000L)
+    public void notModifiedWithETagReturnsSavedCopyAndSendsValidators() throws Exception {
+        File directory = temporaryFolder.newFolder("not-modified-cache");
+        HttpResourceCache cache = new HttpResourceCache(directory, 3, 1024);
+        byte[] savedBody = "saved-body".getBytes(StandardCharsets.UTF_8);
+
+        try (MockWebServer server = new MockWebServer()) {
+            server.start();
+            String url = server.url("/epg.xml").toString();
+            cache.commit(
+                    url,
+                    new HttpResourceCache.FetchResult(
+                            new HttpResourceCache.CachedResource(savedBody, "\"etag-304\"", ""),
+                            true,
+                            true
+                    ),
+                    savedBody
+            );
+            server.enqueue(new MockResponse()
+                    .setResponseCode(304)
+                    .setHeader("ETag", "\"etag-304\""));
+
+            HttpResourceCache.FetchResult fetched = cache.fetch(url, 1024, "test-agent", "text/plain");
+
+            assertArrayEquals(savedBody, fetched.getResource().getBytes());
+            assertEquals("\"etag-304\"", fetched.getResource().getEtag());
+            assertFalse(fetched.isChanged());
+            assertFalse(fetched.hasNetworkResponse());
+
+            RecordedRequest request = server.takeRequest(2, TimeUnit.SECONDS);
+            assertNotNull(request);
+            assertEquals("\"etag-304\"", request.getHeader("If-None-Match"));
+            assertEquals("test-agent", request.getHeader("User-Agent"));
+            assertEquals("text/plain", request.getHeader("Accept"));
+            assertEquals("no-cache", request.getHeader("Cache-Control"));
+            assertEquals("no-cache", request.getHeader("Pragma"));
+
+            assertArrayEquals(savedBody, cache.readCached(url, 1024).getBytes());
+        }
+    }
+
+    @Test(timeout = 10_000L)
+    public void totalCallTimeoutCutsSlowBody() throws Exception {
+        File directory = temporaryFolder.newFolder("slow-body-cache");
+        HttpResourceCache cache = new HttpResourceCache(directory, 3, 8192);
+        try (MockWebServer server = new MockWebServer()) {
+            server.start();
+            String url = server.url("/slow.txt").toString();
+            // 8 bytes cada 100 ms: el cuerpo completo tardaría varios segundos, pero
+            // cada lectura llega mucho antes del readTimeout de 25 s. Solo el tope
+            // total (callTimeout) puede cortar aquí.
+            server.enqueue(new MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("ETag", "\"slow\"")
+                    .setBody("a".repeat(4096))
+                    .throttleBody(8, 100, TimeUnit.MILLISECONDS));
+
+            long startedNanos = System.nanoTime();
+            try {
+                cache.fetch(url, 8192, "test-agent", "text/plain", 800L);
+                fail("El tope total debió cortar la descarga lenta.");
+            } catch (java.io.IOException expected) {
+                // Sin copia guardada, el corte se informa como error.
+            }
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+
+            assertTrue("tardó " + elapsedMillis + " ms", elapsedMillis < 5_000L);
+            assertNull(cache.readCached(url, 8192));
+        }
+    }
+
+    @Test(timeout = 10_000L)
+    public void totalCallTimeoutOnFileFetchKeepsSavedCopy() throws Exception {
+        File directory = temporaryFolder.newFolder("slow-file-cache");
+        HttpResourceCache cache = new HttpResourceCache(directory, 3, 8192);
+        byte[] savedBody = "saved-epg".getBytes(StandardCharsets.UTF_8);
+        try (MockWebServer server = new MockWebServer()) {
+            server.start();
+            String url = server.url("/epg.xml").toString();
+            cache.commit(
+                    url,
+                    new HttpResourceCache.FetchResult(
+                            new HttpResourceCache.CachedResource(savedBody, "\"etag-file\"", ""),
+                            true,
+                            true
+                    ),
+                    savedBody
+            );
+            server.enqueue(new MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("ETag", "\"etag-file\"")
+                    .setBody("b".repeat(4096))
+                    .throttleBody(8, 100, TimeUnit.MILLISECONDS));
+
+            HttpResourceCache.StreamFetch fetched =
+                    cache.fetchToFile(url, 8192, "test-agent", "application/xml", 800L);
+
+            // Con copia guardada, el corte cuenta como sin cambio y no borra lo anterior.
+            assertFalse(fetched.isChanged());
+            HttpResourceCache.EntryInfo entry = cache.entryInfo(url, 8192);
+            assertNotNull(entry);
+            assertArrayEquals(
+                    savedBody,
+                    java.nio.file.Files.readAllBytes(entry.body.toPath()));
+            File[] files = directory.listFiles();
+            assertNotNull(files);
+            for (File file : files) {
+                assertFalse(file.getName(), file.getName().contains(".tmp-"));
+            }
+        }
     }
 
     @Test(timeout = 5_000L)
