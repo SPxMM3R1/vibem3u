@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import okhttp3.OkHttpClient;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
 
 /** Envío de informes de cierre (#110 parte 2): el pedido al issue y la renovación compartida. */
 public final class CrashReportSenderTest {
@@ -28,7 +29,7 @@ public final class CrashReportSenderTest {
 
             assertEquals(42L, number);
             assertEquals(1, server.getRequestCount());
-            okhttp3.RecordedRequest request = server.takeRequest();
+            RecordedRequest request = server.takeRequest();
             assertEquals("POST", request.getMethod());
             assertEquals("/repos/SPxMM3R1/vibem3u/issues", request.getPath());
             assertEquals("Bearer gho_accessToken0123456789ABCDEFGHIJ",
