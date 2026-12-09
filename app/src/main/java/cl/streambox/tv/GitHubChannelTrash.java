@@ -248,7 +248,7 @@ final class GitHubChannelTrash {
      * par rotado y reintenta una sola vez. La papelera y el envío de informes de cierre comparten
      * este flujo para no duplicar el OAuth.
      */
-    Credentials requestWithRenewal(GitHubCredentialStore.Credentials credentials,
+    GitHubCredentialStore.Credentials requestWithRenewal(GitHubCredentialStore.Credentials credentials,
             CredentialPersister persister, TokenRequest request) throws IOException {
         if (credentials == null || !GitHubCredentialStore.isPlausibleToken(credentials.accessToken)) {
             throw new ReauthorizationRequiredException();
