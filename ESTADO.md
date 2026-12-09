@@ -42,8 +42,8 @@ ser cierto (la historia queda en los commits y en `docs/archivo/`). Reglas: `AGE
 - Letras iguales en los 6 HBO (0.6.94).
 - Roberto (#107/#109): resolución 25 s, arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
   de respaldo. Buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
-  saturados» en `VibeM3U-Playback`. Topes totales de `HttpResourceCache` ya van por OkHttp con
-  `callTimeout` 60/20/180 s (#112; falta el actualizador).
+  saturados» en `VibeM3U-Playback`. Todo el HTTP ya va por OkHttp con `callTimeout`:
+  caché 60/20/180 s y actualizador 20 s / APK 10 min (#112).
 - Fluidez de Guía y animaciones con 0.6.80 (p99 de interfaz 83→13 ms).
 - Que las barras de avance se vean finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).

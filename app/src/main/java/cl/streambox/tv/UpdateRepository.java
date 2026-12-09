@@ -10,10 +10,15 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 final class UpdateRepository {
     private static final URI LATEST_RELEASE_URI =
@@ -22,11 +27,76 @@ final class UpdateRepository {
             "/SPxMM3R1/vibem3u/releases/download/";
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 30_000;
+    /**
+     * Tope total por pedido vía {@code callTimeout} de OkHttp (issue #112):
+     * 20 s para la consulta del release y 10 min para la descarga del APK.
+     */
+    static final long LATEST_CALL_TIMEOUT_MS = 20_000L;
+    static final long DOWNLOAD_CALL_TIMEOUT_MS = 10L * 60L * 1000L;
+    /** Velocidad mínima: si en una ventana así llegan menos bytes, se corta (#109/#112). */
+    static final long SLOW_WINDOW_MS = 30_000L;
+    static final long MIN_SLOW_WINDOW_BYTES = 64L * 1024L;
     private static final int MAX_JSON_BYTES = 1_000_000;
     private static final long MAX_APK_BYTES = 250L * 1024L * 1024L;
+    private static final String USER_AGENT = "VibeM3U-Android-TV";
+
+    private final OkHttpClient client;
+    private final URI latestReleaseUri;
+    private final long latestCallTimeoutMs;
+    private final long downloadCallTimeoutMs;
+    private final long slowWindowMs;
+    private final long minSlowWindowBytes;
+    private final boolean validateReleaseUris;
 
     interface ProgressListener {
         void onProgress(int percent);
+    }
+
+    UpdateRepository() {
+        this(
+                SharedHttpClient.get(),
+                LATEST_RELEASE_URI,
+                LATEST_CALL_TIMEOUT_MS,
+                DOWNLOAD_CALL_TIMEOUT_MS,
+                SLOW_WINDOW_MS,
+                MIN_SLOW_WINDOW_BYTES,
+                true
+        );
+    }
+
+    /**
+     * Constructor de pruebas contra un servidor local (MockWebServer): admite la
+     * dirección local sin la validación de release de GitHub y acorta la ventana
+     * de velocidad mínima para no esperar los 30 s reales. Nunca lo usa producción.
+     */
+    UpdateRepository(OkHttpClient client, URI latestReleaseUri, long slowWindowMs) {
+        this(
+                client,
+                latestReleaseUri,
+                LATEST_CALL_TIMEOUT_MS,
+                DOWNLOAD_CALL_TIMEOUT_MS,
+                slowWindowMs,
+                MIN_SLOW_WINDOW_BYTES,
+                false
+        );
+    }
+
+    private UpdateRepository(
+            OkHttpClient client,
+            URI latestReleaseUri,
+            long latestCallTimeoutMs,
+            long downloadCallTimeoutMs,
+            long slowWindowMs,
+            long minSlowWindowBytes,
+            boolean validateReleaseUris
+    ) {
+        this.client = client;
+        this.latestReleaseUri = latestReleaseUri;
+        this.latestCallTimeoutMs = latestCallTimeoutMs;
+        this.downloadCallTimeoutMs = downloadCallTimeoutMs;
+        this.slowWindowMs = slowWindowMs;
+        this.minSlowWindowBytes = minSlowWindowBytes;
+        this.validateReleaseUris = validateReleaseUris;
     }
 
     File completedApk(File cacheDirectory) {
@@ -37,21 +107,18 @@ final class UpdateRepository {
     }
 
     UpdateInfo findAvailableUpdate(String currentVersionName) throws Exception {
-        HttpURLConnection connection = openConnection(LATEST_RELEASE_URI);
-        connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-
-        int status = connection.getResponseCode();
-        if (status != HttpURLConnection.HTTP_OK) {
-            connection.disconnect();
-            throw new IOException("GitHub respondió " + status + ".");
-        }
-
+        Request request = requestBuilder(latestReleaseUri)
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
+                .build();
         String response;
-        try (InputStream input = connection.getInputStream()) {
-            response = readLimitedText(input, MAX_JSON_BYTES);
-        } finally {
-            connection.disconnect();
+        try (Response httpResponse = clientFor(latestCallTimeoutMs, true).newCall(request).execute()) {
+            if (httpResponse.code() != 200) {
+                throw new IOException("GitHub respondió " + httpResponse.code() + ".");
+            }
+            ResponseBody body = httpResponse.body();
+            if (body == null) throw new IOException("GitHub no entregó la respuesta.");
+            response = readLimitedText(body.byteStream(), MAX_JSON_BYTES);
         }
 
         JSONObject release = new JSONObject(response);
@@ -97,43 +164,53 @@ final class UpdateRepository {
             throw new IOException("No se pudo limpiar la descarga anterior.");
         }
 
-        HttpURLConnection connection = openFollowingRedirects(update.getDownloadUri());
-        int status = connection.getResponseCode();
-        if (status != HttpURLConnection.HTTP_OK) {
-            connection.disconnect();
-            throw new IOException("La descarga respondió " + status + ".");
-        }
+        long total = 0L;
+        try (Response response = openFollowingRedirects(update.getDownloadUri())) {
+            if (response.code() != 200) {
+                throw new IOException("La descarga respondió " + response.code() + ".");
+            }
+            ResponseBody responseBody = response.body();
+            if (responseBody == null) throw new IOException("La descarga no entregó el archivo.");
 
-        long contentLength = connection.getContentLength();
-        if (contentLength <= 0) contentLength = update.getSizeBytes();
-        if (contentLength > MAX_APK_BYTES) {
-            connection.disconnect();
-            throw new IOException("El APK supera el tamaño máximo permitido.");
-        }
-        long total = 0;
-        int lastPercent = -1;
+            long contentLength = responseBody.contentLength();
+            if (contentLength <= 0) contentLength = update.getSizeBytes();
+            if (contentLength > MAX_APK_BYTES) {
+                throw new IOException("El APK supera el tamaño máximo permitido.");
+            }
 
-        try (InputStream input = new BufferedInputStream(connection.getInputStream());
-             FileOutputStream output = new FileOutputStream(partial)) {
-            byte[] buffer = new byte[32 * 1024];
-            int read;
-            while ((read = input.read(buffer)) != -1) {
-                output.write(buffer, 0, read);
-                total += read;
-                if (total > MAX_APK_BYTES) {
-                    throw new IOException("El APK supera el tamaño máximo permitido.");
-                }
-                if (contentLength > 0) {
-                    int percent = (int) Math.min(100, (total * 100L) / contentLength);
-                    if (percent != lastPercent) {
-                        lastPercent = percent;
-                        listener.onProgress(percent);
+            int lastPercent = -1;
+            long windowStartNanos = System.nanoTime();
+            long windowBytes = 0L;
+            try (InputStream input = new BufferedInputStream(responseBody.byteStream());
+                 FileOutputStream output = new FileOutputStream(partial)) {
+                byte[] buffer = new byte[32 * 1024];
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    output.write(buffer, 0, read);
+                    total += read;
+                    windowBytes += read;
+                    if (total > MAX_APK_BYTES) {
+                        throw new IOException("El APK supera el tamaño máximo permitido.");
+                    }
+                    long elapsedMs = TimeUnit.NANOSECONDS.toMillis(
+                            System.nanoTime() - windowStartNanos);
+                    if (elapsedMs >= slowWindowMs) {
+                        if (windowBytes < minSlowWindowBytes) {
+                            throw new IOException("Descarga demasiado lenta.");
+                        }
+                        windowStartNanos = System.nanoTime();
+                        windowBytes = 0L;
+                    }
+                    if (contentLength > 0) {
+                        int percent = (int) Math.min(100, (total * 100L) / contentLength);
+                        if (percent != lastPercent) {
+                            lastPercent = percent;
+                            listener.onProgress(percent);
+                        }
                     }
                 }
+                output.getFD().sync();
             }
-            output.getFD().sync();
-        } finally {
-            connection.disconnect();
         }
 
         if (total <= 0) {
@@ -187,7 +264,8 @@ final class UpdateRepository {
         return normalized.startsWith("v") ? normalized.substring(1) : normalized;
     }
 
-    private static void validateReleaseUri(URI uri) throws IOException {
+    private void validateReleaseUri(URI uri) throws IOException {
+        if (!validateReleaseUris) return;
         if (!"https".equalsIgnoreCase(uri.getScheme())
                 || !"github.com".equalsIgnoreCase(uri.getHost())
                 || uri.getPath() == null
@@ -197,33 +275,53 @@ final class UpdateRepository {
         }
     }
 
-    private static HttpURLConnection openFollowingRedirects(URI initialUri) throws Exception {
+    /**
+     * Sigue las redirecciones a mano, igual que antes: solo HTTPS y con un tope de
+     * saltos. OkHttp queda con el seguimiento automático apagado para no perder
+     * ese control ni el {@code User-Agent} en cada salto.
+     */
+    private Response openFollowingRedirects(URI initialUri) throws Exception {
         URI current = initialUri;
+        long deadlineNanos = System.nanoTime()
+                + TimeUnit.MILLISECONDS.toNanos(Math.max(1L, downloadCallTimeoutMs));
         for (int redirect = 0; redirect < 6; redirect++) {
-            HttpURLConnection connection = openConnection(current);
-            connection.setInstanceFollowRedirects(false);
-            int status = connection.getResponseCode();
-            if (status < 300 || status >= 400) return connection;
+            long remainingMs = Math.max(
+                    1L,
+                    TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
+            Response response = clientFor(remainingMs, false)
+                    .newCall(requestBuilder(current).build())
+                    .execute();
+            int status = response.code();
+            if (status < 300 || status >= 400) return response;
 
-            String location = connection.getHeaderField("Location");
-            connection.disconnect();
+            String location = response.header("Location");
+            response.close();
             if (location == null || AppStrings.isBlank(location)) {
                 throw new IOException("GitHub redirigió la descarga sin destino.");
             }
             current = current.resolve(location);
-            if (!"https".equalsIgnoreCase(current.getScheme())) {
+            if (validateReleaseUris && !"https".equalsIgnoreCase(current.getScheme())) {
                 throw new IOException("GitHub intentó usar una descarga insegura.");
             }
         }
         throw new IOException("Demasiadas redirecciones al descargar.");
     }
 
-    private static HttpURLConnection openConnection(URI uri) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-        connection.setReadTimeout(READ_TIMEOUT_MS);
-        connection.setRequestProperty("User-Agent", "VibeM3U-Android-TV");
-        return connection;
+    private OkHttpClient clientFor(long callTimeoutMs, boolean followRedirects) {
+        return client.newBuilder()
+                .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                .callTimeout(Math.max(1L, callTimeoutMs), TimeUnit.MILLISECONDS)
+                .followRedirects(followRedirects)
+                .followSslRedirects(followRedirects)
+                .build();
+    }
+
+    private static Request.Builder requestBuilder(URI uri) {
+        return new Request.Builder()
+                .url(uri.toString())
+                .get()
+                .header("User-Agent", USER_AGENT);
     }
 
     private static String readLimitedText(InputStream input, int limit) throws IOException {
