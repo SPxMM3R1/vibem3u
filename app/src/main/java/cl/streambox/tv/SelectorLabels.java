@@ -1,0 +1,108 @@
+package cl.streambox.tv;
+
+import androidx.annotation.OptIn;
+import androidx.media3.common.util.UnstableApi;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Etiquetas puras del selector: calidad, fps, país, proveedor y una
+ * calidad por alto. Sin estado de la pantalla.
+ */
+@OptIn(markerClass = UnstableApi.class)
+final class SelectorLabels {
+    private SelectorLabels() {
+    }
+
+    /**
+     * Barrido (0.6.56, mockups «D · 59.9 + INTERLACED» y «E · PROGRESSIVE» aprobados, y «que
+     * ahí salgan solo los fps» en la línea técnica): la calidad sigue «1080p»; una señal
+     * entrelazada muestra sus campos por segundo (29,97 → «59.9») y una etiqueta con recuadro
+     * «INTERLACED» o «PROGRESSIVE» junto a la calidad grande y en el detalle de cada respaldo.
+     */
+    static String scanLabel(int height, boolean interlaced) {
+        return height + "p";
+    }
+
+    /** «59.9» para 29,97 entrelazado (campos), «50» para 25; si no, los cuadros reales. */
+    static String fpsText(float fps, boolean interlaced) {
+        if (!interlaced || fps <= 0) return MainState.trimDecimal(fps);
+        if (Math.abs(fps - 30f) < 1.2f) return "59.9";
+        return MainState.trimDecimal(Math.round(fps * 2f * 10f) / 10f);
+    }
+
+    static String qualityTitle(MainState.PlaybackOption option) {
+        if (option.automatic) return "Auto";
+        String label = option.label == null ? "" : option.label;
+        int split = label.indexOf(" · ");
+        return split > 0 ? label.substring(0, split) : label;
+    }
+
+    static String qualitySubtitle(MainState.PlaybackOption option) {
+        if (option.automatic) return "";
+        String label = option.label == null ? "" : option.label;
+        int split = label.indexOf(" · ");
+        return split > 0 ? label.substring(split + 3) : "";
+    }
+
+    /** Nombre del país de una versión TvVoo por su código («uk» → «Reino Unido»). */
+    static String countryName(String code) {
+        if (code == null || code.isEmpty()) return "";
+        switch (code) {
+            case "uk": return "Reino Unido";
+            case "es": return "España";
+            case "pt": return "Portugal";
+            case "de": return "Alemania";
+            case "fr": return "Francia";
+            case "it": return "Italia";
+            case "nl": return "Países Bajos";
+            case "be": return "Bélgica";
+            case "ar": return "Arabia";
+            case "tr": return "Turquía";
+            case "pl": return "Polonia";
+            case "ro": return "Rumania";
+            case "gr": return "Grecia";
+            case "al": return "Albania";
+            case "bg": return "Bulgaria";
+            case "ru": return "Rusia";
+            case "us": return "Estados Unidos";
+            case "mx": return "México";
+            case "at": return "Austria";
+            case "ch": return "Suiza";
+            default: return code.toUpperCase(Locale.ROOT);
+        }
+    }
+
+    static String providerLabel(StreamResolver resolver) {
+        String id = resolver == null ? "" : resolver.getId();
+        if ("tvvoo".equalsIgnoreCase(id)) return "TvVoo";
+        if ("highfly".equalsIgnoreCase(id)) return "Highfly";
+        return AppStrings.isBlank(id) ? "" : id;
+    }
+
+    static boolean supportsSourceSelector(StreamResolver resolver) {
+        if (resolver == null || AppStrings.isBlank(resolver.getId())) return false;
+        String id = resolver.getId();
+        return "tvvoo".equalsIgnoreCase(id) || "highfly".equalsIgnoreCase(id);
+    }
+
+    /**
+     * Una calidad por resolución (0.6.62, pedido del usuario con foto de Mega, que trae dos pistas
+     * 1080: «en la foto se ven 2», opción «1» = una sola pantalla por resolución). Queda la elegida
+     * si es una de ellas; si no, la de mayor bitrate. «Auto» sigue usando todas.
+     */
+    static List<MainState.VideoTrackOption> onePerHeight(List<MainState.VideoTrackOption> qualities, MainState.VideoTrackOption selected) {
+        Map<Integer, MainState.VideoTrackOption> best = new LinkedHashMap<>();
+        for (MainState.VideoTrackOption quality : qualities) {
+            MainState.VideoTrackOption kept = best.get(quality.height);
+            if (kept == null || (kept != selected && (quality == selected || quality.bitrate > kept.bitrate))) {
+                best.put(quality.height, quality);
+            }
+        }
+        return best.size() == qualities.size() ? qualities : new ArrayList<>(best.values());
+    }
+}

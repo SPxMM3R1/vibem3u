@@ -131,7 +131,7 @@ abstract class MainSelector extends MainGuide {
         sourceSelectorFixedHint = resolver instanceof TvVooStreamResolver;
         minimalFocusActions = false;
         minimalFocusOpening = true;
-        if (resolver != null && supportsSourceSelector(resolver)) {
+        if (resolver != null && SelectorLabels.supportsSourceSelector(resolver)) {
             startSourceSelectorQuery(playbackChannel, versionsChannel, resolver);
             // Moderno (0.5.92): mientras consulta ya están las filas que tendrá al final
             // (versiones conocidas o una fila «Consultando…») y las acciones de «Este canal».
@@ -143,7 +143,7 @@ abstract class MainSelector extends MainGuide {
             } else if (planned != null && !planned.isEmpty()) {
                 renderSourcePlaceholders(planned);
             } else {
-                renderLoadingPlaceholder(providerLabel(resolver));
+                renderLoadingPlaceholder(SelectorLabels.providerLabel(resolver));
             }
         } else {
             renderDirectQualitySelector(playbackChannel);
@@ -326,15 +326,6 @@ abstract class MainSelector extends MainGuide {
     TextView pulseQualityLine;
     TextView pulseTagsLine;
 
-    static boolean isDirectSignal(ResolvedPlaybackCandidate candidate) {
-        return candidate != null && candidate.getVariantId().startsWith("direct-");
-    }
-
-    /** «P» para la principal y «09» para el respaldo 9. */
-    static String pulseNumber(int position) {
-        return position == 0 ? "P" : String.format(java.util.Locale.ROOT, "%02d", position);
-    }
-
     /**
      * Selector «Pulso» liviano (2026-12-05, issue del usuario): al abrir se piden solo la lista
      * maestra y la de medios de cada señal (unos KB) y, al enfocar una barra, HEAD + Range corto
@@ -344,55 +335,16 @@ abstract class MainSelector extends MainGuide {
     static final long PULSE_MIN_BUFFER_MS = 8_000L;
 
     final ExecutorService pulseExecutor = idlePool(1, "vibem3u-pulse", true);
-    final Map<String, PulseEntry> pulseCache = new HashMap<>();
+    final Map<String, SelectorPulseModel.PulseEntry> pulseCache = new HashMap<>();
     final Set<String> pulsePending = new HashSet<>();
     final List<Future<?>> pulseJobs = new ArrayList<>();
-    final List<PulseBar> pulseBars = new ArrayList<>();
+    final List<SelectorPulseModel.PulseBar> pulseBars = new ArrayList<>();
     final java.util.concurrent.atomic.AtomicLong pulseSessionBytes =
             new java.util.concurrent.atomic.AtomicLong();
     String pulseLiveChannel = "";
     int pulseSession;
     int pulseTotal;
     int pulseInUse = -1;
-
-    /** Lo que se sabe de una señal directa; se reutiliza mientras siga fresco. */
-    static final class PulseEntry {
-        final URI playbackUri;
-        final Map<String, String> headers;
-        HlsStreamValidator.PulseProbe probe;
-        PublishedDirectBackups.Quality probeQuality;
-        PublishedDirectBackups.Quality measured;
-        long probedAt;
-        long measuredAt;
-        long bytes;
-
-        PulseEntry(URI playbackUri, Map<String, String> headers) {
-            this.playbackUri = playbackUri;
-            this.headers = headers == null ? Collections.emptyMap() : headers;
-        }
-    }
-
-    /** Una barra del pulso y lo que se sabe de su señal. */
-    static final class PulseBar {
-        final int position;
-        final String variant;
-        final boolean inUse;
-        final View bar;
-        final TextView tag;
-        final android.graphics.drawable.GradientDrawable shape;
-        PublishedDirectBackups.Quality quality;
-        boolean focused;
-
-        PulseBar(int position, String variant, boolean inUse, View bar, TextView tag,
-                android.graphics.drawable.GradientDrawable shape) {
-            this.position = position;
-            this.variant = variant;
-            this.inUse = inUse;
-            this.bar = bar;
-            this.tag = tag;
-            this.shape = shape;
-        }
-    }
 
     /**
      * Señal que suena (0.6.60, pedido del usuario: «si está en reproducción, ¿no debería usar los
@@ -406,7 +358,7 @@ abstract class MainSelector extends MainGuide {
         @Override
         public void run() {
             if (!isSourceSelectorVisible() || pulsePlayingVariant.isEmpty()) return;
-            for (PulseBar item : pulseBars) {
+            for (SelectorPulseModel.PulseBar item : pulseBars) {
                 if (!item.variant.equals(pulsePlayingVariant)) continue;
                 item.quality = pulseQualityOf(item.variant);
                 if (item.focused) showPulseDetail(item);
@@ -427,7 +379,7 @@ abstract class MainSelector extends MainGuide {
             if (playing != null && (playing.kbps > 0 || playing.height > 0)) return playing;
         }
         PublishedDirectBackups.Quality daily = pulseQuality.get(variant);
-        PulseEntry entry = pulseEntry(variant);
+        SelectorPulseModel.PulseEntry entry = pulseEntry(variant);
         long now = SystemClock.elapsedRealtime();
         if (entry != null) {
             if (entry.measured != null && DirectPulse.isFresh(entry.measuredAt, now)) {
@@ -470,7 +422,7 @@ abstract class MainSelector extends MainGuide {
         return pulseLiveChannel + "\u0000" + variant;
     }
 
-    PulseEntry pulseEntry(String variant) {
+    SelectorPulseModel.PulseEntry pulseEntry(String variant) {
         return pulseCache.get(pulseCacheKey(variant));
     }
 
@@ -478,21 +430,6 @@ abstract class MainSelector extends MainGuide {
         if (channelKey.equals(pulseLiveChannel)) return;
         cancelPulseLiveMeasure();
         pulseLiveChannel = channelKey;
-    }
-
-    static PublishedDirectBackups.Quality pulseProbeQuality(HlsStreamValidator.PulseProbe probe) {
-        return new PublishedDirectBackups.Quality(
-                probe.height,
-                probe.declaredKbps,
-                probe.fps,
-                probe.ok,
-                true,
-                false,
-                false,
-                probe.declaredKbps > 0,
-                false,
-                probe.codec
-        );
     }
 
     static PublishedDirectBackups.Quality pulseMeasuredQuality(
@@ -516,7 +453,7 @@ abstract class MainSelector extends MainGuide {
     /** Alto y color de todas las barras (el alto es relativo a la de más bitrate). */
     void refreshPulseBars() {
         int maxKbps = 1;
-        for (PulseBar item : pulseBars) {
+        for (SelectorPulseModel.PulseBar item : pulseBars) {
             PublishedDirectBackups.Quality quality = item.quality;
             if (quality != null && quality.ok) maxKbps = Math.max(maxKbps, quality.kbps);
         }
@@ -524,7 +461,7 @@ abstract class MainSelector extends MainGuide {
         // desborda (2026-11-14).
         int maxBar = dp(providerMode ? PROVIDER_PULSE_MAX_DP : PULSE_MAX_DP);
         if (!pulseBars.isEmpty()) {
-            PulseBar first = pulseBars.get(0);
+            SelectorPulseModel.PulseBar first = pulseBars.get(0);
             View box = (View) first.bar.getParent();
             View row = box == null ? null : (View) box.getParent();
             int room = row == null ? 0 : row.getHeight() - first.tag.getHeight() - dp(4);
@@ -532,7 +469,7 @@ abstract class MainSelector extends MainGuide {
                 maxBar = Math.min(maxBar, room);
             }
         }
-        for (PulseBar item : pulseBars) {
+        for (SelectorPulseModel.PulseBar item : pulseBars) {
             PublishedDirectBackups.Quality quality = item.quality;
             boolean measured = quality != null;
             boolean failed = measured && !quality.ok;
@@ -555,19 +492,19 @@ abstract class MainSelector extends MainGuide {
         ensurePulseChannel(channelKey);
         long now = SystemClock.elapsedRealtime();
         pulseCache.entrySet().removeIf(entry -> {
-            PulseEntry value = entry.getValue();
+            SelectorPulseModel.PulseEntry value = entry.getValue();
             long last = Math.max(value.probedAt, value.measuredAt);
             return last > 0 && !DirectPulse.isFresh(last, now);
         });
         pulseSessionBytes.set(0);
         final int session = pulseSession;
         for (ResolvedPlaybackCandidate candidate : sourceCandidates) {
-            if (!isDirectSignal(candidate) || candidate.getSource() == null) continue;
+            if (!SelectorPulseModel.isDirectSignal(candidate) || candidate.getSource() == null) continue;
             String variant = candidate.getVariantId();
             URI uri = candidate.getSource().getPlaybackUri();
             String scheme = uri == null ? "" : String.valueOf(uri.getScheme()).toLowerCase(Locale.ROOT);
             if (!scheme.equals("http") && !scheme.equals("https")) continue;
-            PulseEntry cached = pulseEntry(variant);
+            SelectorPulseModel.PulseEntry cached = pulseEntry(variant);
             if (cached != null && cached.probe != null && DirectPulse.isFresh(cached.probedAt, now)) {
                 continue;
             }
@@ -577,7 +514,7 @@ abstract class MainSelector extends MainGuide {
             Map<String, String> headers = new LinkedHashMap<>(candidate.getSource().getRequestHeaders());
             // Conexión propia, sin reutilizar una que el servidor ya cerró.
             headers.put("Connection", "close");
-            pulseCache.put(pulseCacheKey(variant), new PulseEntry(uri, headers));
+            pulseCache.put(pulseCacheKey(variant), new SelectorPulseModel.PulseEntry(uri, headers));
             pulsePending.add(variant);
             pulseJobs.add(pulseExecutor.submit(() -> {
                 HlsStreamValidator.PulseProbe probe = null;
@@ -599,12 +536,12 @@ abstract class MainSelector extends MainGuide {
                 mainHandler.post(() -> {
                     if (session != pulseSession) return;
                     pulsePending.remove(variant);
-                    PulseEntry entry = pulseCache.get(pulseCacheKey(variant));
+                    SelectorPulseModel.PulseEntry entry = pulseCache.get(pulseCacheKey(variant));
                     if (entry == null) return;
                     entry.probedAt = SystemClock.elapsedRealtime();
                     if (result != null) {
                         entry.probe = result;
-                        entry.probeQuality = pulseProbeQuality(result);
+                        entry.probeQuality = SelectorPulseModel.pulseProbeQuality(result);
                         entry.bytes += result.bytes;
                         pulseSessionBytes.addAndGet(result.bytes);
                         Log.i("VibeM3U-Pulse", variant + " lista · " + result.bytes
@@ -612,7 +549,7 @@ abstract class MainSelector extends MainGuide {
                     } else {
                         entry.probeQuality = new PublishedDirectBackups.Quality(0, 0, 0f, false, true);
                     }
-                    for (PulseBar item : pulseBars) {
+                    for (SelectorPulseModel.PulseBar item : pulseBars) {
                         if (!item.variant.equals(variant)) continue;
                         item.quality = pulseQualityOf(variant);
                         refreshPulseBars();
@@ -632,12 +569,12 @@ abstract class MainSelector extends MainGuide {
      * Al enfocar una barra: HEAD al segmento para el bitrate y Range corto para el SPS. Con el
      * búfer por debajo de 8 s no se mide; se reintenta en el siguiente enfoque.
      */
-    void requestPulseMeasurement(PulseBar item) {
+    void requestPulseMeasurement(SelectorPulseModel.PulseBar item) {
         if (item == null || !isSourceSelectorVisible()) return;
         String variant = item.variant;
         if (variant.equals(pulsePlayingVariant) || item.inUse) return;
         if (player == null || player.getTotalBufferedDuration() < PULSE_MIN_BUFFER_MS) return;
-        PulseEntry entry = pulseEntry(variant);
+        SelectorPulseModel.PulseEntry entry = pulseEntry(variant);
         if (entry == null || entry.probe == null) return;
         long now = SystemClock.elapsedRealtime();
         if (entry.measured != null && DirectPulse.isFresh(entry.measuredAt, now)) return;
@@ -662,7 +599,7 @@ abstract class MainSelector extends MainGuide {
             mainHandler.post(() -> {
                 if (session != pulseSession) return;
                 pulsePending.remove(variant);
-                PulseEntry entryNow = pulseCache.get(pulseCacheKey(variant));
+                SelectorPulseModel.PulseEntry entryNow = pulseCache.get(pulseCacheKey(variant));
                 if (entryNow == null || result == null) return;
                 entryNow.measured = pulseMeasuredQuality(result);
                 entryNow.measuredAt = SystemClock.elapsedRealtime();
@@ -670,7 +607,7 @@ abstract class MainSelector extends MainGuide {
                 pulseSessionBytes.addAndGet(result.bytes);
                 Log.i("VibeM3U-Pulse", variant + " medido · " + result.kbps
                         + " kbps · " + result.bytes + " bytes");
-                for (PulseBar bar : pulseBars) {
+                for (SelectorPulseModel.PulseBar bar : pulseBars) {
                     if (!bar.variant.equals(variant)) continue;
                     bar.quality = pulseQualityOf(variant);
                     refreshPulseBars();
@@ -752,7 +689,7 @@ abstract class MainSelector extends MainGuide {
         box.setFocusable(true);
         box.setFocusableInTouchMode(true);
         TextView tag = new TextView(this);
-        tag.setText(pulseNumber(position));
+        tag.setText(SelectorPulseModel.pulseNumber(position));
         tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
         tag.setTypeface(AppFonts.medium(this));
         tag.setTextColor(0xFFFFFFFF);
@@ -775,7 +712,7 @@ abstract class MainSelector extends MainGuide {
         tagParams.topMargin = dp(4);
         box.addView(tag, tagParams);
         if (inUse) pulsePlayingVariant = variant;
-        PulseBar item = new PulseBar(position, variant, inUse, bar, tag, shape);
+        SelectorPulseModel.PulseBar item = new SelectorPulseModel.PulseBar(position, variant, inUse, bar, tag, shape);
         item.quality = pulseQualityOf(variant);
         pulseBars.add(item);
         box.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
@@ -838,26 +775,26 @@ abstract class MainSelector extends MainGuide {
     }
 
     /** Llena el detalle con la señal marcada: «RESPALDO 09 DE 21», su calidad y su estado. */
-    void showPulseDetail(PulseBar item) {
+    void showPulseDetail(SelectorPulseModel.PulseBar item) {
         if (pulseEyebrow == null || item == null) return;
         int position = item.position;
         PublishedDirectBackups.Quality quality = item.quality;
         boolean pending = pulsePending.contains(item.variant);
         pulseEyebrow.setText(position == 0 ? getString(R.string.source_selector_pulse_principal)
-                : getString(R.string.source_selector_pulse_backup, pulseNumber(position), pulseTotal));
+                : getString(R.string.source_selector_pulse_backup, SelectorPulseModel.pulseNumber(position), pulseTotal));
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
         android.text.SpannableStringBuilder tags = new android.text.SpannableStringBuilder();
         // Con dato diario se muestra aunque la lista no responda ahora, y se avisa el estado.
         if (quality != null && (quality.ok || quality.daily)) {
             if (quality.height > 0) {
-                line.append(scanLabel(quality.height, quality.interlaced));
+                line.append(SelectorLabels.scanLabel(quality.height, quality.interlaced));
                 line.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, line.length(),
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             // Primera línea: alto en negrita, Mbps y fps.
             List<String> head = new ArrayList<>();
             if (quality.kbps > 0) head.add(formatBitrate(quality.kbps * 1000L));
-            if (quality.fps > 0) head.add(fpsText(quality.fps, quality.interlaced) + " fps");
+            if (quality.fps > 0) head.add(SelectorLabels.fpsText(quality.fps, quality.interlaced) + " fps");
             if (!head.isEmpty()) {
                 int start = line.length();
                 line.append(start > 0 ? "  " : "").append(TextUtils.join(" · ", head));
@@ -910,7 +847,7 @@ abstract class MainSelector extends MainGuide {
         if (pulseCompact != null) {
             android.text.SpannableStringBuilder compact = new android.text.SpannableStringBuilder(position == 0
                     ? getString(R.string.source_selector_compact_principal)
-                    : getString(R.string.source_selector_compact_backup, pulseNumber(position)));
+                    : getString(R.string.source_selector_compact_backup, SelectorPulseModel.pulseNumber(position)));
             compact.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, compact.length(),
                     Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             compact.setSpan(new ForegroundColorSpan(0xFFFFFFFF), 0, compact.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -1220,7 +1157,7 @@ abstract class MainSelector extends MainGuide {
         List<String> parts = new ArrayList<>();
         if (video != null && video.width > 0 && video.height > 0) parts.add(video.width + " × " + video.height);
         float frameRate = shownFrameRate(measurements);
-        if (frameRate > 0) parts.add(fpsText(frameRate, playingInterlaced()) + " FPS");
+        if (frameRate > 0) parts.add(SelectorLabels.fpsText(frameRate, playingInterlaced()) + " FPS");
         if (video != null && video.sampleMimeType != null) parts.add(codecName(video.sampleMimeType));
         if (audio != null && audio.sampleMimeType != null) parts.add(codecName(audio.sampleMimeType));
         long bitrate = measurements.muxedStream ? measurements.streamBitrate : measurements.videoBitrate;
@@ -1282,24 +1219,7 @@ abstract class MainSelector extends MainGuide {
     /** La calidad que se está viendo («720p»), o vacío si el video aún no informa su alto. */
     String minimalHeroQuality() {
         Format video = player == null ? null : player.getVideoFormat();
-        return video != null && video.height > 0 ? scanLabel(video.height, playingInterlaced()) : "";
-    }
-
-    /**
-     * Barrido (0.6.56, mockups «D · 59.9 + INTERLACED» y «E · PROGRESSIVE» aprobados, y «que
-     * ahí salgan solo los fps» en la línea técnica): la calidad sigue «1080p»; una señal
-     * entrelazada muestra sus campos por segundo (29,97 → «59.9») y una etiqueta con recuadro
-     * «INTERLACED» o «PROGRESSIVE» junto a la calidad grande y en el detalle de cada respaldo.
-     */
-    static String scanLabel(int height, boolean interlaced) {
-        return height + "p";
-    }
-
-    /** «59.9» para 29,97 entrelazado (campos), «50» para 25; si no, los cuadros reales. */
-    static String fpsText(float fps, boolean interlaced) {
-        if (!interlaced || fps <= 0) return trimDecimal(fps);
-        if (Math.abs(fps - 30f) < 1.2f) return "59.9";
-        return trimDecimal(Math.round(fps * 2f * 10f) / 10f);
+        return video != null && video.height > 0 ? SelectorLabels.scanLabel(video.height, playingInterlaced()) : "";
     }
 
     /** Etiqueta con recuadro al final de la línea: « INTERLACED » o « PROGRESSIVE ». */
@@ -1307,62 +1227,13 @@ abstract class MainSelector extends MainGuide {
         line.append("  ");
         int start = line.length();
         line.append(getString(interlaced ? R.string.source_selector_interlaced : R.string.source_selector_progressive));
-        line.setSpan(new ScanChipSpan(dp(1.2f), dp(5), dp(2.5f), 0.55f), start, line.length(),
+        line.setSpan(new SelectorViews.ScanChipSpan(dp(1.2f), dp(5), dp(2.5f), 0.55f), start, line.length(),
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    }
-
-    /** Texto en mayúsculas, chico y en negrita, dentro de un recuadro de borde fino. */
-    static final class ScanChipSpan extends android.text.style.ReplacementSpan {
-        final float stroke;
-        final float padX;
-        final float radius;
-        final float scale;
-
-        ScanChipSpan(float stroke, float padX, float radius, float scale) {
-            this.stroke = stroke;
-            this.padX = padX;
-            this.radius = radius;
-            this.scale = scale;
-        }
-
-        private android.graphics.Paint chipPaint(android.graphics.Paint base) {
-            android.graphics.Paint paint = new android.graphics.Paint(base);
-            paint.setTextSize(base.getTextSize() * scale);
-            paint.setFakeBoldText(true);
-            paint.setLetterSpacing(0.1f);
-            return paint;
-        }
-
-        @Override
-        public int getSize(android.graphics.Paint paint, CharSequence text, int start, int end,
-                           android.graphics.Paint.FontMetricsInt fm) {
-            return Math.round(chipPaint(paint).measureText(text, start, end) + padX * 2 + stroke * 2);
-        }
-
-        @Override
-        public void draw(android.graphics.Canvas canvas, CharSequence text, int start, int end, float x,
-                         int top, int y, int bottom, android.graphics.Paint paint) {
-            android.graphics.Paint chip = chipPaint(paint);
-            float width = chip.measureText(text, start, end) + padX * 2;
-            android.graphics.Paint.FontMetrics metrics = chip.getFontMetrics();
-            float textHeight = metrics.descent - metrics.ascent;
-            float center = y - paint.getTextSize() * 0.35f;
-            float boxTop = center - textHeight / 2f - stroke * 2;
-            float boxBottom = center + textHeight / 2f + stroke * 2;
-            android.graphics.Paint border = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            border.setStyle(android.graphics.Paint.Style.STROKE);
-            border.setStrokeWidth(stroke);
-            border.setColor(0xBFFFFFFF);
-            canvas.drawRoundRect(x + stroke / 2f, boxTop, x + stroke / 2f + width + stroke, boxBottom,
-                    radius, radius, border);
-            chip.setColor(0xFFFFFFFF);
-            canvas.drawText(text, start, end, x + stroke + padX, center - (metrics.ascent + metrics.descent) / 2f, chip);
-        }
     }
 
     /** Título de una calidad de la señal que suena («1080p»). */
     String screenTitle(PlaybackOption option) {
-        return qualityTitle(option);
+        return SelectorLabels.qualityTitle(option);
     }
 
     Format interlacedFormat;
@@ -1448,20 +1319,6 @@ abstract class MainSelector extends MainGuide {
         return result;
     }
 
-    static String qualityTitle(PlaybackOption option) {
-        if (option.automatic) return "Auto";
-        String label = option.label == null ? "" : option.label;
-        int split = label.indexOf(" · ");
-        return split > 0 ? label.substring(0, split) : label;
-    }
-
-    static String qualitySubtitle(PlaybackOption option) {
-        if (option.automatic) return "";
-        String label = option.label == null ? "" : option.label;
-        int split = label.indexOf(" · ");
-        return split > 0 ? label.substring(split + 3) : "";
-    }
-
     /**
      * Render final: la escala (calidades; si no hay, las señales o versiones), la señal o
      * versión en línea debajo, las acciones y, al final, la línea técnica. Las vistas se registran
@@ -1495,7 +1352,7 @@ abstract class MainSelector extends MainGuide {
         int sourceIndex = 0;
         for (PlaybackOption option : playbackOptions) {
             if (option.sourceCandidate == null) continue;
-            pulse &= isDirectSignal(option.sourceCandidate);
+            pulse &= SelectorPulseModel.isDirectSignal(option.sourceCandidate);
             if (option.selected) pulseInUse = sourceIndex;
             sourceIndex++;
         }
@@ -1572,7 +1429,7 @@ abstract class MainSelector extends MainGuide {
                 if (option.selected) inUseSource = shortName;
             } else {
                 ladder = true;
-                view = minimalSegment(qualityTitle(option), qualitySubtitle(option), option.selected, false, segment);
+                view = minimalSegment(SelectorLabels.qualityTitle(option), SelectorLabels.qualitySubtitle(option), option.selected, false, segment);
             }
             stageAdd(view, ladder, segment);
             registerMinimalItem(view, MINIMAL_GROUP_OPTIONS, () -> selectPlaybackOption(optionIndex), ladder ? 0 : 1);
@@ -1647,7 +1504,7 @@ abstract class MainSelector extends MainGuide {
         int versionInUse = -1;
         for (PlaybackOption option : playbackOptions) {
             if (option.sourceCandidate == null) continue;
-            if (!providerMode || isDirectSignal(option.sourceCandidate)) {
+            if (!providerMode || SelectorPulseModel.isDirectSignal(option.sourceCandidate)) {
                 if (option.selected) pulseInUse = directCount;
                 directCount++;
             } else {
@@ -1659,7 +1516,7 @@ abstract class MainSelector extends MainGuide {
         boolean bars = providerMode ? directCount > 0 : pulse;
         Format video = player == null ? null : player.getVideoFormat();
         int playingHeight = video == null ? 0 : video.height;
-        String playingLabel = playingHeight > 0 ? scanLabel(playingHeight, playingInterlaced()) : "";
+        String playingLabel = playingHeight > 0 ? SelectorLabels.scanLabel(playingHeight, playingInterlaced()) : "";
         boolean automatic = false;
         int maxHeight = 1;
         for (PlaybackOption option : playbackOptions) {
@@ -1689,7 +1546,7 @@ abstract class MainSelector extends MainGuide {
         String owner = versionInUse >= 0 ? getString(R.string.source_selector_provider_tvvoo_owner)
                 : (providerMode ? directCount : sourceCount) == 0 ? "" : pulseInUse <= 0
                 ? getString(R.string.source_selector_pulse_principal)
-                : getString(R.string.source_selector_screens_backup, pulseNumber(pulseInUse));
+                : getString(R.string.source_selector_screens_backup, SelectorPulseModel.pulseNumber(pulseInUse));
         TextView inUseLabel = minimalSectionLabel(AppStrings.isBlank(owner)
                 ? getString(R.string.source_selector_screens_in_use)
                 : getString(R.string.source_selector_screens_in_use_of, owner));
@@ -1905,8 +1762,8 @@ abstract class MainSelector extends MainGuide {
                     dp(PROVIDER_VERSIONS_WIDTH_DP), dp(PROVIDER_VERSION_ROW_DP * visible)));
             if (scrolls) {
                 FrameLayout arrows = new FrameLayout(this);
-                versionUp = new ChevronView(this, ChevronView.UP, dp(1.3f));
-                versionDown = new ChevronView(this, ChevronView.DOWN, dp(1.3f));
+                versionUp = new SelectorViews.ChevronView(this, SelectorViews.ChevronView.UP, dp(1.3f));
+                versionDown = new SelectorViews.ChevronView(this, SelectorViews.ChevronView.DOWN, dp(1.3f));
                 arrows.addView(versionUp, new FrameLayout.LayoutParams(dp(9), dp(5), Gravity.TOP));
                 arrows.addView(versionDown, new FrameLayout.LayoutParams(dp(9), dp(5), Gravity.BOTTOM));
                 LinearLayout.LayoutParams arrowsParams = new LinearLayout.LayoutParams(
@@ -1941,7 +1798,7 @@ abstract class MainSelector extends MainGuide {
             final int optionIndex = index;
             PlaybackOption option = playbackOptions.get(index);
             View view;
-            if (option.sourceCandidate != null && providerMode && !isDirectSignal(option.sourceCandidate)) {
+            if (option.sourceCandidate != null && providerMode && !SelectorPulseModel.isDirectSignal(option.sourceCandidate)) {
                 view = versionRow(option, versionPosition++);
                 versionRows.addView(view, new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, dp(PROVIDER_VERSION_ROW_DP)));
@@ -2031,14 +1888,14 @@ abstract class MainSelector extends MainGuide {
     TextView pulseCompact;
     android.widget.HorizontalScrollView pulseScrollView;
     View pulseThumb;
-    ChevronView pulseLeft;
-    ChevronView pulseRight;
+    SelectorViews.ChevronView pulseLeft;
+    SelectorViews.ChevronView pulseRight;
     int pulseTrackWidth;
     android.widget.ScrollView versionScroll;
     TextView versionHeader;
     View versionThumb;
-    ChevronView versionUp;
-    ChevronView versionDown;
+    SelectorViews.ChevronView versionUp;
+    SelectorViews.ChevronView versionDown;
     int versionTotal;
     int focusedVersion = -1;
 
@@ -2068,38 +1925,10 @@ abstract class MainSelector extends MainGuide {
                 ? "Highfly" : getString(R.string.source_selector_provider_list);
     }
 
-    /** Nombre del país de una versión TvVoo por su código («uk» → «Reino Unido»). */
-    static String countryName(String code) {
-        if (code == null || code.isEmpty()) return "";
-        switch (code) {
-            case "uk": return "Reino Unido";
-            case "es": return "España";
-            case "pt": return "Portugal";
-            case "de": return "Alemania";
-            case "fr": return "Francia";
-            case "it": return "Italia";
-            case "nl": return "Países Bajos";
-            case "be": return "Bélgica";
-            case "ar": return "Arabia";
-            case "tr": return "Turquía";
-            case "pl": return "Polonia";
-            case "ro": return "Rumania";
-            case "gr": return "Grecia";
-            case "al": return "Albania";
-            case "bg": return "Bulgaria";
-            case "ru": return "Rusia";
-            case "us": return "Estados Unidos";
-            case "mx": return "México";
-            case "at": return "Austria";
-            case "ch": return "Suiza";
-            default: return code.toUpperCase(Locale.ROOT);
-        }
-    }
-
     /** Una versión: calidad grande y, al lado, fps y país; «Sin señal» o «Probando…» si aún no. */
     View versionRow(PlaybackOption option, int position) {
         ResolvedPlaybackCandidate candidate = option.sourceCandidate;
-        String country = countryName(TvVooStreamResolver.groupCode(candidate.getVariantId()));
+        String country = SelectorLabels.countryName(TvVooStreamResolver.groupCode(candidate.getVariantId()));
         boolean pending = providerPending && !candidate.isAvailable();
         String quality = candidate.getQuality() == null ? "" : candidate.getQuality().trim();
         int split = quality.indexOf(" · ");
@@ -2207,8 +2036,8 @@ abstract class MainSelector extends MainGuide {
     View pulseIndicator(android.widget.HorizontalScrollView scroller, int trackWidth) {
         FrameLayout box = new FrameLayout(this);
         int gutter = dp(PULSE_ARROW_GUTTER_DP);
-        pulseLeft = new ChevronView(this, ChevronView.LEFT, dp(1.3f));
-        pulseRight = new ChevronView(this, ChevronView.RIGHT, dp(1.3f));
+        pulseLeft = new SelectorViews.ChevronView(this, SelectorViews.ChevronView.LEFT, dp(1.3f));
+        pulseRight = new SelectorViews.ChevronView(this, SelectorViews.ChevronView.RIGHT, dp(1.3f));
         box.addView(pulseLeft, new FrameLayout.LayoutParams(dp(5), dp(9), Gravity.START | Gravity.CENTER_VERTICAL));
         box.addView(pulseRight, new FrameLayout.LayoutParams(dp(5), dp(9), Gravity.END | Gravity.CENTER_VERTICAL));
         View line = new View(this);
@@ -2251,58 +2080,6 @@ abstract class MainSelector extends MainGuide {
         pulseThumb.setTranslationX(left);
         if (pulseLeft != null) pulseLeft.setVisibility(scroller.canScrollHorizontally(-1) ? View.VISIBLE : View.INVISIBLE);
         if (pulseRight != null) pulseRight.setVisibility(scroller.canScrollHorizontally(1) ? View.VISIBLE : View.INVISIBLE);
-    }
-
-    /** Flecha fina (‹ › ⌃ ⌄) en blanco tenue. */
-    static final class ChevronView extends View {
-        static final int UP = 0;
-        static final int DOWN = 1;
-        static final int LEFT = 2;
-        static final int RIGHT = 3;
-        private final int direction;
-        private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-        private final android.graphics.Path path = new android.graphics.Path();
-
-        ChevronView(android.content.Context context, int direction, float stroke) {
-            super(context);
-            this.direction = direction;
-            paint.setStyle(android.graphics.Paint.Style.STROKE);
-            paint.setStrokeWidth(stroke);
-            paint.setStrokeCap(android.graphics.Paint.Cap.ROUND);
-            paint.setStrokeJoin(android.graphics.Paint.Join.ROUND);
-            paint.setColor(0x9EFFFFFF);
-        }
-
-        @Override
-        protected void onDraw(android.graphics.Canvas canvas) {
-            float inset = paint.getStrokeWidth();
-            float right = getWidth() - inset;
-            float bottom = getHeight() - inset;
-            path.reset();
-            switch (direction) {
-                case UP:
-                    path.moveTo(inset, bottom);
-                    path.lineTo(getWidth() / 2f, inset);
-                    path.lineTo(right, bottom);
-                    break;
-                case DOWN:
-                    path.moveTo(inset, inset);
-                    path.lineTo(getWidth() / 2f, bottom);
-                    path.lineTo(right, inset);
-                    break;
-                case LEFT:
-                    path.moveTo(right, inset);
-                    path.lineTo(inset, getHeight() / 2f);
-                    path.lineTo(right, bottom);
-                    break;
-                default:
-                    path.moveTo(inset, inset);
-                    path.lineTo(right, getHeight() / 2f);
-                    path.lineTo(inset, bottom);
-                    break;
-            }
-            canvas.drawPath(path, paint);
-        }
     }
 
     LinearLayout.LayoutParams screensLabelParams() {
@@ -2584,13 +2361,6 @@ abstract class MainSelector extends MainGuide {
                 getString(R.string.source_selector_catalog_of, provider));
     }
 
-    static String providerLabel(StreamResolver resolver) {
-        String id = resolver == null ? "" : resolver.getId();
-        if ("tvvoo".equalsIgnoreCase(id)) return "TvVoo";
-        if ("highfly".equalsIgnoreCase(id)) return "Highfly";
-        return AppStrings.isBlank(id) ? "" : id;
-    }
-
     /**
      * La lista mide lo que ocupa de verdad (rótulos «Calidades de…» y «Este canal»
      * incluidos), hasta el alto de 5 filas; más, se desplaza. Antes contaba 42 dp por fila
@@ -2605,12 +2375,6 @@ abstract class MainSelector extends MainGuide {
         scroll.setVerticalFadingEdgeEnabled(false);
         View hint = findViewById(R.id.source_selector_more_hint);
         if (hint != null) hint.setVisibility(View.GONE);
-    }
-
-    static boolean supportsSourceSelector(StreamResolver resolver) {
-        if (resolver == null || AppStrings.isBlank(resolver.getId())) return false;
-        String id = resolver.getId();
-        return "tvvoo".equalsIgnoreCase(id) || "highfly".equalsIgnoreCase(id);
     }
 
     void startSourceSelectorQuery(Channel channel, StreamResolver resolver) {
@@ -2650,7 +2414,7 @@ abstract class MainSelector extends MainGuide {
                     || !isSourceSelectorVisible()
                     || !isCurrentPlayback(channel, expectedGeneration)) return;
             if (!sourceSelectorFixedHint) {
-                sourceSelectorStatus.setText(sourceSelectorProgressText(progress, providerLabel(resolver)));
+                sourceSelectorStatus.setText(sourceSelectorProgressText(progress, SelectorLabels.providerLabel(resolver)));
             }
         });
         Runnable candidateWork = () -> {
@@ -2890,7 +2654,7 @@ abstract class MainSelector extends MainGuide {
                 ? Collections.emptyList()
                 : collectVideoTrackOptions(player.getCurrentTracks());
         VideoTrackOption selected = selectedQualityOption(channel, qualities);
-        qualities = onePerHeight(qualities, selected);
+        qualities = SelectorLabels.onePerHeight(qualities, selected);
         if (qualities.size() > 1) {
             boolean automatic = playbackPreferences != null
                     && playbackPreferences.isAutomaticQuality(channel);
@@ -2903,22 +2667,6 @@ abstract class MainSelector extends MainGuide {
             ));
         }
         return qualities;
-    }
-
-    /**
-     * Una calidad por resolución (0.6.62, pedido del usuario con foto de Mega, que trae dos pistas
-     * 1080: «en la foto se ven 2», opción «1» = una sola pantalla por resolución). Queda la elegida
-     * si es una de ellas; si no, la de mayor bitrate. «Auto» sigue usando todas.
-     */
-    static List<VideoTrackOption> onePerHeight(List<VideoTrackOption> qualities, VideoTrackOption selected) {
-        Map<Integer, VideoTrackOption> best = new LinkedHashMap<>();
-        for (VideoTrackOption quality : qualities) {
-            VideoTrackOption kept = best.get(quality.height);
-            if (kept == null || (kept != selected && (quality == selected || quality.bitrate > kept.bitrate))) {
-                best.put(quality.height, quality);
-            }
-        }
-        return best.size() == qualities.size() ? qualities : new ArrayList<>(best.values());
     }
 
     VideoTrackOption selectedQualityOption(
@@ -3178,7 +2926,7 @@ abstract class MainSelector extends MainGuide {
             Channel versions = TvVooBackup.hasTvVoo(playbackChannel)
                     ? TvVooBackup.resolutionChannel(playbackChannel) : playbackChannel;
             StreamResolver resolver = versions == null ? null : streamResolverRegistry.find(versions);
-            if (resolver != null && supportsSourceSelector(resolver)) {
+            if (resolver != null && SelectorLabels.supportsSourceSelector(resolver)) {
                 startSourceSelectorQuery(playbackChannel, versions, resolver);
             } else {
                 renderDirectQualitySelector(playbackChannel);
