@@ -331,6 +331,9 @@ abstract class MainPlayback extends MainState {
             scheduleNeighborPrefetch();
             maybeScheduleQualityUpgradeCheck();
             logMemoryTelemetry("open");
+            // Informes de cierre (#110): el envío se programa una sola vez por proceso, ~20 s
+            // después del primer canal abierto, y corre en un hilo de fondo.
+            CrashReportSender.schedule(this);
         }
         playbackHasStarted = true;
     }

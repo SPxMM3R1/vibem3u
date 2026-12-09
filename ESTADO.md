@@ -20,9 +20,9 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
   - Guía: HBO Family, Pop y Xtreme a proporción oficial (texto natural; se achica si no entra, #75/#77/#79). Xtreme: 181 filas.
   - Roboto 3 incluida en toda la app (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
   - Selector: «Promover a principal» al elegir un respaldo directo (`promote-main`); con `keepOldMain`, `swap` vence a las 24 h sin fila nueva.
-  - Cierres (#110/1): `CrashReports` guarda el informe saneado al caer (Java) y lee ANR/nativo
-    al arrancar (`ApplicationExitInfo`); 12 KB máx. y 3 pendientes. Log «informe de cierre
-    guardado» en `VibeM3U-Startup`; el envío a GitHub va aparte.
+  - Cierres (#110): `CrashReports` guarda el informe saneado al caer (Java) y lee ANR/nativo
+    al arrancar; ~20 s tras el primer canal, `CrashReportSender` lo envía a GitHub si la TV
+    está vinculada (sin repetir firma en 7 días). Log «informe de cierre enviado #N».
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
@@ -50,7 +50,7 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
 - Si los segmentos TS llegan cortados en la TV (`VibeM3U-Playback`, «segmento TS incompleto aceptado»); en el emulador pasa siempre. Pedir mirarlo.
 - El aviso de mejor calidad también busca el respaldo TvVoo con principal Highfly/directa; al
   aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
-- Que un ANR/cierre nativo deje su informe en `filesDir/crash` (#110/1).
+- Que un ANR/cierre nativo se envíe como issue en el siguiente arranque con la TV vinculada (#110).
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
