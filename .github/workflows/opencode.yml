@@ -60,7 +60,8 @@ jobs:
         run: opencode github run
         env:
           OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
-          # Modelo de OpenCode Go (DeepSeek V4.1 Flash). Requiere que la privacidad del espacio de
-          # trabajo esté en «Global» (Regions) en https://opencode.ai/console
-          MODEL: opencode-go/deepseek-v4.1-flash
+          # Modelo de OpenCode Zen: Muse Ember 1.1 (gratis por tiempo limitado, tope diario de
+          # pedidos, solo algunas regiones). Usa la misma clave OPENCODE_API_KEY. Para volver a
+          # DeepSeek: opencode-go/deepseek-v4.1-flash (requiere privacidad «Global» en la consola).
+          MODEL: opencode/muse-ember-1.1-free
           USE_GITHUB_TOKEN: "false"
