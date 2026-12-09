@@ -10,8 +10,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -30,6 +28,13 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+
+import okhttp3.Call;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 /**
  * Small disk cache for remote resources that supports HTTP revalidation.
@@ -127,14 +132,18 @@ final class HttpResourceCache {
         }
     }
 
-    private static final int CONNECT_TIMEOUT_MS = 12_000;
-    private static final int READ_TIMEOUT_MS = 25_000;
+    private static final long CONNECT_TIMEOUT_MS = 12_000L;
+    private static final long READ_TIMEOUT_MS = 25_000L;
     /**
-     * Tope de espera de una descarga compartida (issue #109): una lectura que no responde
-     * no debe dejar esperando para siempre a los hilos que comparten la misma tarea. El
-     * plazo total por descarga que corta la conexión queda en #112.
+     * Tope total por pedido (issue #112), vía {@code callTimeout} de OkHttp: corta el
+     * pedido completo aunque el servidor siga entregando de a poco. 60 s texto/JSON/M3U,
+     * 20 s logos y 180 s EPG (la que va a archivo).
      */
-    private static final long AWAIT_TIMEOUT_MS = 65_000L;
+    static final long TEXT_CALL_TIMEOUT_MS = 60_000L;
+    static final long LOGO_CALL_TIMEOUT_MS = 20_000L;
+    static final long EPG_CALL_TIMEOUT_MS = 180_000L;
+    /** Gracia sobre el tope total para los hilos que esperan una descarga compartida (#109). */
+    private static final long AWAIT_GRACE_MS = 5_000L;
     /**
      * Tope de los mapas de sesión. Cada logo o lista distinta suma una URL; sin tope la
      * memoria de la app crecía durante días aunque cada entrada sea chica.
@@ -258,17 +267,29 @@ final class HttpResourceCache {
             String userAgent,
             String accept
     ) throws IOException {
+        return fetch(url, maxResourceBytes, userAgent, accept, TEXT_CALL_TIMEOUT_MS);
+    }
+
+    FetchResult fetch(
+            String url,
+            int maxResourceBytes,
+            String userAgent,
+            String accept,
+            long callTimeoutMs
+    ) throws IOException {
+        long timeoutMs = Math.max(1L, callTimeoutMs);
+        AtomicReference<Call> activeCall = new AtomicReference<>();
         FutureTask<FetchResult> task = new FutureTask<>(
-                () -> fetchNetwork(url, maxResourceBytes, userAgent, accept)
+                () -> fetchNetwork(url, maxResourceBytes, userAgent, accept, timeoutMs, activeCall)
         );
         FutureTask<FetchResult> active = inFlight.putIfAbsent(url, task);
         if (active != null) {
-            return awaitFetch(active, false);
+            return awaitFetch(active, false, timeoutMs, activeCall);
         }
 
         try {
             task.run();
-            return awaitFetch(task, true);
+            return awaitFetch(task, true, timeoutMs, activeCall);
         } finally {
             removeInFlight(url, task);
         }
@@ -283,63 +304,59 @@ final class HttpResourceCache {
             String url,
             int maxResourceBytes,
             String userAgent,
-            String accept
+            String accept,
+            long callTimeoutMs,
+            AtomicReference<Call> activeCall
     ) throws IOException {
         CachedResource cached = readCached(url, maxResourceBytes);
-        HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setUseCaches(false);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("Accept", accept);
-            connection.setRequestProperty("Cache-Control", "no-cache");
-            connection.setRequestProperty("Pragma", "no-cache");
-            connection.setRequestProperty("User-Agent", userAgent);
-            if (cached != null) {
-                if (!AppStrings.isBlank(cached.getEtag())) {
-                    connection.setRequestProperty("If-None-Match", cached.getEtag());
-                }
-                if (!AppStrings.isBlank(cached.getLastModified())) {
-                    connection.setRequestProperty("If-Modified-Since", cached.getLastModified());
-                }
-            }
-
-            int responseCode = connection.getResponseCode();
-            if (responseCode == HttpURLConnection.HTTP_NOT_MODIFIED && cached != null) {
-                CachedResource validated = new CachedResource(
-                        cached.getBytes(),
-                        cached.getEtag(),
-                        cached.getLastModified(),
-                        System.currentTimeMillis()
-                );
-                try {
-                    synchronized (lockFor(url)) {
-                        writeMetadata(url, metadataFor(validated));
-                    }
-                } catch (IOException ignored) {
-                    // The validated body remains usable even if only the
-                    // freshness marker could not be persisted.
-                }
-                return new FetchResult(validated, false, false);
-            }
-            if (responseCode < 200 || responseCode >= 300) {
-                throw new IOException("El servidor respondió HTTP " + responseCode + ".");
-            }
-
-            byte[] bytes = readLimited(connection.getInputStream(), maxResourceBytes);
-            String etag = valueOrEmpty(connection.getHeaderField("ETag"));
-            String lastModified = valueOrEmpty(connection.getHeaderField("Last-Modified"));
-            CachedResource fresh = new CachedResource(
-                    bytes,
-                    etag,
-                    lastModified,
-                    System.currentTimeMillis(),
-                    fetchSequence.incrementAndGet()
+            Call call = newCall(
+                    url,
+                    userAgent,
+                    accept,
+                    cached == null ? "" : cached.getEtag(),
+                    cached == null ? "" : cached.getLastModified(),
+                    callTimeoutMs
             );
-            boolean changed = cached == null || !Arrays.equals(cached.getBytes(), bytes);
-            return new FetchResult(fresh, changed, true);
+            if (activeCall != null) activeCall.set(call);
+            try (Response response = call.execute()) {
+                int responseCode = response.code();
+                if (responseCode == 304 && cached != null) {
+                    CachedResource validated = new CachedResource(
+                            cached.getBytes(),
+                            cached.getEtag(),
+                            cached.getLastModified(),
+                            System.currentTimeMillis()
+                    );
+                    try {
+                        synchronized (lockFor(url)) {
+                            writeMetadata(url, metadataFor(validated));
+                        }
+                    } catch (IOException ignored) {
+                        // The validated body remains usable even if only the
+                        // freshness marker could not be persisted.
+                    }
+                    return new FetchResult(validated, false, false);
+                }
+                if (responseCode < 200 || responseCode >= 300) {
+                    throw new IOException("El servidor respondió HTTP " + responseCode + ".");
+                }
+
+                ResponseBody body = response.body();
+                if (body == null) throw new IOException("El servidor no entregó el recurso.");
+                byte[] bytes = readLimited(body.byteStream(), maxResourceBytes);
+                String etag = valueOrEmpty(response.header("ETag"));
+                String lastModified = valueOrEmpty(response.header("Last-Modified"));
+                CachedResource fresh = new CachedResource(
+                        bytes,
+                        etag,
+                        lastModified,
+                        System.currentTimeMillis(),
+                        fetchSequence.incrementAndGet()
+                );
+                boolean changed = cached == null || !Arrays.equals(cached.getBytes(), bytes);
+                return new FetchResult(fresh, changed, true);
+            }
         } catch (IOException error) {
             if (cached != null) {
                 // A stale-but-valid copy is preferable to a blank screen when
@@ -347,23 +364,61 @@ final class HttpResourceCache {
                 return new FetchResult(cached, false, false);
             }
             throw error;
-        } finally {
-            if (connection != null) connection.disconnect();
         }
     }
 
-    private static FetchResult awaitFetch(FutureTask<FetchResult> task, boolean owner)
-            throws IOException {
+    /**
+     * Arma un pedido OkHttp derivado del cliente compartido (mismo pool, dispatcher y
+     * DNS), con los tiempos de conexión/lectura de siempre y el tope total del pedido
+     * como {@code callTimeout}. Sin {@code Accept-Encoding} manual, OkHttp transparenta
+     * gzip igual que antes.
+     */
+    private static Call newCall(
+            String url,
+            String userAgent,
+            String accept,
+            String etag,
+            String lastModified,
+            long callTimeoutMs
+    ) throws IOException {
         try {
-            return task.get(AWAIT_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+            Request.Builder builder = new Request.Builder().url(url).get();
+            if (accept != null) builder.header("Accept", accept);
+            builder.header("Cache-Control", "no-cache");
+            builder.header("Pragma", "no-cache");
+            if (userAgent != null) builder.header("User-Agent", userAgent);
+            if (!AppStrings.isBlank(etag)) builder.header("If-None-Match", etag);
+            if (!AppStrings.isBlank(lastModified)) builder.header("If-Modified-Since", lastModified);
+            OkHttpClient client = SharedHttpClient.get().newBuilder()
+                    .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    .readTimeout(READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+                    .callTimeout(Math.max(1L, callTimeoutMs), TimeUnit.MILLISECONDS)
+                    .build();
+            return client.newCall(builder.build());
+        } catch (IllegalArgumentException error) {
+            throw new IOException("La URL del recurso no es válida.", error);
+        }
+    }
+
+    private static FetchResult awaitFetch(
+            FutureTask<FetchResult> task,
+            boolean owner,
+            long callTimeoutMs,
+            AtomicReference<Call> activeCall
+    ) throws IOException {
+        long awaitTimeoutMs = Math.max(1L, callTimeoutMs) + AWAIT_GRACE_MS;
+        try {
+            return task.get(awaitTimeoutMs, TimeUnit.MILLISECONDS);
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
+            if (owner) cancelTask(task, activeCall);
             throw new IOException("La solicitud de caché fue interrumpida.", error);
         } catch (TimeoutException error) {
             // Solo el dueño de la descarga puede cancelar la tarea compartida.
-            if (owner) task.cancel(true);
+            if (owner) cancelTask(task, activeCall);
             throw new IOException("La solicitud de caché tardó demasiado.", error);
         } catch (CancellationException error) {
+            cancelCall(activeCall);
             throw new IOException("La solicitud de caché fue cancelada.", error);
         } catch (ExecutionException error) {
             Throwable cause = error.getCause();
@@ -372,6 +427,16 @@ final class HttpResourceCache {
             if (cause instanceof Error) throw (Error) cause;
             throw new IOException("No se pudo consultar el recurso.", cause);
         }
+    }
+
+    private static void cancelTask(FutureTask<FetchResult> task, AtomicReference<Call> activeCall) {
+        task.cancel(true);
+        cancelCall(activeCall);
+    }
+
+    private static void cancelCall(AtomicReference<Call> activeCall) {
+        Call call = activeCall == null ? null : activeCall.get();
+        if (call != null) call.cancel();
     }
 
     void commit(String url, FetchResult result, byte[] bytes) throws IOException {
@@ -582,64 +647,70 @@ final class HttpResourceCache {
      */
     StreamFetch fetchToFile(String url, long maxResourceBytes, String userAgent, String accept)
             throws IOException {
+        return fetchToFile(url, maxResourceBytes, userAgent, accept, EPG_CALL_TIMEOUT_MS);
+    }
+
+    StreamFetch fetchToFile(
+            String url,
+            long maxResourceBytes,
+            String userAgent,
+            String accept,
+            long callTimeoutMs
+    ) throws IOException {
         EntryInfo cached = entryInfo(url, maxResourceBytes);
-        HttpURLConnection connection = null;
         File temporary = null;
         try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
-            connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-            connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setUseCaches(false);
-            connection.setInstanceFollowRedirects(true);
-            connection.setRequestProperty("Accept", accept);
-            connection.setRequestProperty("Cache-Control", "no-cache");
-            connection.setRequestProperty("Pragma", "no-cache");
-            connection.setRequestProperty("User-Agent", userAgent);
-            if (cached != null) {
-                if (!AppStrings.isBlank(cached.etag)) connection.setRequestProperty("If-None-Match", cached.etag);
-                if (!AppStrings.isBlank(cached.lastModified)) {
-                    connection.setRequestProperty("If-Modified-Since", cached.lastModified);
+            Call call = newCall(
+                    url,
+                    userAgent,
+                    accept,
+                    cached == null ? "" : cached.etag,
+                    cached == null ? "" : cached.lastModified,
+                    callTimeoutMs
+            );
+            try (Response response = call.execute()) {
+                int responseCode = response.code();
+                if (responseCode == 304 && cached != null) {
+                    touchChecked(url, cached.etag, cached.lastModified, cached.sha256);
+                    return UNCHANGED;
                 }
-            }
-            int responseCode = connection.getResponseCode();
-            if (responseCode == HttpURLConnection.HTTP_NOT_MODIFIED && cached != null) {
-                touchChecked(url, cached.etag, cached.lastModified, cached.sha256);
-                return UNCHANGED;
-            }
-            if (responseCode < 200 || responseCode >= 300) {
-                throw new IOException("El servidor respondió HTTP " + responseCode + ".");
-            }
-            ensureDirectory();
-            temporary = temporaryFile(bodyFile(directory, url));
-            MessageDigest digest = sha256();
-            long total = 0;
-            try (InputStream input = connection.getInputStream();
-                 FileOutputStream output = new FileOutputStream(temporary)) {
-                byte[] buffer = new byte[64 * 1024];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    total += count;
-                    if (total > maxResourceBytes) {
-                        throw new IOException("El recurso supera el límite de caché.");
+                if (responseCode < 200 || responseCode >= 300) {
+                    throw new IOException("El servidor respondió HTTP " + responseCode + ".");
+                }
+                ResponseBody body = response.body();
+                if (body == null) throw new IOException("El servidor no entregó el recurso.");
+                ensureDirectory();
+                temporary = temporaryFile(bodyFile(directory, url));
+                MessageDigest digest = sha256();
+                long total = 0;
+                try (InputStream input = body.byteStream();
+                     FileOutputStream output = new FileOutputStream(temporary)) {
+                    byte[] buffer = new byte[64 * 1024];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) {
+                        total += count;
+                        if (total > maxResourceBytes) {
+                            throw new IOException("El recurso supera el límite de caché.");
+                        }
+                        digest.update(buffer, 0, count);
+                        output.write(buffer, 0, count);
                     }
-                    digest.update(buffer, 0, count);
-                    output.write(buffer, 0, count);
+                    output.getFD().sync();
                 }
-                output.getFD().sync();
-            }
-            String sha = hex(digest.digest());
-            String etag = valueOrEmpty(connection.getHeaderField("ETag"));
-            String lastModified = valueOrEmpty(connection.getHeaderField("Last-Modified"));
-            if (cached != null && sha.equals(cached.sha256)) {
-                //noinspection ResultOfMethodCallIgnored
-                temporary.delete();
+                String sha = hex(digest.digest());
+                String etag = valueOrEmpty(response.header("ETag"));
+                String lastModified = valueOrEmpty(response.header("Last-Modified"));
+                if (cached != null && sha.equals(cached.sha256)) {
+                    //noinspection ResultOfMethodCallIgnored
+                    temporary.delete();
+                    temporary = null;
+                    touchChecked(url, etag, lastModified, sha);
+                    return UNCHANGED;
+                }
+                File fresh = temporary;
                 temporary = null;
-                touchChecked(url, etag, lastModified, sha);
-                return UNCHANGED;
+                return new StreamFetch(fresh, etag, lastModified, sha);
             }
-            File fresh = temporary;
-            temporary = null;
-            return new StreamFetch(fresh, etag, lastModified, sha);
         } catch (IOException error) {
             if (cached != null) return UNCHANGED;
             throw error;
@@ -648,7 +719,6 @@ final class HttpResourceCache {
                 //noinspection ResultOfMethodCallIgnored
                 temporary.delete();
             }
-            if (connection != null) connection.disconnect();
         }
     }
 
