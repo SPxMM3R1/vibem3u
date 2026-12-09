@@ -2,6 +2,7 @@ package cl.streambox.tv;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -15,10 +16,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Informes de cierre guardados en disco al caer (parte 1 de #110; el envío a GitHub va aparte).
+ * Informes de cierre guardados en disco al caer (#110); el envío a GitHub va en
+ * {@code CrashReportSender}, que usa de acá el título, la firma y las reglas anti-spam.
  *
  * <p>Pura a propósito, sin Android: la app pasa versión, equipo y hora, y las pruebas usan
  * archivos temporales. El informe nunca lleva canal, URL ni listas, y todo texto pasa por
@@ -30,6 +33,16 @@ final class CrashReports {
     static final int MAX_REPORT_BYTES = 12 * 1024;
     /** Máximo de informes pendientes en disco; el más viejo se borra. */
     static final int MAX_PENDING = 3;
+    /** Espera tras abrir el primer canal antes de enviar los pendientes, en milisegundos. */
+    static final long SEND_DELAY_MS = 20_000L;
+    /** Una firma ya enviada no se reenvía dentro de esta ventana (7 días). */
+    static final long SIGNATURE_WINDOW_MS = 7L * 24L * 60L * 60L * 1000L;
+    /** Ventana del tope de issues por día: las últimas 24 horas. */
+    static final long DAY_MS = 24L * 60L * 60L * 1000L;
+    /** Máximo de issues de cierre por día. */
+    static final int MAX_ISSUES_PER_DAY = 3;
+    /** Fallos de envío tolerados por informe; al llegar se borra el pendiente. */
+    static final int MAX_SEND_FAILURES = 5;
     /** Tope de la sección del hilo {@code main} de una traza ANR, en bytes UTF-8. */
     static final int MAX_ANR_TRACE_BYTES = 8 * 1024;
     /** Cuánto puede diferir un pendiente Java de un {@code REASON_CRASH} para ser el mismo cierre. */
@@ -142,7 +155,7 @@ final class CrashReports {
         return writer.toString();
     }
 
-    // ---- Firma y título (los usa el envío de la parte 3; van acá porque son puros) ----
+    // ---- Firma y título (los usa el envío a GitHub; van acá porque son puros) ----
 
     /**
      * SHA-256 de la excepción + primeros 5 marcos de la app, en hex. No incluye el mensaje:
@@ -177,6 +190,186 @@ final class CrashReports {
             return "Cierre de la app: ANR en " + firstTraceFrame(mainTrace);
         }
         return "Cierre de la app: " + label;
+    }
+
+    // ---- Título, firma y cuerpo desde el informe guardado en disco ----
+
+    /** Título de un informe ya saneado, con el mismo formato que {@link #title(Throwable)}. */
+    static String titleFromReport(String report) {
+        if (report == null || report.isEmpty()) return "Cierre de la app: sin excepción en sin marco";
+        String[] lines = report.split("\\r?\\n", -1);
+        String motivo = headerValue(lines, "motivo=");
+        if (motivo != null && !motivo.isEmpty()) {
+            if ("ANR".equals(motivo)) {
+                return "Cierre de la app: ANR en " + firstReportFrame(lines);
+            }
+            return "Cierre de la app: " + motivo;
+        }
+        String exception = simpleExceptionName(exceptionNameFromLine(firstContentLine(lines)));
+        List<String> frames = firstReportFrames(lines, 1);
+        String frame = frames.isEmpty() ? "sin marco" : frames.get(0);
+        return "Cierre de la app: " + exception + " en " + frame;
+    }
+
+    /**
+     * Firma de un informe guardado: excepción (o motivo) + primeros 5 marcos de la app, igual que
+     * {@link #signature(Throwable)}, para que el mismo cierre firme igual leído del disco.
+     */
+    static String signatureFromReport(String report) {
+        if (report == null || report.isEmpty()) return sha256("");
+        String[] lines = report.split("\\r?\\n", -1);
+        String motivo = headerValue(lines, "motivo=");
+        String exception = motivo != null && !motivo.isEmpty() ? motivo
+                : exceptionNameFromLine(firstContentLine(lines));
+        StringBuilder material = new StringBuilder(exception);
+        for (String frame : firstReportFrames(lines, 5)) {
+            material.append('\n').append(frame);
+        }
+        return sha256(material.toString());
+    }
+
+    /** Cuerpo del issue: el informe saneado en un bloque de código y el pie con la versión. */
+    static String issueBody(String report, String versionName) {
+        String clean = limitBytes(sanitize(report), MAX_REPORT_BYTES).replace("```", "`` `");
+        StringBuilder body = new StringBuilder("```\n").append(clean);
+        if (!clean.endsWith("\n")) body.append('\n');
+        body.append("```\n\nEnviado automáticamente por VibeM3U ")
+                .append(oneLine(versionName)).append(".\n");
+        return body.toString();
+    }
+
+    // ---- Reglas anti-spam del envío ----
+
+    /** La firma ya se envió en los últimos 7 días; no se crea otro issue. */
+    static boolean hasSentSignatureWithin(Map<String, Long> lastSentBySignature,
+            String signature, long nowMillis) {
+        if (lastSentBySignature == null || signature == null) return false;
+        Long sentAt = lastSentBySignature.get(signature);
+        return sentAt != null && sentAt.longValue() <= nowMillis
+                && nowMillis - sentAt.longValue() < SIGNATURE_WINDOW_MS;
+    }
+
+    /** Ya van {@link #MAX_ISSUES_PER_DAY} issues en las últimas 24 horas. */
+    static boolean dailyLimitReached(Iterable<Long> sentAtMillis, long nowMillis) {
+        if (sentAtMillis == null) return false;
+        int count = 0;
+        for (Long sentAt : sentAtMillis) {
+            if (sentAt != null && sentAt.longValue() <= nowMillis
+                    && nowMillis - sentAt.longValue() < DAY_MS) {
+                count++;
+                if (count >= MAX_ISSUES_PER_DAY) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Un informe con este número de fallos de envío se borra en vez de reintentar para siempre. */
+    static boolean shouldDiscardAfterFailures(int failures) {
+        return failures >= MAX_SEND_FAILURES;
+    }
+
+    private static String headerValue(String[] lines, String prefix) {
+        for (String line : lines) {
+            if (line.startsWith(prefix)) return line.substring(prefix.length()).trim();
+        }
+        return null;
+    }
+
+    /** Primera línea que no es encabezado del informe: en un crash Java, la excepción. */
+    private static String firstContentLine(String[] lines) {
+        for (String line : lines) {
+            if (line.isEmpty() || line.startsWith("VibeM3U ")
+                    || line.startsWith("fabricante=") || line.startsWith("modelo=")
+                    || line.startsWith("sdk=") || line.startsWith("hora=")
+                    || line.startsWith("hilo=") || line.startsWith("motivo=")
+                    || line.startsWith("estado=") || line.startsWith("descripcion=")) {
+                continue;
+            }
+            return line;
+        }
+        return null;
+    }
+
+    private static String exceptionNameFromLine(String line) {
+        if (line == null) return "sin excepción";
+        String text = line.trim();
+        int colon = text.indexOf(':');
+        String candidate = colon > 0 ? text.substring(0, colon) : text;
+        int space = candidate.indexOf(' ');
+        if (space >= 0) candidate = candidate.substring(0, space);
+        candidate = candidate.trim();
+        return candidate.isEmpty() ? "sin excepción" : candidate;
+    }
+
+    private static String simpleExceptionName(String exceptionName) {
+        int dot = exceptionName.lastIndexOf('.');
+        return dot >= 0 && dot + 1 < exceptionName.length()
+                ? exceptionName.substring(dot + 1) : exceptionName;
+    }
+
+    /** Marcos `at Clase.método(Archivo.java:línea)` normalizados a `Clase.método:línea`. */
+    private static List<String> reportFrames(String[] lines) {
+        List<String> frames = new ArrayList<>();
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (!trimmed.startsWith("at ")) continue;
+            String raw = trimmed.substring(3).trim();
+            int paren = raw.indexOf('(');
+            if (paren < 0) {
+                frames.add(raw);
+                continue;
+            }
+            String head = raw.substring(0, paren).trim();
+            int end = raw.endsWith(")") ? raw.length() - 1 : raw.length();
+            String inside = raw.substring(paren + 1, Math.max(paren + 1, end)).trim();
+            int colon = inside.lastIndexOf(':');
+            String number = colon >= 0 ? inside.substring(colon + 1).trim() : "";
+            frames.add(head + ":" + (isLineNumber(number) ? number : "-1"));
+        }
+        return frames;
+    }
+
+    private static boolean isLineNumber(String text) {
+        if (text == null || text.isEmpty()) return false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (i == 0 && c == '-' && text.length() > 1) continue;
+            if (c < '0' || c > '9') return false;
+        }
+        return true;
+    }
+
+    /** Primeros marcos de la app del informe; si no tiene, los primeros a secas. */
+    private static List<String> firstReportFrames(String[] lines, int limit) {
+        List<String> picked = new ArrayList<>();
+        for (String frame : reportFrames(lines)) {
+            if (isAppFrame(frame)) {
+                picked.add(frame);
+                if (picked.size() >= limit) return picked;
+            }
+        }
+        if (!picked.isEmpty()) return picked;
+        for (String frame : reportFrames(lines)) {
+            picked.add(frame);
+            if (picked.size() >= limit) break;
+        }
+        return picked;
+    }
+
+    private static boolean isAppFrame(String normalizedFrame) {
+        int colon = normalizedFrame.lastIndexOf(':');
+        String head = colon >= 0 ? normalizedFrame.substring(0, colon) : normalizedFrame;
+        int dot = head.lastIndexOf('.');
+        String className = dot >= 0 ? head.substring(0, dot) : head;
+        return className.startsWith(APP_PACKAGE);
+    }
+
+    private static String firstReportFrame(String[] lines) {
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("at ")) return trimmed.substring(3).trim();
+        }
+        return "sin marco";
     }
 
     /** Primeros marcos de la app; si la excepción no tiene ninguno, los primeros a secas. */
@@ -256,6 +449,23 @@ final class CrashReports {
         }
         prunePending(crashDir);
         return target;
+    }
+
+    /** Lee un pendiente acotado a {@link #MAX_REPORT_BYTES}; el archivo ya viene saneado. */
+    static String readReport(File file) throws IOException {
+        if (file == null) throw new IOException("Sin informe de cierre");
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (InputStream input = new FileInputStream(file)) {
+            byte[] chunk = new byte[8192];
+            int remaining = MAX_REPORT_BYTES;
+            while (remaining > 0) {
+                int read = input.read(chunk, 0, Math.min(chunk.length, remaining));
+                if (read < 0) break;
+                buffer.write(chunk, 0, read);
+                remaining -= read;
+            }
+        }
+        return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
     }
 
     private static File pendingFile(File crashDir, long millis) {

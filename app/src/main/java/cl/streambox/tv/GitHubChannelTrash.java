@@ -73,7 +73,7 @@ final class GitHubChannelTrash {
     }
 
     /** 401 antes de intentar la renovación: no implica que el refresh token también haya vencido. */
-    private static final class InvalidAccessTokenException extends IOException {
+    static final class InvalidAccessTokenException extends IOException {
         InvalidAccessTokenException() {
             super("GitHub rechazó el access token.");
         }
@@ -97,6 +97,11 @@ final class GitHubChannelTrash {
 
     interface CredentialPersister {
         void save(GitHubCredentialStore.Credentials credentials) throws IOException;
+    }
+
+    /** Un pedido a GitHub con un access token; un 401 se señala con {@link InvalidAccessTokenException}. */
+    interface TokenRequest {
+        void run(String accessToken) throws IOException;
     }
 
     static final class DeviceCode {
@@ -234,11 +239,23 @@ final class GitHubChannelTrash {
     GitHubCredentialStore.Credentials requestTrash(GitHubCredentialStore.Credentials credentials,
             String rowKey, String channelName, String backupTvgId, boolean keepOldMain,
             String appVersion, CredentialPersister persister) throws IOException {
+        return requestWithRenewal(credentials, persister, token ->
+                requestTrash(token, rowKey, channelName, backupTvgId, keepOldMain, appVersion));
+    }
+
+    /**
+     * Corre un pedido con el access token; ante un 401 renueva con el refresh token, persiste el
+     * par rotado y reintenta una sola vez. La papelera y el envío de informes de cierre comparten
+     * este flujo para no duplicar el OAuth.
+     */
+    GitHubCredentialStore.Credentials requestWithRenewal(GitHubCredentialStore.Credentials credentials,
+            CredentialPersister persister, TokenRequest request) throws IOException {
         if (credentials == null || !GitHubCredentialStore.isPlausibleToken(credentials.accessToken)) {
             throw new ReauthorizationRequiredException();
         }
+        if (request == null) throw new IOException("Sin pedido de GitHub.");
         try {
-            requestTrash(credentials.accessToken, rowKey, channelName, backupTvgId, keepOldMain, appVersion);
+            request.run(credentials.accessToken);
             return credentials;
         } catch (InvalidAccessTokenException invalidAccessToken) {
             if (AppStrings.isBlank(credentials.refreshToken)) throw new ReauthorizationRequiredException();
@@ -248,7 +265,7 @@ final class GitHubChannelTrash {
             // del segundo pedido evita perder la nueva sesión si la app se interrumpe.
             persister.save(refreshed);
             try {
-                requestTrash(refreshed.accessToken, rowKey, channelName, backupTvgId, keepOldMain, appVersion);
+                request.run(refreshed.accessToken);
                 return refreshed;
             } catch (InvalidAccessTokenException secondRejection) {
                 throw new ReauthorizationRequiredException();

@@ -8,7 +8,11 @@ import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -241,6 +245,132 @@ public final class CrashReportsTest {
         assertEquals("CRASH", CrashReports.reasonLabel(CrashReports.REASON_CRASH));
         assertFalse(CrashReports.isTrackedExitReason(1));
         assertFalse(CrashReports.isTrackedExitReason(0));
+    }
+
+    @Test
+    public void titleAndSignatureFromSavedReportMatchTheThrowable() {
+        StackTraceElement[] frames = {
+            new StackTraceElement("okhttp3.OkHttpClient", "execute", null, 10),
+            new StackTraceElement("cl.streambox.tv.MainActivity", "onCreate", "MainActivity.java", 42),
+            new StackTraceElement("cl.streambox.tv.MainActivity", "loadGuide", "MainActivity.java", 77)
+        };
+        Throwable error = withFrames(new IllegalStateException("mensaje uno"), frames);
+        Throwable sameWithOtherMessage = withFrames(
+                new IllegalStateException("otro mensaje https://tv.example.com/x"), frames);
+        String report = CrashReports.buildReport("0.7.6", 315, "release", "Hisense", "SmartTV 4K",
+                31, 1_700_000_000_000L, "main", error);
+        String sameReport = CrashReports.buildReport("0.7.6", 315, "release", "Hisense",
+                "SmartTV 4K", 31, 1_700_000_000_000L, "main", sameWithOtherMessage);
+
+        assertEquals(CrashReports.title(error), CrashReports.titleFromReport(report));
+        assertEquals(CrashReports.signature(error), CrashReports.signatureFromReport(report));
+        assertEquals(CrashReports.signature(error), CrashReports.signatureFromReport(sameReport));
+        assertEquals("Cierre de la app: sin excepción en sin marco",
+                CrashReports.titleFromReport(null));
+        assertEquals(CrashReports.signature((Throwable) null),
+                CrashReports.signatureFromReport(""));
+    }
+
+    @Test
+    public void titleAndSignatureFromSavedAnrReport() {
+        String main = "\"main\" prio=5\n"
+                + "  at cl.streambox.tv.MainActivity.onCreate(MainActivity.java:42)\n"
+                + "  at cl.streambox.tv.MainActivity.loadGuide(MainActivity.java:77)\n";
+        String report = CrashReports.buildExitReport("0.7.6", 315, "release", "Hisense",
+                "SmartTV 4K", 31, 1_700_000_000_000L, CrashReports.REASON_ANR, 0, "Application Not Responding", main);
+        String otherMain = main.replace("onCreate(MainActivity.java:42)",
+                "onCreate(MainActivity.java:43)");
+        String otherReport = CrashReports.buildExitReport("0.7.6", 315, "release", "Hisense",
+                "SmartTV 4K", 31, 1_700_000_000_000L, CrashReports.REASON_ANR, 0,
+                "Application Not Responding", otherMain);
+
+        assertEquals(CrashReports.exitTitle(CrashReports.REASON_ANR, main),
+                CrashReports.titleFromReport(report));
+        assertFalse(CrashReports.signatureFromReport(report)
+                .equals(CrashReports.signatureFromReport(otherReport)));
+
+        String nativeReport = CrashReports.buildExitReport("0.7.6", 315, "release", "Hisense",
+                "SmartTV 4K", 31, 1_700_000_000_000L, CrashReports.REASON_CRASH_NATIVE, 0, "", "");
+        assertEquals("Cierre de la app: CRASH_NATIVE", CrashReports.titleFromReport(nativeReport));
+    }
+
+    @Test
+    public void sameSignatureIsNotResentWithinSevenDays() {
+        long now = 1_700_000_000_000L;
+        long window = CrashReports.SIGNATURE_WINDOW_MS;
+        Map<String, Long> sent = new HashMap<>();
+        sent.put("firma-uno", now - window + 1L);
+
+        assertTrue(CrashReports.hasSentSignatureWithin(sent, "firma-uno", now));
+        assertFalse(CrashReports.hasSentSignatureWithin(sent, "otra-firma", now));
+        assertFalse(CrashReports.hasSentSignatureWithin(null, "firma-uno", now));
+        assertFalse(CrashReports.hasSentSignatureWithin(sent, null, now));
+
+        sent.put("firma-uno", now - window);
+        assertFalse("A los 7 días exactos ya se puede enviar de nuevo.",
+                CrashReports.hasSentSignatureWithin(sent, "firma-uno", now));
+    }
+
+    @Test
+    public void dailyLimitCountsOnlyTheLastDay() {
+        long now = 1_700_000_000_000L;
+        long day = CrashReports.DAY_MS;
+
+        assertTrue(CrashReports.dailyLimitReached(
+                Arrays.asList(now - 1_000L, now - 2_000L, now - 3_000L), now));
+        assertFalse(CrashReports.dailyLimitReached(
+                Arrays.asList(now - 1_000L, now - 2_000L), now));
+        // Uno de hace exactamente 24 h ya no cuenta.
+        assertFalse(CrashReports.dailyLimitReached(
+                Arrays.asList(now - day, now - 1_000L, now - 2_000L), now));
+        assertFalse(CrashReports.dailyLimitReached(
+                Arrays.asList(now - day - 1L, now - day - 2L, now - day - 3L), now));
+        assertFalse(CrashReports.dailyLimitReached(Collections.<Long>emptyList(), now));
+        assertFalse(CrashReports.dailyLimitReached(null, now));
+        assertEquals(CrashReports.MAX_ISSUES_PER_DAY, 3);
+    }
+
+    @Test
+    public void filesAreDiscardedAfterFiveSendFailures() {
+        assertFalse(CrashReports.shouldDiscardAfterFailures(0));
+        assertFalse(CrashReports.shouldDiscardAfterFailures(4));
+        assertTrue(CrashReports.shouldDiscardAfterFailures(5));
+        assertTrue(CrashReports.shouldDiscardAfterFailures(6));
+        assertEquals(CrashReports.MAX_SEND_FAILURES, 5);
+    }
+
+    @Test
+    public void issueBodyCarriesSanitizedReportAndFooter() {
+        String report = "fallo https://tv.example.com/lista.m3u?token=abc123 desde 192.168.1.20 token=xyz789\n"
+                + "```\n";
+
+        String body = CrashReports.issueBody(report, "0.7.6");
+
+        assertTrue(body.startsWith("```\n"));
+        assertTrue(body.contains("<url>"));
+        assertTrue(body.contains("token=<oculto>"));
+        assertTrue(body.contains("<ip>"));
+        assertFalse(body.contains("tv.example.com"));
+        assertFalse(body.contains("abc123"));
+        assertFalse(body.contains("xyz789"));
+        assertFalse(body.contains("192.168.1.20"));
+        assertTrue(body.contains("\n```\n\nEnviado automáticamente por VibeM3U 0.7.6.\n"));
+        assertTrue(body.endsWith("Enviado automáticamente por VibeM3U 0.7.6.\n"));
+        assertTrue(CrashReports.issueBody(null, "0.7.6")
+                .endsWith("Enviado automáticamente por VibeM3U 0.7.6.\n"));
+    }
+
+    @Test
+    public void readReportStaysWithinTheCap() throws Exception {
+        File crashDir = new File(temporaryFolder.newFolder(), "crash");
+        StringBuilder huge = new StringBuilder();
+        for (int i = 0; i < 9000; i++) huge.append('x');
+        File file = CrashReports.writePending(crashDir, huge.toString(), 1_000L);
+
+        String read = CrashReports.readReport(file);
+
+        assertTrue(read.getBytes(StandardCharsets.UTF_8).length <= CrashReports.MAX_REPORT_BYTES);
+        assertEquals(CrashReports.SEND_DELAY_MS, 20_000L);
     }
 
     private static Throwable withFrames(Throwable throwable, StackTraceElement[] frames) {

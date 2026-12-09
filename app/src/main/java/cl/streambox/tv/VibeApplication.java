@@ -12,10 +12,11 @@ import java.io.InputStream;
 import java.util.List;
 
 /**
- * Arranque de la app: guarda el informe de todo cierre (parte 1 de #110; el envío a GitHub
- * va en un cambio aparte). Al caer por Java lo escribe el manejador global de forma
- * sincrónica y después deja que cierre el manejador anterior; los cierres que no pasan por
- * Java (ANR, nativo) se recogen al arrancar desde {@code ApplicationExitInfo}.
+ * Arranque de la app: guarda el informe de todo cierre (#110). Al caer por Java lo escribe el
+ * manejador global de forma sincrónica y después deja que cierre el manejador anterior; los
+ * cierres que no pasan por Java (ANR, nativo) se recogen al arrancar desde
+ * {@code ApplicationExitInfo}. El envío a GitHub lo programa {@code CrashReportSender} tras
+ * abrir el primer canal.
  */
 public final class VibeApplication extends Application {
     private static final String PREFS = "crash_reports";
