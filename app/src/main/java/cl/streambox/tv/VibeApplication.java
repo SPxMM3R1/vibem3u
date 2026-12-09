@@ -40,7 +40,7 @@ public final class VibeApplication extends Application {
                         thread == null ? "" : thread.getName(), throwable);
                 CrashReports.writePending(
                         CrashReports.pendingDir(getFilesDir()), report, now);
-                Log.i(PlaybackStartupAnalytics.LOG_TAG, "informe de cierre guardado");
+                Log.i(CrashReports.LOG_TAG, "informe de cierre guardado");
             } catch (Throwable ignored) {
                 // Guardar el informe nunca debe tapar el cierre original.
             } finally {
@@ -110,7 +110,7 @@ public final class VibeApplication extends Application {
                 preferences.edit().putLong(KEY_LAST_EXIT, newestSeen).commit();
             }
             if (!CrashReports.listPending(crashDir).isEmpty()) {
-                Log.i(PlaybackStartupAnalytics.LOG_TAG, "informe de cierre guardado");
+                Log.i(CrashReports.LOG_TAG, "informe de cierre guardado");
             }
         } catch (Throwable ignored) {
             // Recoger cierres viejos nunca debe tumbar el arranque.

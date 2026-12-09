@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
  * {@link #sanitize(String)} antes de escribirse: nada de tokens ni URL firmadas en disco.
  */
 final class CrashReports {
+    static final String LOG_TAG = "VibeM3U-Startup";
     /** Tope duro del informe completo, en bytes UTF-8. */
     static final int MAX_REPORT_BYTES = 12 * 1024;
     /** Máximo de informes pendientes en disco; el más viejo se borra. */
