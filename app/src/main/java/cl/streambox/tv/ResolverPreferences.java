@@ -33,9 +33,11 @@ public final class ResolverPreferences {
                 SettingsActivity.KEY_HIGHFLY_MANIFEST_URL,
                 SettingsActivity.DEFAULT_HIGHFLY_MANIFEST_URL
         );
-        return AppStrings.isBlank(value)
-                ? SettingsActivity.DEFAULT_HIGHFLY_MANIFEST_URL
-                : value.trim();
+        if (AppStrings.isBlank(value)
+                || SettingsActivity.LEGACY_HIGHFLY_MANIFEST_URL.equals(value.trim())) {
+            return SettingsActivity.DEFAULT_HIGHFLY_MANIFEST_URL;
+        }
+        return value.trim();
     }
 
 }
