@@ -57,6 +57,9 @@ public final class SettingsActivity extends Activity {
             "https://raw.githubusercontent.com/SPxMM3R1/lista-m3u/main/m3u-externa.m3u";
     /** Public Highfly/Stremio manifest used when a channel has no override. */
     public static final String DEFAULT_HIGHFLY_MANIFEST_URL =
+            "https://sports.highfly.to/2b4b3dc8-18d2-422f-a9f4-844792cb8017.654e49a7cde18e6d/manifest.json";
+    /** Link viejo sin ID: el addon gratuito de Highfly ya no lo acepta. */
+    public static final String LEGACY_HIGHFLY_MANIFEST_URL =
             "https://sports.highfly.to/manifest.json";
     public static final String KEY_PLAYLIST_URL = "playlist_url";
     public static final String KEY_PLAYLIST_URL_2 = "playlist_url_2";
@@ -205,7 +208,9 @@ public final class SettingsActivity extends Activity {
                 || prefs.contains(KEY_PLAYLIST_ENABLED)
                 || prefs.contains(KEY_PLAYLIST_ENABLED_2);
         SharedPreferences.Editor editor = null;
-        if (!prefs.contains(KEY_HIGHFLY_MANIFEST_URL)) {
+        String currentHighflyManifest = prefs.getString(KEY_HIGHFLY_MANIFEST_URL, "");
+        if (!prefs.contains(KEY_HIGHFLY_MANIFEST_URL)
+                || LEGACY_HIGHFLY_MANIFEST_URL.equals(currentHighflyManifest)) {
             if (editor == null) editor = prefs.edit();
             editor.putString(KEY_HIGHFLY_MANIFEST_URL, DEFAULT_HIGHFLY_MANIFEST_URL);
         }
@@ -342,9 +347,11 @@ public final class SettingsActivity extends Activity {
                 KEY_HIGHFLY_MANIFEST_URL,
                 DEFAULT_HIGHFLY_MANIFEST_URL
         );
-        highflyManifestUrlInput.setText(AppStrings.isBlank(initialHighflyManifest)
-                ? DEFAULT_HIGHFLY_MANIFEST_URL
-                : initialHighflyManifest);
+        if (LEGACY_HIGHFLY_MANIFEST_URL.equals(initialHighflyManifest)
+                || AppStrings.isBlank(initialHighflyManifest)) {
+            initialHighflyManifest = DEFAULT_HIGHFLY_MANIFEST_URL;
+        }
+        highflyManifestUrlInput.setText(initialHighflyManifest);
         invertChannelKeys.setChecked(prefs.getBoolean(KEY_INVERT_CHANNEL_KEYS, false));
         normalizeVolume.setChecked(prefs.getBoolean(KEY_NORMALIZE_VOLUME, false));
         autoReconnect.setChecked(prefs.getBoolean(KEY_AUTO_RECONNECT, true));
@@ -523,8 +530,10 @@ public final class SettingsActivity extends Activity {
         urlInput2.setText(prefs.getString(KEY_PLAYLIST_URL_2, ""));
         loadPlaylistSwitches(prefs);
         String manifest = prefs.getString(KEY_HIGHFLY_MANIFEST_URL, DEFAULT_HIGHFLY_MANIFEST_URL);
-        highflyManifestUrlInput.setText(AppStrings.isBlank(manifest)
-                ? DEFAULT_HIGHFLY_MANIFEST_URL : manifest);
+        if (AppStrings.isBlank(manifest) || LEGACY_HIGHFLY_MANIFEST_URL.equals(manifest)) {
+            manifest = DEFAULT_HIGHFLY_MANIFEST_URL;
+        }
+        highflyManifestUrlInput.setText(manifest);
         errorText.setVisibility(View.GONE);
     }
 

@@ -86,6 +86,7 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   (`RecentPlaylists`) cuando la prueba completa pide el mismo enlace con los mismos encabezados.
 - Highfly abre primero el enlace de `data/highfly-live.json`; Premium va antes que la gratuita y
   un 401/403 de Premium no se reintenta.
+- Highfly gratis usa el addon con ID de `resolver_catalog.json`; el link sin ID devuelve «Please reinstall».
 - `ResolverCatalog` rechaza todo el catálogo si un host no está en su lista permitida: agregar el
   host en el mismo cambio. Motores: tvn, meganoticias, tvvoo, highfly.
 - Recuperación: 3 intentos (2/5/10 s); un corte en los primeros 15 s reconecta la misma señal y

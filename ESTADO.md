@@ -5,16 +5,14 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
 
 ## Versión publicada
 
+- **0.7.8** (`versionCode` 317): Highfly usa el addon con ID del `resolver_catalog.json` actualizado; migra el link viejo y recupera Sky/TNT gratis.
 - **0.7.7** (`versionCode` 316): techo de hilos, todo el HTTP por OkHttp con topes totales, informes de cierre a GitHub (#109–#119).
 - **0.7.6** (`versionCode` 315): «Promover a principal» en el selector al elegir a mano un respaldo directo (#104).
 - **0.7.5** (`versionCode` 314): selector con calidad en dos líneas, acciones fijas y lo que suena abajo a la derecha como el OSD (#101).
 - **0.7.4** (`versionCode` 313): Roboto 3 incluida en toda la app; AC3 en el selector; texto de HBO Family/Pop/Xtreme a tamaño oficial en el OSD.
-- **0.6.93** (`versionCode` 302), tag `v0.6.93`: el aviso de mejor calidad también busca en el respaldo TvVoo cuando la principal es Highfly o directa.
-- **0.6.91** (`versionCode` 300), tag `v0.6.91`: selector liviano y telemetría de memoria (#45/#42/#43). Pendiente: canales reales e Hisense.
 - Contenido reciente que conviene conocer:
   - 0.6.85: perfil de arranque (`baseline-prof.txt`), `RecentPlaylists`, logos listos y Guía `RenderNode` por fila.
   - 0.6.84: manda el logo del layout sobre el `tvg-logo`; wordmarks oscuros van en blanco.
-    Pendiente en Lista M3U: logo de Golden (fila 58 aún con `GOLDEN HD` viejo).
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
     se pinta el cuadro antes de guardar la fuente y los logos suben a la GPU en segundo plano.
   - Guía: HBO Family, Pop y Xtreme a proporción oficial (texto natural; se achica si no entra, #75/#77/#79). Xtreme: 181 filas.
@@ -37,6 +35,7 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
 - Roboto 3 incluida igual que en mockups (0.7.4).
 - Nitidez de los logos con el achicado en CPU (0.6.95).
 - Que ESPN 8 y Premium se vean al píxel (0.6.96).
+- Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo en la Hisense.
 - Selector de 0.7.5 (#101).
 - Texto de abajo de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).

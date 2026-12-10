@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.10.29.1",
+  "catalogVersion": "2026.12.10.1",
   "providers": [
     {
       "id": "tvn",
@@ -462,24 +462,21 @@
       "match": {
         "tvgIds": [
           "SkySportsF1.uk",
-          "ESPN.us",
-          "MarqueeSportsNetwork.us",
+          "SkySportsF1UHD.uk",
+          "SkySportsMainEventUHD.uk",
           "SkySportsPremierLeague.uk",
-          "SkySport1.nz",
           "SkySportsTennis.uk",
-          "SkySportsGolf.uk"
+          "TNTSports1.uk",
+          "TNTSports2.uk"
         ],
         "hosts": [
-          "leaf.highfly.dev",
           "papacito.cfd"
         ]
       },
       "config": {
-        "streamApiTemplate": "https://sports.highfly.to/stream/sport/leaf:{slug}.json",
-        "streamArrayPath": "streams",
-        "maxStreams": 16,
-        "maxPayloadBytes": 262144,
-        "resolutionBudgetMs": 12000
+        "directTemplate": "https://papacito.cfd/m3u/{id}/live.m3u8",
+        "manifestUrl": "https://sports.highfly.to/2b4b3dc8-18d2-422f-a9f4-844792cb8017.654e49a7cde18e6d/manifest.json",
+        "allowHttpFallback": true
       }
     }
   ]
