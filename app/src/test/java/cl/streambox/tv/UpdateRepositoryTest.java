@@ -62,6 +62,31 @@ public final class UpdateRepositoryTest {
         assertTrue(UpdateRepository.isNewerVersion("0.5.34", "0.5.33"));
     }
 
+    @Test
+    public void bridge07TwoDigitThirdWinsOverOneDigit() {
+        assertTrue(UpdateRepository.isNewerVersion("0.7.01", "0.7.9"));
+        assertTrue(UpdateRepository.isNewerVersion("v0.7.01", "0.7.8"));
+        assertTrue(UpdateRepository.isNewerVersion("0.7.01", "0.7.0"));
+        assertTrue(UpdateRepository.isNewerVersion("0.7.00", "0.7.9"));
+        assertTrue(UpdateRepository.isNewerVersion("0.7.02", "0.7.01"));
+        assertTrue(UpdateRepository.isNewerVersion("0.7.10", "0.7.09"));
+        assertTrue(UpdateRepository.isNewerVersion("0.7.10", "0.7.9"));
+        assertTrue(UpdateRepository.isNewerVersion("0.7.9", "0.7.8"));
+        assertTrue(UpdateRepository.isNewerVersion("0.8.00", "0.7.9"));
+        assertTrue(UpdateRepository.isNewerVersion("0.8.00", "0.7.99"));
+        assertTrue(UpdateRepository.isNewerVersion("0.7.01", "0.7.9-experimental"));
+    }
+
+    @Test
+    public void bridge07OneDigitThirdLosesToTwoDigits() {
+        assertFalse(UpdateRepository.isNewerVersion("0.7.9", "0.7.01"));
+        assertFalse(UpdateRepository.isNewerVersion("0.7.8", "0.7.01"));
+        assertFalse(UpdateRepository.isNewerVersion("0.7.01", "0.7.01"));
+        assertFalse(UpdateRepository.isNewerVersion("0.7.01", "0.7.02"));
+        assertFalse(UpdateRepository.isNewerVersion("0.7.99", "0.8.00"));
+        assertFalse(UpdateRepository.isNewerVersion("0.6.9", "0.6.85"));
+    }
+
     @Test(timeout = 10_000L)
     public void findsNewerReleaseViaMockWebServer() throws Exception {
         try (MockWebServer server = new MockWebServer()) {

@@ -241,6 +241,15 @@ final class UpdateRepository {
     static boolean isNewerVersion(String candidate, String current) {
         int[] candidateParts = numericParts(candidate);
         int[] currentParts = numericParts(current);
+        // Puente de la 0.7.9: 0.7.0–0.7.9 salieron sin el formato de dos dígitos en
+        // el tercer número, así que 0.7.01 se leía como menor que 0.7.9. En la serie
+        // 0.7, la versión con dos o más dígitos le gana siempre a la de un dígito.
+        if (isSeries07(candidateParts) && isSeries07(currentParts)) {
+            int candidateDigits = thirdNumberDigits(candidate);
+            int currentDigits = thirdNumberDigits(current);
+            if (candidateDigits >= 2 && currentDigits == 1) return true;
+            if (candidateDigits == 1 && currentDigits >= 2) return false;
+        }
         int length = Math.max(candidateParts.length, currentParts.length);
         for (int index = 0; index < length; index++) {
             int candidatePart = index < candidateParts.length ? candidateParts[index] : 0;
@@ -265,6 +274,19 @@ final class UpdateRepository {
             }
         }
         return result;
+    }
+
+    private static boolean isSeries07(int[] parts) {
+        return parts.length >= 2 && parts[0] == 0 && parts[1] == 7;
+    }
+
+    private static int thirdNumberDigits(String version) {
+        String normalized = normalizeVersion(version);
+        String stable = normalized.split("-", 2)[0];
+        String[] pieces = stable.split("\\.");
+        if (pieces.length < 3) return -1;
+        String digits = pieces[2].replaceAll("[^0-9].*$", "");
+        return digits.isEmpty() ? -1 : digits.length();
     }
 
     private static String normalizeVersion(String version) {
