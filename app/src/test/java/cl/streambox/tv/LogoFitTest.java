@@ -229,6 +229,41 @@ public class LogoFitTest {
     }
 
     @Test
+    public void belowUriKeepsTheLogoExtension() {
+        assertEquals(java.net.URI.create("https://x/logos/espn-8-abajo.svg"),
+                LogoFit.belowUri(java.net.URI.create("https://x/logos/espn-8.svg")));
+        assertEquals(java.net.URI.create("https://x/logos/espn-8-abajo.png"),
+                LogoFit.belowUri(java.net.URI.create("https://x/logos/espn-8.png")));
+        assertEquals(java.net.URI.create("https://x/logos/espn-premium-abajo.svg"),
+                LogoFit.belowUri(java.net.URI.create("https://x/logos/espn-premium.svg")));
+        assertEquals(java.net.URI.create("https://x/logos/espn-premium-abajo.png"),
+                LogoFit.belowUri(java.net.URI.create("https://x/logos/espn-premium.png")));
+    }
+
+    @Test
+    public void familySvgsRasterizeAtFileSize() {
+        String base = "https://raw.githubusercontent.com/SPxMM3R1/lista-m3u/main/logos/";
+        assertTrue("espn-7.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(base + "espn-7.svg")));
+        assertTrue("hbo-pop.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(base + "hbo-familia/hbo-pop.svg")));
+        assertTrue("golden.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(
+                        base + "golden-familia/golden.svg")));
+        assertTrue("tnt-sports-3.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(base + "tnt-sports-3.svg")));
+        assertTrue("eurosport-2.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(base + "eurosport-2.svg")));
+        assertTrue("espn-8-abajo.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(base + "espn-8-abajo.svg")));
+        assertFalse("cnn.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(base + "cnn.svg")));
+        assertFalse("france24.svg",
+                LogoFit.rasterizesAtFileSize(java.net.URI.create(base + "france24.svg")));
+        assertFalse(LogoFit.rasterizesAtFileSize((java.net.URI) null));
+    }
+
+    @Test
     public void anchorRowsFollowTheFraction() {
         assertEquals(97, LogoFit.anchorRowsFor(175, 97f / 175f));
         assertEquals(49, LogoFit.anchorRowsFor(88, 97f / 175f));

@@ -590,10 +590,40 @@ final class LogoFit {
         return logoUri == null ? null : BELOW.get(baseName(logoUri));
     }
 
+    /**
+     * ¿El logo es de familia (HBO, familia exacta o texto de abajo «-abajo») y su SVG debe
+     * rasterizarse a tamaño de archivo? Sus medidas fijas están en píxeles del archivo,
+     * igual que en el PNG.
+     */
+    static boolean rasterizesAtFileSize(URI logoUri) {
+        if (logoUri == null) return false;
+        return isHboFamily(logoUri)
+                || exactFamily(logoUri) != null
+                || baseName(logoUri).endsWith("-abajo");
+    }
+
+    /** Como {@link #rasterizesAtFileSize(URI)}, pero desde la dirección del logo como texto. */
+    static boolean rasterizesAtFileSize(String url) {
+        if (url == null) return false;
+        try {
+            return rasterizesAtFileSize(URI.create(url));
+        } catch (IllegalArgumentException ignored) {
+            return false;
+        }
+    }
+
     /** Dirección del archivo de abajo, relativa a la del logo (mismo directorio), o null. */
     static URI belowUri(URI logoUri) {
         Below spec = below(logoUri);
-        return spec == null ? null : logoUri.resolve(spec.fileName);
+        if (spec == null) return null;
+        String fileName = spec.fileName;
+        String path = logoUri.getPath() == null
+                ? "" : logoUri.getPath().toLowerCase(Locale.ROOT);
+        if (path.endsWith(".svg")) {
+            int dot = fileName.lastIndexOf('.');
+            if (dot > 0) fileName = fileName.substring(0, dot) + ".svg";
+        }
+        return logoUri.resolve(fileName);
     }
 
     /**

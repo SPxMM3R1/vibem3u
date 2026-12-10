@@ -430,7 +430,10 @@ public final class ChannelLogoCache {
     private static Bitmap decodeLogo(byte[] bytes, String url, int targetWidthPx, int targetHeightPx)
             throws IOException {
         if (looksLikeSvg(bytes, url)) {
-            return decodeSvg(bytes, targetWidthPx, targetHeightPx);
+            // Los de familia miden fijo en píxeles del archivo: se rasterizan a ese tamaño
+            // y siguen el mismo camino que un PNG (fitRasterToTarget en decodeBitmap).
+            boolean atFileSize = LogoFit.rasterizesAtFileSize(url);
+            return decodeSvg(bytes, targetWidthPx, targetHeightPx, atFileSize);
         }
         return decodeBitmap(bytes, targetWidthPx, targetHeightPx);
     }
@@ -458,9 +461,32 @@ public final class ChannelLogoCache {
         return decoded == null ? null : fitRasterToTarget(decoded, targetWidthPx, targetHeightPx);
     }
 
-    private static Bitmap decodeSvg(byte[] bytes, int targetWidthPx, int targetHeightPx) throws IOException {
+    private static Bitmap decodeSvg(byte[] bytes, int targetWidthPx, int targetHeightPx)
+            throws IOException {
+        return decodeSvg(bytes, targetWidthPx, targetHeightPx, false);
+    }
+
+    private static Bitmap decodeSvg(byte[] bytes, int targetWidthPx, int targetHeightPx,
+            boolean atFileSize) throws IOException {
         try (ByteArrayInputStream input = new ByteArrayInputStream(bytes)) {
             SVG svg = SVG.getFromInputStream(input);
+            if (atFileSize) {
+                int renderWidth = documentSize(svg, true);
+                int renderHeight = documentSize(svg, false);
+                Bitmap rendered = Bitmap.createBitmap(
+                        renderWidth,
+                        renderHeight,
+                        Bitmap.Config.ARGB_8888
+                );
+                Canvas canvas = new Canvas(rendered);
+                canvas.drawColor(0, PorterDuff.Mode.CLEAR);
+                canvas.setDrawFilter(new PaintFlagsDrawFilter(
+                        0,
+                        Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG
+                ));
+                svg.renderToCanvas(canvas, new RectF(0f, 0f, renderWidth, renderHeight));
+                return fitRasterToTarget(rendered, targetWidthPx, targetHeightPx);
+            }
             int outputWidth = targetWidthPx > 0 ? targetWidthPx : documentSize(svg, true);
             int outputHeight = targetHeightPx > 0 ? targetHeightPx : documentSize(svg, false);
             configureSvgForViewport(svg, outputWidth, outputHeight);
