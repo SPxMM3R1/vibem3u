@@ -500,11 +500,35 @@ abstract class MainOverlays extends MainPlayback {
         return osdTimeFormat;
     }
 
+    /**
+     * Programa vigente del canal: en RWND manda el tema observado en vivo (#86); si no hay bloque
+     * sintético vigente (sin consulta, vencido o falló), el de la EPG ({@code Live}).
+     */
+    EpgProgramme currentProgrammeFor(Channel channel, long nowMillis) {
+        if (RewindNowPlaying.isRewind(channel)) {
+            EpgProgramme synthetic = RewindNowPlaying.findCurrent(rewindProgrammes, nowMillis);
+            if (synthetic != null) return synthetic;
+        }
+        return epgData.findCurrent(channel.getTvgId(), nowMillis);
+    }
+
+    /** Vigente y siguientes: en RWND con tema en vivo, los bloques observados; si no, los de la EPG. */
+    List<EpgProgramme> upcomingProgrammesFor(Channel channel, long nowMillis, int limit) {
+        if (RewindNowPlaying.isRewind(channel)
+                && RewindNowPlaying.findCurrent(rewindProgrammes, nowMillis) != null) {
+            List<EpgProgramme> synthetic =
+                    RewindNowPlaying.upcoming(rewindProgrammes, nowMillis, limit);
+            if (!synthetic.isEmpty()) return synthetic;
+        }
+        return epgData.findUpcoming(channel.getTvgId(), nowMillis, limit);
+    }
+
     void updateProgrammeInfo() {
         if (channels.isEmpty() || channelIndex < 0 || channelIndex >= channels.size()) return;
         Channel channel = channels.get(channelIndex);
         long now = System.currentTimeMillis();
-        EpgProgramme programme = epgData.findCurrent(channel.getTvgId(), now);
+        if (RewindNowPlaying.isRewind(channel)) requestRewindNowPlaying();
+        EpgProgramme programme = currentProgrammeFor(channel, now);
 
         if (programme == null) {
             contentTitle.setText(AppStrings.isBlank(channel.getGroup())
@@ -554,11 +578,17 @@ abstract class MainOverlays extends MainPlayback {
     /** «Después · 22:15 Programa», con la campana cyan si tiene recordatorio. */
     void bindOsdNext(Channel channel, EpgProgramme current, SimpleDateFormat timeFormat) {
         EpgProgramme next = null;
-        for (EpgProgramme candidate : epgData.findUpcoming(channel.getTvgId(),
-                current.getStopMillis(), 2)) {
-            if (candidate.getStartMillis() >= current.getStopMillis()) {
-                next = candidate;
-                break;
+        if (RewindNowPlaying.isRewind(channel)) {
+            // El siguiente observado en vivo reemplaza al Live de la EPG en «DESPUÉS» (#86).
+            next = RewindNowPlaying.findNextAfter(rewindProgrammes, current.getStopMillis());
+        }
+        if (next == null) {
+            for (EpgProgramme candidate : epgData.findUpcoming(channel.getTvgId(),
+                    current.getStopMillis(), 2)) {
+                if (candidate.getStartMillis() >= current.getStopMillis()) {
+                    next = candidate;
+                    break;
+                }
             }
         }
         if (next == null) {
@@ -599,7 +629,7 @@ abstract class MainOverlays extends MainPlayback {
         Channel channel = channels.get(channelIndex);
         long now = System.currentTimeMillis();
         SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
-        List<EpgProgramme> upcoming = epgData.findUpcoming(channel.getTvgId(), now, 3);
+        List<EpgProgramme> upcoming = upcomingProgrammesFor(channel, now, 3);
         EpgProgramme first = upcoming.isEmpty() ? null : upcoming.get(0);
         EpgProgramme current = first != null && first.getStartMillis() <= now ? first : null;
 

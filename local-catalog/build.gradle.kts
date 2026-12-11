@@ -9,6 +9,7 @@ val resolverFiles = listOf(
     "ChannelRequestHeaders.java",
     "DirectPulse.java",
     "DynamicSourceReference.java",
+    "EpgProgramme.java",
     "HlsCandidateRace.java",
     "HlsStreamValidator.java",
     "HighflyCatalogChannel.java",
@@ -32,6 +33,7 @@ val resolverFiles = listOf(
     "PublishedHighflyLinks.java",
     "PublishedTvVooVariants.java",
     "RecentPlaylists.java",
+    "RewindNowPlaying.java",
     "ResolutionContext.java",
     "ResolutionDeadline.java",
     "ResolutionProgress.java",
@@ -77,6 +79,7 @@ sourceSets {
             include("cl/streambox/tv/MeganoticiasStreamResolverTest.java")
             include("cl/streambox/tv/NautaStreamResolverTest.java")
             include("cl/streambox/tv/M6FootStreamResolverTest.java")
+            include("cl/streambox/tv/RewindNowPlayingTest.java")
             include("cl/streambox/tv/M3uCacheSanitizer.java")
         }
     }

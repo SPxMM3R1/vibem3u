@@ -1412,6 +1412,7 @@ public final class MainActivity extends MainSelector {
             logoRequestTask.cancel(true);
             logoRequestTask = null;
         }
+        cancelRewindNowPlayingQuery();
         networkExecutor.shutdownNow();
         playbackExecutor.shutdownNow();
         logoCacheExecutor.shutdownNow();
