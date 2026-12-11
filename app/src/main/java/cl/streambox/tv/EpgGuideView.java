@@ -848,6 +848,20 @@ public final class EpgGuideView extends View implements GuideSurface {
         invalidate();
     }
 
+    /**
+     * Cambiaron los programas de las filas (RWND en vivo, #86): la caché por fila de la ventana
+     * ya no sirve, así que además de la escena se sueltan los programas y sus etiquetas medidas.
+     */
+    public void invalidateProgrammes() {
+        windowRows = null;
+        windowRowsStart = Long.MIN_VALUE;
+        windowRowsEnd = Long.MIN_VALUE;
+        titleLabels.clear();
+        titleLabelRooms.clear();
+        staticRanges.clear();
+        invalidateScene();
+    }
+
     /** Libera la escena grabada al cerrar la Guía. */
     public void releaseSceneCache() {
         releaseScene();

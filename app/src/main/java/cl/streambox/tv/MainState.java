@@ -494,6 +494,18 @@ abstract class MainState extends Activity {
     PlaybackPreferences playbackPreferences;
     ChannelLogoCache channelLogoCache;
     EpgData epgData = EpgData.empty();
+    /**
+     * RWND en vivo (#86): bloques observados en la media playlist pública, solo para
+     * {@code RewindTV.cl@SD}. Se reemplazan con cada consulta exitosa y vencen solos por sus
+     * horarios (PDT): sin bloque vigente, OSD y Guía vuelven al {@code Live} de la EPG.
+     */
+    List<EpgProgramme> rewindProgrammes = Collections.emptyList();
+    long rewindFetchedAtElapsedRealtime = -1L;
+    long rewindLastAttemptElapsedRealtime = -1L;
+    Future<?> rewindNowPlayingTask;
+    volatile okhttp3.Call rewindNowPlayingCall;
+    long rewindNowPlayingGeneration;
+    boolean rewindNowPlayingTickerScheduled;
     String loadedPlaylistSignature = "";
     int channelIndex;
     boolean loadFailed;

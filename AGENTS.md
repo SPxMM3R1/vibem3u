@@ -89,6 +89,11 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - Highfly gratis usa el addon con ID de `resolver_catalog.json`; el link sin ID devuelve «Please reinstall».
 - `ResolverCatalog` rechaza todo el catálogo si un host no está en su lista permitida: agregar el
   host en el mismo cambio. Motores: tvn, meganoticias, tvvoo, highfly.
+- RWND en vivo (#86): solo para `RewindTV.cl@SD`, la app consulta en segundo plano la media
+  playlist pública `rewindmusic.cl/senal/m3u/playlist.m3u8` (nunca las APIs con sesión) mientras
+  suena, al abrir la Guía y al dibujar/enfocar su fila con datos &gt;20 s (`RewindNowPlaying`).
+  El tema actual/siguiente reemplaza el `Live` solo en OSD y Guía; si falla o vence, vuelve el
+  `Live`. Título desde el slug capitalizado, sin descripción.
 - Recuperación: 3 intentos (2/5/10 s); un corte en los primeros 15 s reconecta la misma señal y
   la segunda vez pasa al respaldo (`EarlyStallPolicy`). El vigía mira el progreso del
   decodificador (`getVideoDecoderCounters`), válido también en modo túnel.

@@ -15,12 +15,11 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
   - 0.6.84: manda el logo del layout sobre el `tvg-logo`; wordmarks oscuros van en blanco.
   - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
     se pinta el cuadro antes de guardar la fuente y los logos suben a la GPU en segundo plano.
-  - Guía: HBO Family, Pop y Xtreme a proporción oficial (texto natural; se achica si no entra, #75/#77/#79). Xtreme: 181 filas.
+  - Guía: HBO Family/Pop/Xtreme a proporción oficial (#75/#77/#79).
   - Roboto 3 incluida en toda la app (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
   - Selector: «Promover a principal» al elegir un respaldo directo (`promote-main`); con `keepOldMain`, `swap` vence a las 24 h sin fila nueva.
-  - Cierres (#110): `CrashReports` guarda el informe saneado al caer (Java) y lee ANR/nativo
-    al arrancar; ~20 s tras el primer canal, `CrashReportSender` lo envía a GitHub si la TV
-    está vinculada (sin repetir firma en 7 días). Log «informe de cierre enviado #N».
+  - Cierres (#110): informe saneado al caer (Java; ANR/nativo al arrancar); ~20 s tras el
+    primer canal se envía a GitHub si la TV está vinculada (sin repetir firma en 7 días).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
 
@@ -50,6 +49,9 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
 - El aviso de mejor calidad también busca el respaldo TvVoo con principal Highfly/directa; al
   aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
 - Que un ANR/cierre nativo se envíe como issue en el siguiente arranque con la TV vinculada (#110).
+- RWND en vivo (#86, sin publicar): tema real (título desde el slug) en OSD y fila de la Guía
+  mientras suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o
+  vence, vuelve el `Live`. Verificar en TV/emulador.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 

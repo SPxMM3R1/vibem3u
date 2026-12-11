@@ -119,6 +119,8 @@ abstract class MainGuide extends MainOverlays {
         guideOkLongHandled = false;
         guideSurface.bind(guideSource, guideNavigator, now);
         guideView.setVisibility(View.VISIBLE);
+        // RWND en vivo (#86): al abrir la Guía se consultan sus bloques si vencieron (sin bloquear).
+        requestRewindNowPlaying();
         // Animaciones B (2026-11-14): las filas suben escalonadas y el detalle entra de lado.
         if (guideView instanceof EpgGuideView) ((EpgGuideView) guideView).playOpenAnimation();
     }
@@ -311,6 +313,12 @@ abstract class MainGuide extends MainOverlays {
     }
 
     void closeGuide() {
+        // Sin RWND sonando, cerrada la Guía ya no se consulta su playlist en vivo (#86).
+        if (!RewindNowPlaying.isRewind(playbackChannel)) {
+            cancelRewindNowPlayingQuery();
+            mainHandler.removeCallbacks(rewindNowPlayingTicker);
+            rewindNowPlayingTickerScheduled = false;
+        }
         if (guideView != null) guideView.setVisibility(View.GONE);
         if (guideView instanceof EpgGuideView) ((EpgGuideView) guideView).releaseSceneCache();
         if (loadingPanel != null) loadingPanel.setAlpha(blackScreenDimmed ? BLACK_SCREEN_ALPHA : 1f);
@@ -366,7 +374,7 @@ abstract class MainGuide extends MainOverlays {
         @Override public List<EpgProgramme> programmes(int row, long fromMillis, long toMillis) {
             Channel channel = guideChannel(row);
             if (channel == null) return java.util.Collections.emptyList();
-            return epgData.findInWindow(channel.getTvgId(), fromMillis, toMillis);
+            return guideProgrammesFor(channel, fromMillis, toMillis);
         }
 
         @Override public int playingRow() { return guideRows.indexOf(channelIndex); }
@@ -385,12 +393,31 @@ abstract class MainGuide extends MainOverlays {
         @Override public boolean filtersFocused() { return guideFiltersFocused; }
     };
 
+    /**
+     * Programas de una fila en una ventana: en RWND, los bloques observados en vivo (#86) reemplazan
+     * el tramo solapado de la EPG; al dibujarla se dispara la consulta si los datos vencieron.
+     */
+    List<EpgProgramme> guideProgrammesFor(Channel channel, long fromMillis, long toMillis) {
+        List<EpgProgramme> epgProgrammes =
+                epgData.findInWindow(channel.getTvgId(), fromMillis, toMillis);
+        if (!RewindNowPlaying.isRewind(channel)) return epgProgrammes;
+        requestRewindNowPlaying();
+        return RewindNowPlaying.mergeWindow(epgProgrammes, rewindProgrammes, fromMillis, toMillis);
+    }
+
+    /** Al enfocar la fila de RWND con los datos vencidos se consulta la playlist en vivo (#86). */
+    void maybeRequestRewindNowPlayingForGuideFocus() {
+        if (RewindNowPlaying.isRewind(guideChannel(guideNavigator.getRow()))) {
+            requestRewindNowPlaying();
+        }
+    }
+
     /** Programas de la fila enfocada en un rango amplio para saltar entre bloques. */
     List<EpgProgramme> guideRowProgrammes() {
         Channel channel = guideChannel(guideNavigator.getRow());
         if (channel == null) return java.util.Collections.emptyList();
         long now = System.currentTimeMillis();
-        return epgData.findInWindow(channel.getTvgId(),
+        return guideProgrammesFor(channel,
                 now - EpgGuideNavigator.WINDOW_MILLIS,
                 now + EpgGuideNavigator.MAX_AHEAD_MILLIS + EpgGuideNavigator.WINDOW_MILLIS);
     }
@@ -411,6 +438,7 @@ abstract class MainGuide extends MainOverlays {
                 if (!down) return true;
                 if (guideNavigator.moveRow(-1)) {
                     guideSurface.refresh(System.currentTimeMillis());
+                    maybeRequestRewindNowPlayingForGuideFocus();
                 } else if (event.getRepeatCount() == 0 && guideFilters.size() > 1) {
                     // Arriba desde el primer canal: foco a los filtros de categoría.
                     guideFiltersFocused = true;
@@ -418,11 +446,17 @@ abstract class MainGuide extends MainOverlays {
                 }
                 return true;
             case KeyEvent.KEYCODE_CHANNEL_UP:
-                if (down && guideNavigator.moveRow(-1)) guideSurface.refresh(System.currentTimeMillis());
+                if (down && guideNavigator.moveRow(-1)) {
+                    guideSurface.refresh(System.currentTimeMillis());
+                    maybeRequestRewindNowPlayingForGuideFocus();
+                }
                 return true;
             case KeyEvent.KEYCODE_DPAD_DOWN:
             case KeyEvent.KEYCODE_CHANNEL_DOWN:
-                if (down && guideNavigator.moveRow(1)) guideSurface.refresh(System.currentTimeMillis());
+                if (down && guideNavigator.moveRow(1)) {
+                    guideSurface.refresh(System.currentTimeMillis());
+                    maybeRequestRewindNowPlayingForGuideFocus();
+                }
                 return true;
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 if (down && guideNavigator.moveTime(-1, guideRowProgrammes())) {
@@ -488,6 +522,7 @@ abstract class MainGuide extends MainOverlays {
                     guideOkDown = false;
                     guideOkLongHandled = false;
                     guideSurface.refresh(System.currentTimeMillis());
+                    maybeRequestRewindNowPlayingForGuideFocus();
                 }
                 return true;
             case KeyEvent.KEYCODE_DPAD_UP:
@@ -558,8 +593,8 @@ abstract class MainGuide extends MainOverlays {
     /** Moderno: OK abre la descripción en el mismo OSD; sin descripción no pasa nada. */
     void showOsdDescription() {
         if (osdDescription == null) return;
-        EpgProgramme programme = epgData.findCurrent(
-                channels.get(channelIndex).getTvgId(), System.currentTimeMillis());
+        EpgProgramme programme = currentProgrammeFor(channels.get(channelIndex),
+                System.currentTimeMillis());
         if (programme == null || AppStrings.isBlank(programme.getDescription())) return;
         mainHandler.removeCallbacks(hideProgrammeDetailWithOverlay);
         showOverlay(true);

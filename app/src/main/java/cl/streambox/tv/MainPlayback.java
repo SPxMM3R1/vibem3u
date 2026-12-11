@@ -68,9 +68,17 @@ import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
 import androidx.media3.ui.PlayerView;
 
+import okhttp3.Call;
 import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -87,6 +95,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -329,6 +338,7 @@ abstract class MainPlayback extends MainState {
         hidePlaybackErrorScreen();
         if (!playbackHasStarted) {
             scheduleNeighborPrefetch();
+            if (RewindNowPlaying.isRewind(playbackChannel)) requestRewindNowPlaying();
             maybeScheduleQualityUpgradeCheck();
             logMemoryTelemetry("open");
             // Informes de cierre (#110): el envío se programa una sola vez por proceso, ~20 s
@@ -430,6 +440,160 @@ abstract class MainPlayback extends MainState {
         mainHandler.postDelayed(prefetchNeighbors, NEIGHBOR_REWARM_MS);
     }
 
+    /**
+     * RWND en vivo (#86): mientras suena RWND o la Guía está abierta con su fila, se revisa cada
+     * {@link RewindNowPlaying#REFRESH_TICK_MS} si los datos vencieron (&gt;20 s) y se consulta la
+     * media playlist en segundo plano. Una sola consulta en vuelo; reintento cortés tras fallar.
+     * Al cambiar de canal o perder el foco se cancela (llamada y tarea), igual que la precarga de
+     * vecinos; nunca bloquea la reproducción ni el dibujo.
+     */
+    final Runnable rewindNowPlayingTicker = () -> {
+        rewindNowPlayingTickerScheduled = false;
+        if (exiting || resourcesReleased || isFinishing()) return;
+        if (!isRewindNowPlayingWanted()) return;
+        requestRewindNowPlayingIfStale();
+        scheduleRewindNowPlayingTicker();
+    };
+
+    void scheduleRewindNowPlayingTicker() {
+        if (rewindNowPlayingTickerScheduled || exiting || resourcesReleased || isFinishing()) {
+            return;
+        }
+        rewindNowPlayingTickerScheduled = true;
+        mainHandler.postDelayed(rewindNowPlayingTicker, RewindNowPlaying.REFRESH_TICK_MS);
+    }
+
+    /** RWND suena ahora, o la Guía está visible y su fila está entre las filas del filtro. */
+    boolean isRewindNowPlayingWanted() {
+        if (exiting || resourcesReleased) return false;
+        if (RewindNowPlaying.isRewind(playbackChannel)) return true;
+        if (!isGuideVisible()) return false;
+        for (int index : guideRows) {
+            if (index >= 0 && index < channels.size()
+                    && RewindNowPlaying.isRewind(channels.get(index))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Pide los datos si vencieron, sin bloquear: la partida real corre en {@code prefetchExecutor}. */
+    void requestRewindNowPlaying() {
+        scheduleRewindNowPlayingTicker();
+        requestRewindNowPlayingIfStale();
+    }
+
+    void requestRewindNowPlayingIfStale() {
+        if (exiting || resourcesReleased || isFinishing() || rewindNowPlayingTask != null) return;
+        if (!isRewindNowPlayingWanted()) return;
+        long now = SystemClock.elapsedRealtime();
+        if (rewindFetchedAtElapsedRealtime >= 0L && !rewindProgrammes.isEmpty()
+                && now - rewindFetchedAtElapsedRealtime < RewindNowPlaying.STALE_MS) {
+            return;
+        }
+        if (rewindLastAttemptElapsedRealtime >= 0L
+                && now - rewindLastAttemptElapsedRealtime < RewindNowPlaying.RETRY_MS) {
+            return;
+        }
+        long generation = ++rewindNowPlayingGeneration;
+        rewindLastAttemptElapsedRealtime = now;
+        try {
+            rewindNowPlayingTask = prefetchExecutor.submit(
+                    () -> fetchRewindNowPlaying(generation));
+        } catch (RejectedExecutionException closed) {
+            rewindNowPlayingTask = null;
+        }
+    }
+
+    /** Cancela la consulta en vuelo (cambio de canal, pérdida de foco, cierre): no queda nada corriendo. */
+    void cancelRewindNowPlayingQuery() {
+        rewindNowPlayingGeneration++;
+        Future<?> task = rewindNowPlayingTask;
+        rewindNowPlayingTask = null;
+        if (task != null) task.cancel(true);
+        Call call = rewindNowPlayingCall;
+        rewindNowPlayingCall = null;
+        if (call != null) call.cancel();
+    }
+
+    private void fetchRewindNowPlaying(long generation) {
+        List<EpgProgramme> parsed = null;
+        try {
+            List<EpgProgramme> programmes = RewindNowPlaying.parse(fetchRewindPlaylistText());
+            // Una playlist vacía o sin temas aprovechables es un fallo: se conserva lo último
+            // observado hasta que vence solo por sus horarios, y manda el Live de la EPG.
+            if (!programmes.isEmpty()) parsed = programmes;
+        } catch (Exception ignored) {
+            parsed = null;
+        }
+        List<EpgProgramme> result = parsed;
+        if (!mainHandler.post(() -> finishRewindNowPlayingFetch(generation, result))
+                && generation == rewindNowPlayingGeneration) {
+            rewindNowPlayingTask = null;
+            rewindNowPlayingCall = null;
+        }
+    }
+
+    private void finishRewindNowPlayingFetch(long generation, List<EpgProgramme> result) {
+        if (generation != rewindNowPlayingGeneration) return;
+        rewindNowPlayingTask = null;
+        rewindNowPlayingCall = null;
+        if (result != null) {
+            rewindProgrammes = result;
+            rewindFetchedAtElapsedRealtime = SystemClock.elapsedRealtime();
+        }
+        if (exiting || resourcesReleased || isFinishing()) return;
+        updateProgrammeInfo();
+        if (isGuideVisible()) {
+            if (guideView instanceof EpgGuideView) {
+                ((EpgGuideView) guideView).invalidateProgrammes();
+            } else if (guideView != null) {
+                guideView.invalidate();
+            }
+            if (guideSurface != null) guideSurface.refresh(System.currentTimeMillis());
+        }
+    }
+
+    /** Descarga acotada de la media playlist pública por el cliente compartido (tope total 15 s). */
+    private String fetchRewindPlaylistText() throws IOException {
+        OkHttpClient client = SharedHttpClient.get().newBuilder()
+                .callTimeout(15_000L, TimeUnit.MILLISECONDS)
+                .build();
+        Request request = new Request.Builder()
+                .url(RewindNowPlaying.PLAYLIST_URL)
+                .header("User-Agent", PLAYER_USER_AGENT)
+                .header("Accept", "application/vnd.apple.mpegurl")
+                .header("Cache-Control", "no-cache")
+                .get()
+                .build();
+        Call call = client.newCall(request);
+        rewindNowPlayingCall = call;
+        try (Response response = call.execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException("RWND respondió HTTP " + response.code() + ".");
+            }
+            ResponseBody body = response.body();
+            if (body == null) throw new IOException("RWND respondió sin contenido.");
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(body.byteStream(), StandardCharsets.UTF_8))) {
+                StringBuilder result = new StringBuilder();
+                char[] buffer = new char[4096];
+                int total = 0;
+                int read;
+                while ((read = reader.read(buffer)) != -1) {
+                    total += read;
+                    if (total > 512 * 1024) {
+                        throw new IOException("La playlist de RWND es demasiado grande.");
+                    }
+                    result.append(buffer, 0, read);
+                }
+                return result.toString();
+            }
+        } finally {
+            if (rewindNowPlayingCall == call) rewindNowPlayingCall = null;
+        }
+    }
+
     /** Muestra el canal en el OSD sin abrirlo; el que se está viendo sigue sonando. */
     void previewChannel(int requestedIndex) {
         zapPreviewPending = true;
@@ -446,6 +610,7 @@ abstract class MainPlayback extends MainState {
         hidePlaybackErrorScreen();
         mainHandler.removeCallbacks(commitZap);
         mainHandler.removeCallbacks(prefetchNeighbors);
+        cancelRewindNowPlayingQuery();
         zapPreviewPending = false;
         closePlaybackSourceSelector();
         cancelQualityUpgrade();
@@ -517,6 +682,7 @@ abstract class MainPlayback extends MainState {
         // Fluidez al zapear (0.6.82): el cuadro con el canal nuevo en el OSD se dibuja primero;
         // guardar el canal y armar la fuente (10–25 ms) corre recién después de ese dibujo.
         // El post queda detrás de la barrera del recorrido de vistas que pidió el OSD.
+        if (RewindNowPlaying.isRewind(channel)) requestRewindNowPlaying();
         long generation = playbackGeneration;
         mainHandler.removeCallbacks(openPendingChannel);
         pendingOpenChannel = channel;
@@ -2113,6 +2279,9 @@ abstract class MainPlayback extends MainState {
      * Al volver se crea uno nuevo.
      */
     void stopPlaybackForFocusLoss() {
+        cancelRewindNowPlayingQuery();
+        mainHandler.removeCallbacks(rewindNowPlayingTicker);
+        rewindNowPlayingTickerScheduled = false;
         boolean hasPlaybackSession = playbackChannel != null
                 || currentPlaybackSource != null
                 || (player != null && player.getCurrentMediaItem() != null);
