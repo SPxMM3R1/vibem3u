@@ -168,4 +168,6 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   `versionName` (y `versionCode`). El workflow «Publicar APK» crea la etiqueta `vX.Y.Z` y el release
   solo si no existían; no hace falta subir tags a mano. Una etiqueta subida a mano también publica.
   Verificar con `gh release view`. Si la versión ya existe, el workflow no publica nada.
+- Checklist de la próxima release (requisitos duros vs. pendientes en la Hisense):
+  `docs/release-checklist.md`. Setup de entorno de ambos repos: `Lista M3U/docs/entorno.md`.
 - Commits en español con prefijo: `feat(osd)`, `fix(guia)`, `perf(...)`, `docs:`.
