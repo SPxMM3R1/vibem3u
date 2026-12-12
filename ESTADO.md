@@ -1,57 +1,62 @@
 # ESTADO.md — VibeM3U hoy
 
-Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que dejó de ser cierto
-(historia en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
+Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de ser cierto (historia
+en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
-- **0.7.9** (`versionCode` 318): versión puente; el actualizador acepta 0.7.01 y siguientes (vuelta al formato de dos dígitos).
-- **0.7.8** (`versionCode` 317): Highfly usa el addon con ID del `resolver_catalog.json` actualizado; migra el link viejo y recupera Sky/TNT gratis.
-- **0.7.7** (`versionCode` 316): techo de hilos, todo el HTTP por OkHttp con topes totales, informes de cierre a GitHub (#109–#119).
-- **0.7.6** (`versionCode` 315): «Promover a principal» en el selector al elegir a mano un respaldo directo (#104).
-- **0.7.5** (`versionCode` 314): selector con calidad en dos líneas, acciones fijas y lo que suena abajo a la derecha como el OSD (#101).
-- Contenido reciente que conviene conocer:
-  - 0.6.85: perfil de arranque (`baseline-prof.txt`), `RecentPlaylists`, logos listos y Guía `RenderNode` por fila.
-  - 0.6.84: manda el logo del layout sobre el `tvg-logo`; wordmarks oscuros van en blanco.
-  - 0.6.82–0.6.83: Vavoo abre rápido en frío (id live2 e índice por versión en disco); al zapear
-    se pinta el cuadro antes de guardar la fuente y los logos suben a la GPU en segundo plano.
-  - Guía: HBO Family/Pop/Xtreme a proporción oficial (#75/#77/#79).
-  - Roboto 3 incluida en toda la app (`@font/roboto`, `AppFonts`); nunca `sans-serif*`.
-  - Selector: «Promover a principal» al elegir un respaldo directo (`promote-main`); con `keepOldMain`, `swap` vence a las 24 h sin fila nueva.
-  - Cierres (#110): informe saneado al caer (Java; ANR/nativo al arrancar); ~20 s tras el
-    primer canal se envía a GitHub si la TV está vinculada (sin repetir firma en 7 días).
+- **0.7.9** (`versionCode` 318): puente; el actualizador acepta 0.7.01+ (vuelta a dos dígitos).
+- **0.7.8** (317): Highfly con el ID del `resolver_catalog.json` actualizado; migra el link
+  viejo y recupera Sky/TNT gratis.
+- **0.7.7** (316): techo de hilos, todo el HTTP por OkHttp con topes totales, informes de
+  cierre a GitHub (#109–#119).
+- **0.7.6** (315): «Promover a principal» al elegir a mano un respaldo directo (#104;
+  `keepOldMain`: el `swap` vence a las 24 h sin fila nueva).
+- **0.7.5** (314): selector con calidad en dos líneas, acciones fijas y lo que suena abajo a la
+  derecha como el OSD (#101).
+- Reciente que conviene conocer: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos
+  listos y Guía `RenderNode` por fila (0.6.85); manda el logo del layout sobre el `tvg-logo` y
+  los wordmarks oscuros van en blanco (0.6.84); Vavoo frío rápido (id live2 e índice por
+  versión en disco) y zapeo que pinta el cuadro antes de guardar la fuente, con logos a la GPU
+  en segundo plano (0.6.82–0.6.83); HBO Family/Pop/Xtreme a proporción oficial (#75/#77/#79);
+  Roboto 3 en toda la app (`@font/roboto`, `AppFonts`), nunca `sans-serif*`; cierres (#110)
+  saneados, con envío a GitHub ~20 s tras el primer canal si la TV está vinculada y sin
+  repetir firma en 7 días.
 
-## Fluidez medida en la Hisense (2026-11-28, ADB autorizado por el usuario)
+## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
-- Hisense «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando a 1920 × 1080; el cuello es la GPU.
-- Guía: casi siempre en tiempo (GPU p50 ~5 ms); los tirones son al rehacer la escena al bajar.
-- Zapeo: cuadros tarde al abrir canal (p90 48 ms), logos nuevos y GPU (~10 ms); 0.6.82 y 0.6.85 sin medir.
-- Con el OSD quieto no dibuja (0 cuadros).
+- «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando
+  1920×1080; cuello: GPU. Guía casi en tiempo (GPU p50 ~5 ms; tirones al rehacer la escena al
+  bajar); zapeo con cuadros tarde al abrir canal (p90 48 ms; logos nuevos y GPU ~10 ms); OSD
+  quieto no dibuja (0 cuadros). 0.6.82 y 0.6.85 sin medir.
 
-## Pendiente de verificar en la TV del usuario (Hisense)
+## Pendiente de verificar en la TV (Hisense)
 
-- Que Opciones no corte textos (puntos 1 a 5) y el título del OSD llegue a 740 dp.
-- Roboto 3 incluida igual que en mockups (0.7.4).
-- Nitidez de los logos con el achicado en CPU (0.6.95).
-- Que ESPN 8 y Premium se vean al píxel (0.6.96).
-- Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo en la Hisense.
+- Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
+- Roboto 3 igual que en mockups (0.7.4).
+- Nitidez de logos con el achicado en CPU (0.6.95).
+- ESPN 8 y Premium al píxel (0.6.96).
+- Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo.
 - Selector de 0.7.5 (#101).
-- Texto de abajo de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja si se desborda).
+- Texto inferior de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja
+  si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).
-- Roberto (#107/#109): resolución 25 s, arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
-  de respaldo. Buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
-  saturados» en `VibeM3U-Playback`. Todo el HTTP ya va por OkHttp con `callTimeout`:
-  caché 60/20/180 s y actualizador 20 s / APK 10 min (#112).
+- Roberto (#107/#109): resolución 25 s y arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
+  de respaldo (buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
+  saturados» en `VibeM3U-Playback`); HTTP por OkHttp con `callTimeout` (caché 60/20/180 s;
+  actualizador 20 s, APK 10 min, #112).
 - Fluidez de Guía/animaciones con 0.6.80 (p99 UI 83→13 ms).
 - Barras de avance finas (aviso de actualización).
-- Que 028 y 029 no aparezcan duplicados (no se reprodujo en el emulador).
-- Si los segmentos TS llegan cortados en la TV (`VibeM3U-Playback`, «segmento TS incompleto aceptado»); en el emulador pasa siempre. Pedir mirarlo.
-- El aviso de mejor calidad también busca el respaldo TvVoo con principal Highfly/directa; al
+- Que 028 y 029 no aparezcan duplicados (no reproducido en emulador).
+- Segmentos TS cortados en la TV («segmento TS incompleto aceptado» en `VibeM3U-Playback`); en
+  emulador pasa siempre: pedir mirarlo.
+- Aviso de mejor calidad: también busca el respaldo TvVoo con principal Highfly/directa; al
   aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
-- Que un ANR/cierre nativo se envíe como issue en el siguiente arranque con la TV vinculada (#110).
-- RWND en vivo (#86, sin publicar): tema real (título desde el slug) en OSD y fila de la Guía
-  mientras suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o
-  vence, vuelve el `Live`. Verificar en TV/emulador.
+- Que un ANR/cierre nativo se envíe como issue en el siguiente arranque con la TV vinculada
+  (#110).
+- RWND en vivo (#86, sin publicar): tema real desde el slug en OSD y fila de la Guía mientras
+  suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
+  vuelve el `Live`. Verificar en TV/emulador.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
@@ -60,14 +65,14 @@ Cómo está todo **ahora** y qué falta. No es un diario: se reemplaza lo que de
 
 ## Entorno
 
-- Windows; repos en `D:\Users\SP4MM3R\Documents\Codex\`; `gh` autenticado. El disco D tiene poco
+- Windows; repos en `D:\Users\SP4MM3R\Documents\Codex\`; `gh` autenticado. Disco D con poco
   espacio: si un commit falla por espacio, avisar; no borrar nada del usuario.
-- Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`. Para APK release local: `assembleRelease` y
-  firmar con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
+- Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`. APK release local: `assembleRelease` y firmar
+  con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
 - Mockups: imagen con la Roboto del emulador; nunca Segoe UI.
 
 ## Automatización
 
-- OpenCode (`.github/workflows/opencode.yml`, `opencode/muse-ember-1.1-free` de Zen): `/opencode` en un issue.
-  Instala la última OpenCode 1.x con el token (la acción oficial moría por el límite de la API;
-  la 2 no la instala el instalador v1).
+- OpenCode (`.github/workflows/opencode.yml`, `opencode/muse-ember-1.1-free` de Zen):
+  `/opencode` en un issue. Instala la 1.x con token (la acción oficial moría por límite de la
+  API; la 2 no la instala el instalador v1).
