@@ -5,6 +5,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
+- **0.7.01** (319): vuelta a dos dígitos; SVG de familia medidos igual que el PNG (#127) y RWND en vivo en OSD y Guía (#86).
 - **0.7.9** (`versionCode` 318): puente; el actualizador acepta 0.7.01+ (vuelta a dos dígitos).
 - **0.7.8** (317): Highfly con el ID del `resolver_catalog.json` actualizado; migra el link
   viejo y recupera Sky/TNT gratis.
@@ -12,8 +13,6 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   cierre a GitHub (#109–#119).
 - **0.7.6** (315): «Promover a principal» al elegir a mano un respaldo directo (#104;
   `keepOldMain`: el `swap` vence a las 24 h sin fila nueva).
-- **0.7.5** (314): selector con calidad en dos líneas, acciones fijas y lo que suena abajo a la
-  derecha como el OSD (#101).
 - Reciente que conviene conocer: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos
   listos y Guía `RenderNode` por fila (0.6.85); manda el logo del layout sobre el `tvg-logo` y
   los wordmarks oscuros van en blanco (0.6.84); Vavoo frío rápido (id live2 e índice por
@@ -54,7 +53,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
 - Que un ANR/cierre nativo se envíe como issue en el siguiente arranque con la TV vinculada
   (#110).
-- RWND en vivo (#86, sin publicar): tema real desde el slug en OSD y fila de la Guía mientras
+- RWND en vivo (#86, 0.7.01): tema real desde el slug en OSD y fila de la Guía mientras
   suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
   vuelve el `Live`. Verificar en TV/emulador.
 
