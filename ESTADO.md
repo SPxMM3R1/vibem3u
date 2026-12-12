@@ -70,6 +70,8 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`. APK release local: `assembleRelease` y firmar
   con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
 - Mockups: imagen con la Roboto del emulador; nunca Segoe UI.
+- Setup de entorno (ambos repos) y glosario de la operación: `Lista M3U/docs/entorno.md` y
+  `Lista M3U/docs/glosario.md`.
 
 ## Automatización
 

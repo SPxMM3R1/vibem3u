@@ -75,8 +75,8 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 
 ## Tipografía y jerarquía (Roboto)
 
-- **Etiqueta de sección / eyebrow**: MAYÚSCULAS, espaciado 0,2 em, `sans-serif-medium`, blanco
-  al 42 % (secciones) o 60 % (eyebrow «TVN · 001 · NACIONALES»).
+- **Etiqueta de sección / eyebrow**: MAYÚSCULAS, espaciado 0,2 em, Roboto Medium
+  (`@font/roboto_medium`), blanco al 42 % (secciones) o 60 % (eyebrow «● 001 · TVN · NACIONALES»).
 - **Título**: negrita, interletrado −0,015 em (selector 28 sp; detalle de Guía ≈30 sp).
 - **Opción / fila**: regular; su detalle (subtítulo, horario, Mbps) más pequeño y al 40–50 %.
 - **Datos de solo lectura** (señal, estado del servicio, atajos): rejilla de 3 columnas,
@@ -151,7 +151,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 
 ## Al implementar
 
-- Generar vistas desde un único bloque/generador por pantalla, como el bloque «Selector moderno
-  minimalista» de `MainActivity`.
+- Generar vistas desde un único bloque/generador por pantalla, como el generador del selector
+  moderno minimalista en `MainSelector`.
 - Medir sobre fotogramas reales y claros (TVN, Mega) antes de entregar.
 - Probar foco y navegación con el control en el emulador `VibeTV`.
