@@ -507,6 +507,15 @@ abstract class MainState extends Activity {
     volatile okhttp3.Call rewindNowPlayingCall;
     long rewindNowPlayingGeneration;
     boolean rewindNowPlayingTickerScheduled;
+    /**
+     * Duración y nombre oficial por video de RWND (0.7.03), por slug: se piden una vez por tema
+     * en el hilo de fondo de la consulta. Un video que no se pudo leer se reintenta hasta
+     * {@link MainPlayback#REWIND_VIDEO_ATTEMPTS} veces.
+     */
+    final java.util.Map<String, RewindNowPlaying.Video> rewindVideos =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    final java.util.Map<String, Integer> rewindVideoAttempts =
+            new java.util.concurrent.ConcurrentHashMap<>();
     String loadedPlaylistSignature = "";
     int channelIndex;
     boolean loadFailed;

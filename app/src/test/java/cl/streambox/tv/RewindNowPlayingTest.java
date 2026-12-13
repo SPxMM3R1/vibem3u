@@ -210,4 +210,103 @@ public final class RewindNowPlayingTest {
         return new Channel("RWND", URI.create(
                 "https://www.rewindmusic.cl/senal/m3u/playlist.m3u8"), null, "Música", attributes);
     }
+
+    // ---- 0.7.03: duración real (VOD) y nombre oficial (iTunes) ----
+
+    private static final String LIVE_WINDOW = String.join("\n",
+            "#EXTM3U",
+            "#EXT-X-TARGETDURATION:6",
+            "#EXT-X-PROGRAM-DATE-TIME:2026-12-13T18:02:37.528+00:00",
+            "#EXTINF:6.000,",
+            "https://video.rewindmusic.cl/hls/videos/bandalos-chinos-sin-senal/gc/seg_00010.ts",
+            "#EXTINF:6.000,",
+            "https://video.rewindmusic.cl/hls/videos/bandalos-chinos-sin-senal/gc/seg_00011.ts");
+
+    @Test
+    public void lastSongStartsAndEndsAtItsRealTimesWithTheVodDurations() {
+        long[] durations = new long[48];
+        java.util.Arrays.fill(durations, 6_000L);
+        durations[47] = 720L; // 47 × 6 s + 0,72 s = 282,72 s
+        RewindNowPlaying.Video video = new RewindNowPlaying.Video(durations, "Bandalos Chinos – Sin Señal");
+        List<EpgProgramme> programmes = RewindNowPlaying.parse(LIVE_WINDOW,
+                slug -> "bandalos-chinos-sin-senal".equals(slug) ? video : null);
+
+        assertEquals(1, programmes.size());
+        EpgProgramme song = programmes.get(0);
+        long firstSeen = epoch("2026-12-13T18:02:37.528+00:00");
+        assertEquals("Bandalos Chinos – Sin Señal", song.getTitle());
+        assertEquals(firstSeen - 60_000L, song.getStartMillis()); // seg_00010: 10 × 6 s antes
+        assertEquals(firstSeen - 60_000L + 282_720L, song.getStopMillis());
+    }
+
+    @Test
+    public void withoutVideoDataTheSlugNameAndTheDownloadedWindowStay() {
+        List<EpgProgramme> programmes = RewindNowPlaying.parse(LIVE_WINDOW, slug -> null);
+        long firstSeen = epoch("2026-12-13T18:02:37.528+00:00");
+        assertEquals("Bandalos Chinos Sin Senal", programmes.get(0).getTitle());
+        assertEquals(firstSeen, programmes.get(0).getStartMillis());
+        assertEquals(firstSeen + 12_000L, programmes.get(0).getStopMillis());
+    }
+
+    @Test
+    public void vodUrlsAndSegmentNumbersComeFromTheLiveSegments() {
+        Map<String, String> urls = RewindNowPlaying.vodPlaylistUrls(LIVE_WINDOW
+                + "\nhttps://video.rewindmusic.cl/hls/cortinas/rewind-ident-02/seg_00000.ts");
+        assertEquals(1, urls.size());
+        assertEquals("https://video.rewindmusic.cl/hls/videos/bandalos-chinos-sin-senal/gc/index.m3u8",
+                urls.get("bandalos-chinos-sin-senal"));
+        assertEquals(17, RewindNowPlaying.segmentIndex(".../gc/seg_00017.ts?x=1"));
+        assertEquals(-1, RewindNowPlaying.segmentIndex(".../gc/index.m3u8"));
+    }
+
+    @Test
+    public void vodDurationsNeedACompletePlaylist() {
+        long[] durations = RewindNowPlaying.parseVodSegmentDurations(String.join("\n",
+                "#EXTM3U", "#EXT-X-PLAYLIST-TYPE:VOD", "#EXTINF:6.000000,", "seg_00000.ts",
+                "#EXTINF:4.720000,", "seg_00001.ts", "#EXT-X-ENDLIST"));
+        assertEquals(2, durations.length);
+        assertEquals(10_720L, new RewindNowPlaying.Video(durations, null).totalMs());
+        assertNull(RewindNowPlaying.parseVodSegmentDurations("#EXTM3U\n#EXTINF:6,\nseg_00000.ts"));
+    }
+
+    private static String itunes(String... artistAndTrack) throws Exception {
+        org.json.JSONArray results = new org.json.JSONArray();
+        for (int i = 0; i < artistAndTrack.length; i += 2) {
+            results.put(new org.json.JSONObject().put("artistName", artistAndTrack[i])
+                    .put("trackName", artistAndTrack[i + 1]));
+        }
+        return new org.json.JSONObject().put("results", results).toString();
+    }
+
+    @Test
+    public void officialNameOnlyWithAnExactMatch() throws Exception {
+        assertEquals("Bandalos Chinos – Sin Señal", RewindNowPlaying.titleFromItunesJson(
+                "bandalos-chinos-sin-senal",
+                itunes("Bandalos Chinos", "Una Señal", "Bandalos Chinos", "Sin Señal")));
+        // Mismo artista con otro orden o con «&»: vale, prefiriendo el orden del slug.
+        assertEquals("Pete Yorn & Scarlett Johansson – Bad Dreams", RewindNowPlaying.titleFromItunesJson(
+                "pete-yorn-scarlett-johansson-bad-dreams",
+                itunes("Scarlett Johansson & Pete Yorn", "Bad Dreams",
+                        "Pete Yorn & Scarlett Johansson", "Bad Dreams (Feed Me Remix)",
+                        "Pete Yorn & Scarlett Johansson", "Bad Dreams")));
+        assertEquals("Gloria Estefan – Don't Wanna Lose You", RewindNowPlaying.titleFromItunesJson(
+                "gloria-estefan-don-t-wanna-lose-you",
+                itunes("Gloria Estefan", "Don't Wanna Lose You")));
+        // Un remix, otro artista o un JSON raro no se usan.
+        assertEquals("", RewindNowPlaying.titleFromItunesJson("adele-easy-on-me",
+                itunes("Adele", "Easy On Me (Live)", "Kelly Clarkson", "Easy On Me")));
+        assertEquals("", RewindNowPlaying.titleFromItunesJson("adele-easy-on-me", "no es json"));
+        assertEquals("bandalos+chinos+sin+senal", RewindNowPlaying.itunesTerm("bandalos-chinos-sin-senal"));
+    }
+
+    @Test
+    public void viewerDelayIsWhatTheWindowLacksPlusThreeSegments() {
+        long edge = epoch("2026-12-13T18:02:37.528+00:00") + 12_000L;
+        assertEquals(18_000L, RewindNowPlaying.viewerDelayMs(LIVE_WINDOW, edge));
+        assertEquals(28_000L, RewindNowPlaying.viewerDelayMs(LIVE_WINDOW, edge + 10_000L));
+        assertEquals(18_000L, RewindNowPlaying.viewerDelayMs(LIVE_WINDOW, edge - 5_000L));
+        assertEquals(0L, RewindNowPlaying.viewerDelayMs("#EXTM3U", edge));
+        List<EpgProgramme> moved = RewindNowPlaying.shifted(RewindNowPlaying.parse(LIVE_WINDOW), 18_000L);
+        assertEquals(epoch("2026-12-13T18:02:37.528+00:00") + 18_000L, moved.get(0).getStartMillis());
+    }
 }

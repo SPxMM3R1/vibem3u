@@ -25,7 +25,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- Nada.
+- RWND: hora real del tema (VOD) y nombre de iTunes si calza exacto.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -62,7 +62,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - RWND en vivo (#86, 0.7.01): tema real desde el slug en OSD y fila de la Guía mientras
   suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
   vuelve el `Live`. Verificar en TV/emulador.
-- Volver de otra app sin recuperación (#137) y catálogo por ETag (#139) en la TV (0.7.02).
+- Vuelta de otra app (#137) y catálogo ETag (#139), 0.7.02.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 

@@ -516,10 +516,27 @@ abstract class MainPlayback extends MainState {
         if (call != null) call.cancel();
     }
 
+    /** Intentos por video antes de rendirse con su duración o su nombre (sin red, etc.). */
+    static final int REWIND_VIDEO_ATTEMPTS = 3;
+    /** Tope de videos recordados: la ventana trae 2–3 temas; se limpia al pasar este número. */
+    static final int REWIND_VIDEO_CACHE_MAX = 64;
+
     private void fetchRewindNowPlaying(long generation) {
         List<EpgProgramme> parsed = null;
         try {
-            List<EpgProgramme> programmes = RewindNowPlaying.parse(fetchRewindPlaylistText());
+            String playlist = fetchRewindText(RewindNowPlaying.PLAYLIST_URL,
+                    "application/vnd.apple.mpegurl", 512 * 1024);
+            long delayMs = RewindNowPlaying.viewerDelayMs(playlist, System.currentTimeMillis());
+            // Primero lo que ya se sabe (el tema sale al tiro); después, con la duración y el
+            // nombre oficial del tema nuevo, se corrige en la misma consulta.
+            List<EpgProgramme> quick = RewindNowPlaying.shifted(
+                    RewindNowPlaying.parse(playlist, rewindVideos::get), delayMs);
+            if (!quick.isEmpty()) {
+                mainHandler.post(() -> applyRewindProgrammes(generation, quick));
+            }
+            loadRewindVideos(playlist, generation);
+            List<EpgProgramme> programmes = RewindNowPlaying.shifted(
+                    RewindNowPlaying.parse(playlist, rewindVideos::get), delayMs);
             // Una playlist vacía o sin temas aprovechables es un fallo: se conserva lo último
             // observado hasta que vence solo por sus horarios, y manda el Live de la EPG.
             if (!programmes.isEmpty()) parsed = programmes;
@@ -534,6 +551,14 @@ abstract class MainPlayback extends MainState {
         }
     }
 
+    /** Resultado parcial de la consulta en curso: se muestra sin darla por terminada. */
+    private void applyRewindProgrammes(long generation, List<EpgProgramme> result) {
+        if (generation != rewindNowPlayingGeneration || result == null) return;
+        rewindProgrammes = result;
+        rewindFetchedAtElapsedRealtime = SystemClock.elapsedRealtime();
+        refreshRewindViews();
+    }
+
     private void finishRewindNowPlayingFetch(long generation, List<EpgProgramme> result) {
         if (generation != rewindNowPlayingGeneration) return;
         rewindNowPlayingTask = null;
@@ -542,6 +567,10 @@ abstract class MainPlayback extends MainState {
             rewindProgrammes = result;
             rewindFetchedAtElapsedRealtime = SystemClock.elapsedRealtime();
         }
+        refreshRewindViews();
+    }
+
+    private void refreshRewindViews() {
         if (exiting || resourcesReleased || isFinishing()) return;
         updateProgrammeInfo();
         if (isGuideVisible()) {
@@ -554,15 +583,62 @@ abstract class MainPlayback extends MainState {
         }
     }
 
-    /** Descarga acotada de la media playlist pública por el cliente compartido (tope total 15 s). */
-    private String fetchRewindPlaylistText() throws IOException {
+    /**
+     * Duración (VOD) y nombre oficial (iTunes) de los dos últimos temas de la ventana: el que
+     * suena y el anterior. Uno por tema y en este mismo hilo de fondo; un fallo no frena la
+     * consulta (se queda el nombre del slug y el final de lo descargado).
+     */
+    private void loadRewindVideos(String playlist, long generation) {
+        java.util.Map<String, String> vods = RewindNowPlaying.vodPlaylistUrls(playlist);
+        List<String> slugs = new ArrayList<>(vods.keySet());
+        if (rewindVideos.size() > REWIND_VIDEO_CACHE_MAX) {
+            rewindVideos.keySet().retainAll(slugs);
+            rewindVideoAttempts.keySet().retainAll(slugs);
+        }
+        for (int index = Math.max(0, slugs.size() - 2); index < slugs.size(); index++) {
+            if (generation != rewindNowPlayingGeneration || Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            String slug = slugs.get(index);
+            RewindNowPlaying.Video known = rewindVideos.get(slug);
+            boolean needDurations = known == null || known.segmentDurationsMs == null;
+            boolean needTitle = known == null || known.title == null;
+            if (!needDurations && !needTitle) continue;
+            int attempts = rewindVideoAttempts.merge(slug, 1, Integer::sum);
+            if (attempts > REWIND_VIDEO_ATTEMPTS) continue;
+            long[] durations = known == null ? null : known.segmentDurationsMs;
+            String title = known == null ? null : known.title;
+            if (needDurations) {
+                try {
+                    durations = RewindNowPlaying.parseVodSegmentDurations(fetchRewindText(
+                            vods.get(slug), "application/vnd.apple.mpegurl", 256 * 1024));
+                } catch (IOException | RuntimeException failed) {
+                    durations = null;
+                }
+            }
+            if (needTitle) {
+                try {
+                    // Sin coincidencia exacta queda vacío (no se vuelve a preguntar).
+                    title = RewindNowPlaying.titleFromItunesJson(slug, fetchRewindText(
+                            RewindNowPlaying.ITUNES_SEARCH_URL + RewindNowPlaying.itunesTerm(slug),
+                            "application/json", 256 * 1024));
+                } catch (IOException | RuntimeException failed) {
+                    title = null;
+                }
+            }
+            rewindVideos.put(slug, new RewindNowPlaying.Video(durations, title));
+        }
+    }
+
+    /** Descarga acotada por el cliente compartido (tope total 15 s); se cancela con la consulta. */
+    private String fetchRewindText(String url, String accept, int maxChars) throws IOException {
         OkHttpClient client = SharedHttpClient.get().newBuilder()
                 .callTimeout(15_000L, TimeUnit.MILLISECONDS)
                 .build();
         Request request = new Request.Builder()
-                .url(RewindNowPlaying.PLAYLIST_URL)
+                .url(url)
                 .header("User-Agent", PLAYER_USER_AGENT)
-                .header("Accept", "application/vnd.apple.mpegurl")
+                .header("Accept", accept)
                 .header("Cache-Control", "no-cache")
                 .get()
                 .build();
@@ -582,8 +658,8 @@ abstract class MainPlayback extends MainState {
                 int read;
                 while ((read = reader.read(buffer)) != -1) {
                     total += read;
-                    if (total > 512 * 1024) {
-                        throw new IOException("La playlist de RWND es demasiado grande.");
+                    if (total > maxChars) {
+                        throw new IOException("Respuesta de RWND demasiado grande.");
                     }
                     result.append(buffer, 0, read);
                 }
