@@ -37,7 +37,8 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   (`trash`, `promote-backup`) que Lista M3U aplica.
 - Credenciales (GitHub, Highfly Premium) solo cifradas con Android Keystore; URL y tokens de
   sesión solo en RAM.
-- Informes de cierre (#110): `CrashReports` los guarda saneados en `filesDir/crash` (máx. 12 KB y 3 pendientes); el envío a GitHub (issue en `SPxMM3R1/vibem3u`) solo va con la TV vinculada, ~20 s tras el primer canal y con la renovación 401 de la papelera: misma firma con 7 días de respiro, máx. 3 issues/día y borrado tras 5 fallos; ningún token en el APK.
+- Cierres (#110): `CrashReports` en `filesDir/crash` (≤12 KB, 3); issue en `SPxMM3R1/vibem3u` solo con la TV vinculada, ~20 s tras el 1.er canal, firma 7 días, ≤3/día, borrado tras 5 fallos.
+- Informe de la TV (0.7.04): `SignalReports` + `SignalReportSender`, cifrado con `TvReportCrypto` a `lista-m3u/data/tv-reports/`; pública en `tv-reports-public.pem`, privada en el secreto `TV_REPORTS_PRIVATE_KEY`.
 
 ## Arquitectura
 

@@ -5,7 +5,8 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
-- **0.7.03** (321): RWND con la hora real del tema (VOD) y nombre de iTunes si calza exacto.
+- **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
+- **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
 - **0.7.02** (320): sin recuperación al volver de otra app, vigía de apertura 10 s (#137); catálogo por ETag (#139).
 - **0.7.01** (319): dos dígitos; SVG de familia como PNG (#127); RWND en vivo (#86).
 - **0.7.8** (317): Highfly con el ID del `resolver_catalog.json` actualizado; migra el link
@@ -25,8 +26,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- Informe de la TV (`SignalReports`), cifrado (`TvReportCrypto`): abre/falla/ms por URL; sube a
-  `lista-m3u/data/tv-reports/` si la TV está vinculada.
+- Nada.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -37,6 +37,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Pendiente de verificar en la TV (Hisense)
 
+- Informe de la TV (0.7.04): que suba y `tv-reports.yml` lo procese.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).
 - Nitidez de logos con el achicado en CPU (0.6.95).
