@@ -57,7 +57,7 @@ public final class SettingsActivity extends Activity {
             "https://raw.githubusercontent.com/SPxMM3R1/lista-m3u/main/m3u-externa.m3u";
     /** Public Highfly/Stremio manifest used when a channel has no override. */
     public static final String DEFAULT_HIGHFLY_MANIFEST_URL =
-            "https://sports.highfly.to/2b4b3dc8-18d2-422f-a9f4-844792cb8017.654e49a7cde18e6d/manifest.json";
+            "https://sports.highfly.to/5f7381e4-5b0f-428a-83a9-7763f625e321.58af5eec92638265/manifest.json";
     /** Link viejo sin ID: el addon gratuito de Highfly ya no lo acepta. */
     public static final String LEGACY_HIGHFLY_MANIFEST_URL =
             "https://sports.highfly.to/manifest.json";

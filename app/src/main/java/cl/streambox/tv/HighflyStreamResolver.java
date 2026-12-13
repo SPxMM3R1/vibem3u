@@ -14,7 +14,7 @@ import java.util.Set;
 /** Resolves a short-lived Highfly stream immediately before playback. */
 public final class HighflyStreamResolver implements StreamResolver {
     static final String DEFAULT_MANIFEST_URL =
-            "https://sports.highfly.to/2b4b3dc8-18d2-422f-a9f4-844792cb8017.654e49a7cde18e6d/manifest.json";
+            "https://sports.highfly.to/5f7381e4-5b0f-428a-83a9-7763f625e321.58af5eec92638265/manifest.json";
     static final String DEFAULT_STREAM_API_TEMPLATE =
             "https://sports.highfly.to/stream/sport/leaf:{slug}.json";
     private static final String DEFAULT_STREAM_ARRAY_PATH = "streams";

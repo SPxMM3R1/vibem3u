@@ -36,6 +36,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - Nitidez de logos con el achicado en CPU (0.6.95).
 - ESPN 8 y Premium al píxel (0.6.96).
 - Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo.
+- Código Highfly gratuito cambiado (el anterior quedó bloqueado).
 - Selector de 0.7.5 (#101).
 - Texto inferior de HBO Family/Pop/Xtreme a tamaño oficial en el OSD (la línea «027 · …» baja
   si se desborda).
