@@ -942,6 +942,8 @@ public final class MainActivity extends MainSelector {
         boolean firstLoad = appliedCatalogDocument.isEmpty();
         if (publishedPlaybackCatalog.isEmpty()) publishedCatalogRefreshPending = true;
         PublishedPlaybackCatalogRepository repository = publishedPlaybackCatalogRepository;
+        String appliedBefore = appliedCatalogDocument;
+        PublishedPlaybackCatalog appliedCatalogBefore = publishedPlaybackCatalog;
         catalogExecutor.execute(() -> {
             PublishedPlaybackCatalog refreshed = null;
             String document = null;
@@ -1027,6 +1029,10 @@ public final class MainActivity extends MainSelector {
                     document = repository.fetchLayoutDocument();
                     if (knownCatalog != null && document.equals(knownLayout)) {
                         refreshed = knownCatalog;
+                    } else if (!appliedBefore.isEmpty()
+                            && document.equals(appliedBefore)
+                            && appliedCatalogBefore != null) {
+                        refreshed = appliedCatalogBefore;
                     } else {
                         long started = SystemClock.elapsedRealtime();
                         refreshed = PublishedPlaybackCatalog.parse(document);
@@ -1992,11 +1998,9 @@ public final class MainActivity extends MainSelector {
         super.onStart();
         evictIdleConnectionsAfterBackground();
         ensurePlayerAfterFocusLoss();
-        // Al volver a la app (TV encendida de nuevo), catálogo y enlaces se renuevan si son viejos.
-        if (!settingsOpen && catalogUpdatedAtMillis > 0L
-                && System.currentTimeMillis() - catalogUpdatedAtMillis > CATALOG_REFRESH_ON_START_MS) {
-            refreshPublishedPlaybackCatalog();
-        }
+        // Al volver a la app (TV encendida de nuevo), el catálogo se revisa siempre; el
+        // pedido condicional por ETag evita bajar de nuevo lo que no cambió.
+        if (!settingsOpen) refreshPublishedPlaybackCatalog();
         if (restartPlaybackAfterFocusLoss) {
             restartPlaybackAfterFocusLoss = false;
             if (channels.isEmpty()) {

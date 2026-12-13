@@ -7,6 +7,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import android.content.Context;
 
@@ -64,6 +66,12 @@ final class PublishedPlaybackCatalogRepository {
         this.cacheDir = filesDir == null ? null : new File(filesDir, CACHE_DIR);
     }
 
+    /** Solo para pruebas: la carpeta es la de caché de documentos, sin Context. */
+    PublishedPlaybackCatalogRepository(File cacheDir, TokenHttpClient httpClient) {
+        this.httpClient = httpClient == null ? new TokenHttpClient(6_000, 15_000) : httpClient;
+        this.cacheDir = cacheDir;
+    }
+
     static void clearRetiredLocalSelections(Context context) {
         if (context == null) throw new IllegalArgumentException("context");
         Context application = context.getApplicationContext();
@@ -82,17 +90,19 @@ final class PublishedPlaybackCatalogRepository {
 
     /** Descarga el catálogo (layout del editor), lo guarda y devuelve el documento crudo. */
     String fetchLayoutDocument() throws IOException {
-        String document;
+        Download downloaded;
         try {
-            document = download(LAYOUT_URL, PublishedPlaybackCatalog.MAX_BYTES);
-            PublishedPlaybackCatalog.parse(document);
+            downloaded = download(LAYOUT_URL, PublishedPlaybackCatalog.MAX_BYTES, LAYOUT_FILE);
+            PublishedPlaybackCatalog.parse(downloaded.document);
         } catch (IOException light) {
-            document = download(FULL_LAYOUT_URL, PublishedPlaybackCatalog.MAX_BYTES);
+            downloaded = download(FULL_LAYOUT_URL, PublishedPlaybackCatalog.MAX_BYTES, LAYOUT_FILE);
             // Solo se guarda un documento válido: uno roto no reemplaza al último bueno.
-            PublishedPlaybackCatalog.parse(document);
+            PublishedPlaybackCatalog.parse(downloaded.document);
         }
-        store(LAYOUT_FILE, document);
-        return document;
+        if (!downloaded.notModified) {
+            store(LAYOUT_FILE, downloaded.document, downloaded.etag);
+        }
+        return downloaded.document;
     }
 
     PublishedPlaybackCatalog refresh() throws IOException {
@@ -101,29 +111,41 @@ final class PublishedPlaybackCatalogRepository {
 
     /** Descarga los enlaces directos Highfly; un fallo solo deja el resolutor de siempre. */
     String fetchHighflyLinks() throws IOException {
-        String document = download(HIGHFLY_LINKS_URL, PublishedHighflyLinks.MAX_BYTES);
-        store(HIGHFLY_LINKS_FILE, document);
-        return document;
+        Download downloaded = download(
+                HIGHFLY_LINKS_URL, PublishedHighflyLinks.MAX_BYTES, HIGHFLY_LINKS_FILE);
+        if (!downloaded.notModified) {
+            store(HIGHFLY_LINKS_FILE, downloaded.document, downloaded.etag);
+        }
+        return downloaded.document;
     }
 
     String fetchTvVooVariants() throws IOException {
-        String document = download(TVVOO_VARIANTS_URL, PublishedTvVooVariants.MAX_BYTES);
-        store(TVVOO_VARIANTS_FILE, document);
-        return document;
+        Download downloaded = download(
+                TVVOO_VARIANTS_URL, PublishedTvVooVariants.MAX_BYTES, TVVOO_VARIANTS_FILE);
+        if (!downloaded.notModified) {
+            store(TVVOO_VARIANTS_FILE, downloaded.document, downloaded.etag);
+        }
+        return downloaded.document;
     }
 
     /** Copias de respaldo de Lista 2: un fallo solo deja los canales sin respaldo directo. */
     String fetchDirectBackups() throws IOException {
-        String document = download(BACKUPS_URL, PublishedDirectBackups.MAX_BYTES);
-        store(BACKUPS_FILE, document);
-        return document;
+        Download downloaded = download(
+                BACKUPS_URL, PublishedDirectBackups.MAX_BYTES, BACKUPS_FILE);
+        if (!downloaded.notModified) {
+            store(BACKUPS_FILE, downloaded.document, downloaded.etag);
+        }
+        return downloaded.document;
     }
 
     /** Lista de canales de adultos; un fallo deja la última guardada. */
     String fetchAdultChannels() throws IOException {
-        String document = download(ADULT_URL, AdultChannels.MAX_BYTES);
-        if (!AdultChannels.parse(document).isEmpty()) store(ADULT_FILE, document);
-        return document;
+        Download downloaded = download(ADULT_URL, AdultChannels.MAX_BYTES, ADULT_FILE);
+        if (!downloaded.notModified
+                && !AdultChannels.parse(downloaded.document).isEmpty()) {
+            store(ADULT_FILE, downloaded.document, downloaded.etag);
+        }
+        return downloaded.document;
     }
 
     /** Último documento guardado con ese nombre, o null si no hay. */
@@ -140,34 +162,132 @@ final class PublishedPlaybackCatalogRepository {
         }
     }
 
-    private String download(String url, int maxBytes) throws IOException {
-        TokenHttpClient.Response response = httpClient.getPublicOnHosts(
-                url,
-                Collections.singletonMap("Accept", "application/json"),
-                maxBytes,
-                null,
-                ALLOWED_HOSTS
-        );
-        return new String(response.getBody(), StandardCharsets.UTF_8);
+    /**
+     * Pedido condicional: con documento y ETag guardados manda {@code If-None-Match} y un
+     * {@code 304} devuelve lo guardado sin bajar el cuerpo otra vez.
+     */
+    private Download download(String url, int maxBytes, String name) throws IOException {
+        String cached = cached(name);
+        String etag = cached != null ? storedEtag(name) : null;
+        try {
+            TokenHttpClient.Response response = httpClient.getPublicOnHosts(
+                    url,
+                    requestHeaders(etag),
+                    maxBytes,
+                    null,
+                    ALLOWED_HOSTS
+            );
+            return new Download(
+                    new String(response.getBody(), StandardCharsets.UTF_8),
+                    etagOf(response.getHeaders()),
+                    false
+            );
+        } catch (TokenHttpClient.HttpStatusException error) {
+            if (error.getStatusCode() != 304) throw error;
+            if (cached != null) return new Download(cached, etag, true);
+            // 304 sin copia guardada: repetir una vez sin validador.
+            TokenHttpClient.Response response = httpClient.getPublicOnHosts(
+                    url,
+                    requestHeaders(null),
+                    maxBytes,
+                    null,
+                    ALLOWED_HOSTS
+            );
+            return new Download(
+                    new String(response.getBody(), StandardCharsets.UTF_8),
+                    etagOf(response.getHeaders()),
+                    false
+            );
+        }
+    }
+
+    /** ETag de la respuesta, sin distinguir mayúsculas (en HTTP/2 llega como {@code etag}). */
+    static String etagOf(Map<String, String> headers) {
+        if (headers == null) return null;
+        for (Map.Entry<String, String> header : headers.entrySet()) {
+            if (header.getKey() != null
+                    && "ETag".equalsIgnoreCase(header.getKey())
+                    && header.getValue() != null) {
+                String value = header.getValue().trim();
+                if (!value.isEmpty()) return value;
+            }
+        }
+        return null;
+    }
+
+    /** Cabeceras del pedido: {@code If-None-Match} solo cuando hay ETag guardado. */
+    static Map<String, String> requestHeaders(String etag) {
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("Accept", "application/json");
+        if (etag != null && !etag.trim().isEmpty()) {
+            headers.put("If-None-Match", etag.trim());
+        }
+        return headers;
+    }
+
+    /** ETag guardado junto al documento {@code <name>}, o null si no hay. */
+    private String storedEtag(String name) {
+        if (cacheDir == null) return null;
+        File file = new File(cacheDir, name + ".etag");
+        if (!file.isFile() || file.length() <= 0L || file.length() > 8192L) return null;
+        try {
+            String value = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
+                    .trim();
+            return value.isEmpty() ? null : value;
+        } catch (IOException | RuntimeException unreadable) {
+            return null;
+        }
+    }
+
+    /**
+     * Guarda documento y su ETag juntos; sin ETag se borra el anterior para que no
+     * valide un documento distinto en la próxima revisión.
+     */
+    private void store(String name, String document, String etag) {
+        if (!writeAtomically(name, document)) return;
+        String value = etag == null ? "" : etag.trim();
+        if (!value.isEmpty()) {
+            writeAtomically(name + ".etag", value);
+        } else if (cacheDir != null) {
+            try {
+                Files.deleteIfExists(new File(cacheDir, name + ".etag").toPath());
+            } catch (IOException | RuntimeException ignored) {
+                // Queda el ETag viejo: a lo sumo se vuelve a bajar el documento.
+            }
+        }
     }
 
     /** Escritura atómica: un corte de luz no deja un archivo a medias. */
-    private void store(String name, String document) {
-        if (cacheDir == null || document == null) return;
+    private boolean writeAtomically(String name, String document) {
+        if (cacheDir == null || document == null) return false;
         try {
-            if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) return;
+            if (!cacheDir.isDirectory() && !cacheDir.mkdirs()) return false;
             File temporary = new File(cacheDir, name + ".tmp");
             try (FileOutputStream output = new FileOutputStream(temporary)) {
                 output.write(document.getBytes(StandardCharsets.UTF_8));
                 output.getFD().sync();
             }
             File target = new File(cacheDir, name);
-            if (!temporary.renameTo(target)) {
-                Files.deleteIfExists(target.toPath());
-                if (!temporary.renameTo(target)) Files.deleteIfExists(temporary.toPath());
-            }
+            if (temporary.renameTo(target)) return true;
+            Files.deleteIfExists(target.toPath());
+            if (temporary.renameTo(target)) return true;
+            Files.deleteIfExists(temporary.toPath());
+            return false;
         } catch (IOException | RuntimeException ignored) {
             // Sin caché la app funciona como antes: espera la red.
+            return false;
+        }
+    }
+
+    private static final class Download {
+        private final String document;
+        private final String etag;
+        private final boolean notModified;
+
+        Download(String document, String etag, boolean notModified) {
+            this.document = document;
+            this.etag = etag;
+            this.notModified = notModified;
         }
     }
 }
