@@ -812,6 +812,23 @@ abstract class MainPlayback extends MainState {
             }
             return;
         }
+        // Apertura perdida: el canal quedó «Preparando reproducción…» sin resolución,
+        // sin fuente y sin MediaItem (p. ej. si la apertura en espera se descartó al
+        // volver de otra app). Ninguna otra rama del vigía lo rescata.
+        if (ResolutionWatchdog.isLostOpen(
+                playbackHasStarted,
+                pendingOpenChannel != null,
+                currentPlaybackSource != null,
+                player.getCurrentMediaItem() != null,
+                waitingForNetwork,
+                playbackLoadingSinceElapsedRealtime,
+                nowMs,
+                LOST_OPEN_TIMEOUT_MS)) {
+            Log.i(PLAYBACK_HEALTH_TAG, "apertura perdida loadingMs="
+                    + (nowMs - playbackLoadingSinceElapsedRealtime));
+            restartCurrentPlaybackAfterFocusLoss();
+            return;
+        }
         updateResourceWarnings(state);
         if (waitingWithoutFrames) {
             if (playbackLoadingSinceElapsedRealtime < 0L) {
@@ -2253,6 +2270,11 @@ abstract class MainPlayback extends MainState {
             playbackRecoveryFailed = false;
             playbackAutoRecoveryInFlight = false;
             requestFullPlaybackRecovery("reanudación tras error", true, true);
+            return;
+        }
+        if (pendingOpenChannel != null) {
+            // La apertura está en espera y se ejecuta en el siguiente cuadro: no
+            // disparar la recuperación ni reiniciar el canal (volver de otra app).
             return;
         }
         if (playbackResolutionTask != null) {

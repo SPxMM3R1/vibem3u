@@ -26,6 +26,38 @@ public final class ResolutionWatchdogTest {
     }
 
     @Test
+    public void detectsLostOpenOnlyAfterTheTimeout() {
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, false, false, false, false, 1_000L, 10_999L, 10_000L));
+        assertTrue(ResolutionWatchdog.isLostOpen(
+                false, false, false, false, false, 1_000L, 11_000L, 10_000L));
+    }
+
+    @Test
+    public void lostOpenRequiresNoStartNoPendingNoSourceNoMediaItemAndNoNetworkWait() {
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                true, false, false, false, false, 1_000L, 60_000L, 10_000L));
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, true, false, false, false, 1_000L, 60_000L, 10_000L));
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, false, true, false, false, 1_000L, 60_000L, 10_000L));
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, false, false, true, false, 1_000L, 60_000L, 10_000L));
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, false, false, false, true, 1_000L, 60_000L, 10_000L));
+    }
+
+    @Test
+    public void lostOpenIgnoresUnsetOrBackwardsClocks() {
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, false, false, false, false, -1L, 60_000L, 10_000L));
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, false, false, false, false, 60_000L, 59_999L, 10_000L));
+        assertFalse(ResolutionWatchdog.isLostOpen(
+                false, false, false, false, false, 1_000L, 60_000L, 0L));
+    }
+
+    @Test
     public void evictDecisionIgnoresUnsetOrBackwardsClocks() {
         assertFalse(ResolutionWatchdog.shouldEvictAfterBackground(-1L, 60_000L, 30_000L));
         assertFalse(ResolutionWatchdog.shouldEvictAfterBackground(60_000L, 59_999L, 30_000L));
