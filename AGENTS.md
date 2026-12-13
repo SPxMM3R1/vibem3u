@@ -60,6 +60,8 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - Autoridad de canales: `data/app-layout.json` de Lista M3U (layout sin filas borradas); si falla,
   `channel-editor-layout.json`. La primera lista se muestra solo con el catálogo aplicado.
   Límites: 8 MiB y 25.000 filas. No usar `String.matches` ni crear `Matcher` por texto al leerlo.
+- Catálogo y JSON publicados se revisan en cada `onStart` y cada 30 min, con `If-None-Match`
+  (ETag en `<archivo>.etag`): un 304 no baja nada y un documento igual no rearma la lista.
 - Solo hay Lista 1 y Lista 2, cada una con dirección e interruptor; la Lista 2 viene precargada y
   apagada. La app solo recuerda canales de Lista 1 y pide primero su EPG.
 - Respaldos: `backupTvVoo`, `preferredM3u` y `backupm3u` (≤16) en el layout; `backups.json` hasta
