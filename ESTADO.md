@@ -25,10 +25,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- RWND en vivo: el tema empieza y termina a su hora real (playlist VOD del video, `gc/index.m3u8`),
-  nombre oficial «Artista – Tema» de iTunes solo con coincidencia exacta (si no, el del slug),
-  corrido según el atraso de lo que se ve; se muestra al tiro y se corrige al llegar la duración;
-  «Después» del OSD igual que la Guía. Verificado en el emulador (2026-12-13).
+- RWND: hora real del tema (VOD), nombre de iTunes si calza exacto, «Después» como la Guía.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
