@@ -6,7 +6,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 ## Versión publicada
 
 - **0.7.01** (319): vuelta a dos dígitos; SVG de familia medidos igual que el PNG (#127) y RWND en vivo en OSD y Guía (#86).
-- **0.7.9** (`versionCode` 318): puente; el actualizador acepta 0.7.01+ (vuelta a dos dígitos).
+- **0.7.9** (318): puente hacia 0.7.01.
 - **0.7.8** (317): Highfly con el ID del `resolver_catalog.json` actualizado; migra el link
   viejo y recupera Sky/TNT gratis.
 - **0.7.7** (316): techo de hilos, todo el HTTP por OkHttp con topes totales, informes de
@@ -21,6 +21,11 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   Roboto 3 en toda la app (`@font/roboto`, `AppFonts`), nunca `sans-serif*`; cierres (#110)
   saneados, con envío a GitHub ~20 s tras el primer canal si la TV está vinculada y sin
   repetir firma en 7 días.
+
+## En `main` sin publicar (próxima: 0.7.02)
+
+- Volver de otra app no lanza la recuperación; vigía «apertura perdida» a los 10 s (#137).
+- Catálogo revisado en cada `onStart`, bajado solo si cambió (ETag/304, #139); raw cachea 5 min.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -57,8 +62,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - RWND en vivo (#86, 0.7.01): tema real desde el slug en OSD y fila de la Guía mientras
   suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
   vuelve el `Live`. Verificar en TV/emulador.
-- Volver de otra app ya no lanza la recuperación ni salta al respaldo; vigía de apertura perdida a los 10 s.
-- El catálogo se revisa cada vez que la app vuelve a primer plano y solo se descarga si cambió (ETag/304).
+- Lo de «En `main` sin publicar».
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
