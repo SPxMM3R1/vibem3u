@@ -32,8 +32,9 @@ import okhttp3.Response;
  * <p>Anotar corre en un hilo propio (nunca en el de la UI). Subir: una vez por proceso, unos
  * minutos después del primer canal abierto y solo si la TV está vinculada a GitHub (mismo OAuth
  * y renovación que la papelera y los informes de cierre). Cada día cerrado va como un archivo a
- * {@code data/tv-reports/} de Lista M3U; el workflow «Informes de señales de la TV» lo suma a
- * {@code backups.json} y lo borra.</p>
+ * {@code data/tv-reports/} de Lista M3U, cifrado ({@link TvReportCrypto}: el repo es público) y
+ * con nombre al azar, sin fecha; el workflow «Informes de señales de la TV» lo descifra, lo suma al
+ * resumen cifrado y lo borra.</p>
  */
 final class SignalReportSender {
     static final String LOG_TAG = "VibeM3U-Senales";
@@ -111,7 +112,8 @@ final class SignalReportSender {
                         document = SignalReports.uploadDocument(
                                 new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8),
                                 BuildConfig.VERSION_NAME);
-                    } catch (IOException | JSONException unreadable) {
+                        if (document != null) document = TvReportCrypto.encrypt(document);
+                    } catch (IOException | JSONException | java.security.GeneralSecurityException unreadable) {
                         file.delete();
                         continue;
                     }
@@ -120,7 +122,8 @@ final class SignalReportSender {
                         continue;
                     }
                     String day = file.getName().substring(0, 10);
-                    String name = fileName(day, new SecureRandom().nextInt(1 << 24));
+                    String name = fileName(new SecureRandom());
+                    String encrypted = document;
                     try {
                         credentials = github.requestWithRenewal(credentials, rotated -> {
                             try {
@@ -128,7 +131,7 @@ final class SignalReportSender {
                             } catch (java.security.GeneralSecurityException saveError) {
                                 throw new IOException("No se pudo guardar la renovación de GitHub.", saveError);
                             }
-                        }, token -> upload(client, CONTENTS_URL + name, token, day, document));
+                        }, token -> upload(client, CONTENTS_URL + name, token, encrypted));
                     } catch (GitHubChannelTrash.ReauthorizationRequiredException reauthorize) {
                         store.clear();
                         return;
@@ -145,17 +148,21 @@ final class SignalReportSender {
         }
     }
 
-    /** {@code 2026-12-13-a1b2c3.json}: el día y un sufijo para que dos TV no choquen. */
-    static String fileName(String day, int random) {
-        return day + "-" + String.format(java.util.Locale.ROOT, "%06x", random & 0xFFFFFF) + ".json";
+    /** Nombre al azar (sin fecha: el día va dentro del informe cifrado). */
+    static String fileName(SecureRandom random) {
+        byte[] bytes = new byte[12];
+        random.nextBytes(bytes);
+        StringBuilder name = new StringBuilder();
+        for (byte value : bytes) name.append(String.format(java.util.Locale.ROOT, "%02x", value & 0xFF));
+        return name.append(".json").toString();
     }
 
-    static void upload(OkHttpClient client, String url, String token, String day, String document)
+    static void upload(OkHttpClient client, String url, String token, String document)
             throws IOException {
         JSONObject body;
         try {
             body = new JSONObject()
-                    .put("message", "Informe de señales de la TV: " + day)
+                    .put("message", "Informe de la TV")
                     .put("content", Base64.getEncoder().encodeToString(document.getBytes(StandardCharsets.UTF_8)))
                     .put("branch", "main");
         } catch (JSONException error) {
