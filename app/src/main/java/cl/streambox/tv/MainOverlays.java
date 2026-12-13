@@ -581,6 +581,16 @@ abstract class MainOverlays extends MainPlayback {
         if (RewindNowPlaying.isRewind(channel)) {
             // El siguiente observado en vivo reemplaza al Live de la EPG en «DESPUÉS» (#86).
             next = RewindNowPlaying.findNextAfter(rewindProgrammes, current.getStopMillis());
+            if (next == null && RewindNowPlaying.findCurrent(rewindProgrammes,
+                    current.getStartMillis()) == current) {
+                // Sin el tema que sigue, el «Live» de la EPG desde que termina este (como la
+                // Guía, que recorta ese bloque al final del tema).
+                EpgProgramme live = epgData.findCurrent(channel.getTvgId(), current.getStopMillis());
+                if (live != null && live.getStopMillis() > current.getStopMillis()) {
+                    next = new EpgProgramme(live.getChannelId(), live.getTitle(),
+                            current.getStopMillis(), live.getStopMillis(), live.getDescription());
+                }
+            }
         }
         if (next == null) {
             for (EpgProgramme candidate : epgData.findUpcoming(channel.getTvgId(),

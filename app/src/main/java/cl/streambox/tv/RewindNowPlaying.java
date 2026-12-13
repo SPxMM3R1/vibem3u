@@ -8,9 +8,18 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.text.Normalizer;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /**
  * Tema en vivo de RWND (`RewindTV.cl@SD`, #86): parser puro de su media playlist pública.
@@ -29,6 +38,52 @@ import java.util.Locale;
  */
 final class RewindNowPlaying {
     private RewindNowPlaying() {}
+
+    /**
+     * Lo que se sabe de un video aparte de la playlist en vivo (0.7.03): la duración de cada
+     * segmento según su playlist VOD pública ({@code .../videos/<slug>/gc/index.m3u8}, sin token) y
+     * el nombre oficial «Artista – Tema» de la búsqueda pública de iTunes. Con la duración, el tema
+     * empieza y termina a su hora real (no donde termina lo ya descargado).
+     */
+    static final class Video {
+        /** Duración de cada segmento del VOD, en orden; null si no se pudo leer. */
+        final long[] segmentDurationsMs;
+        /** «Artista – Tema» oficial; vacío si no hubo coincidencia exacta; null si no se consultó. */
+        final String title;
+
+        Video(long[] segmentDurationsMs, String title) {
+            this.segmentDurationsMs = segmentDurationsMs;
+            this.title = title;
+        }
+
+        long totalMs() {
+            if (segmentDurationsMs == null) return -1L;
+            long total = 0L;
+            for (long value : segmentDurationsMs) total += value;
+            return total;
+        }
+
+        /** Desde el inicio del video hasta el segmento {@code index}; -1 si no se conoce. */
+        long offsetMs(int index) {
+            if (segmentDurationsMs == null || index < 0 || index > segmentDurationsMs.length) return -1L;
+            long offset = 0L;
+            for (int i = 0; i < index; i++) offset += segmentDurationsMs[i];
+            return offset;
+        }
+    }
+
+    /** Consulta de datos por video (la app la llena en segundo plano; null = solo la playlist). */
+    interface VideoLookup {
+        Video find(String slug);
+    }
+
+    /** Búsqueda pública de iTunes (tienda de Chile) para el nombre oficial del tema. */
+    static final String ITUNES_SEARCH_URL = "https://itunes.apple.com/search?entity=song&limit=25&country=CL&term=";
+
+    private static final Pattern SEGMENT_INDEX = Pattern.compile("seg_(\\d{1,7})\\.ts$");
+    /** Palabras que unen artistas («Pete Yorn & Scarlett Johansson», «feat.», «y»…). */
+    private static final java.util.Set<String> ARTIST_JOINERS = new java.util.HashSet<>(
+            java.util.Arrays.asList("and", "y", "feat", "ft", "featuring", "x", "con", "with", "vs"));
 
     /** Identidad estable del canal (tvg-id publicado). */
     static final String CHANNEL_ID = "RewindTV.cl@SD";
@@ -75,6 +130,7 @@ final class RewindNowPlaying {
         final String slug;
         final String title;
         final long startMs;
+        long totalMs = -1L;
         long lastSegmentStartMs;
         long lastSegmentDurationMs;
 
@@ -100,6 +156,16 @@ final class RewindNowPlaying {
      * cierran). Lista vacía si la playlist no trae segmentos aprovechables.
      */
     static List<EpgProgramme> parse(String playlist) {
+        return parse(playlist, null);
+    }
+
+    /**
+     * Como {@link #parse(String)}, con datos por video: el nombre oficial reemplaza al del slug y,
+     * con la duración del VOD, cada tema empieza y termina a su hora real (el inicio se calcula con
+     * el número del primer segmento visto; el último tema llega hasta su final aunque la ventana
+     * en vivo todavía no lo traiga entero).
+     */
+    static List<EpgProgramme> parse(String playlist, VideoLookup lookup) {
         if (playlist == null || playlist.isEmpty()) return Collections.emptyList();
         List<Segment> segments = new ArrayList<>();
         long targetDurationMs = -1L;
@@ -165,7 +231,14 @@ final class RewindNowPlaying {
             if (slug == null) continue;
             BlockDraft current = drafts.isEmpty() ? null : drafts.get(drafts.size() - 1);
             if (current == null || !current.slug.equals(slug)) {
-                current = new BlockDraft(slug, titleFromSlug(slug), segment.startMs);
+                Video video = lookup == null ? null : lookup.find(slug);
+                String title = video != null && !AppStrings.isBlank(video.title)
+                        ? video.title : titleFromSlug(slug);
+                long startMs = segment.startMs;
+                long offsetMs = video == null ? -1L : video.offsetMs(segmentIndex(segment.uri));
+                if (offsetMs > 0L) startMs = segment.startMs - offsetMs;
+                current = new BlockDraft(slug, title, startMs);
+                current.totalMs = video == null ? -1L : video.totalMs();
                 drafts.add(current);
             }
             current.lastSegmentStartMs = segment.startMs;
@@ -183,6 +256,10 @@ final class RewindNowPlaying {
                 stopMs = windowEndMs;
             } else {
                 stopMs = draft.lastSegmentStartMs + Math.max(0L, draft.lastSegmentDurationMs);
+            }
+            // Con la duración real, el último tema termina en su final (no en lo ya descargado).
+            if (index + 1 == drafts.size() && draft.totalMs > 0L) {
+                stopMs = Math.max(stopMs, draft.startMs + draft.totalMs);
             }
             if (stopMs <= draft.startMs || AppStrings.isBlank(draft.title)) continue;
             programmes.add(new EpgProgramme(CHANNEL_ID, draft.title, draft.startMs, stopMs));
@@ -216,6 +293,186 @@ final class RewindNowPlaying {
         int slash = rest.indexOf('/');
         String slug = slash >= 0 ? rest.substring(0, slash) : rest;
         return slug.isEmpty() ? null : slug;
+    }
+
+    /**
+     * Cuánto va atrasado lo que se ve respecto de los horarios de la playlist: lo que la
+     * ventana todavía no alcanza ({@code ahora − fin de la ventana}) más lo que el reproductor se
+     * queda atrás del borde en vivo (tres segmentos, como ExoPlayer por defecto). Con ese corrimiento
+     * el tema cambia en el OSD y la Guía cuando cambia en pantalla, y una cortina entre temas no
+     * deja el OSD en «Live». 0 si la playlist no trae horarios.
+     */
+    static long viewerDelayMs(String playlist, long nowMs) {
+        if (playlist == null) return 0L;
+        long targetMs = 6_000L;
+        long cursor = -1L;
+        long pending = -1L;
+        long edge = -1L;
+        for (String line : playlist.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith(TARGET_DURATION_PREFIX)) {
+                long parsed = parseTargetDurationMs(trimmed.substring(TARGET_DURATION_PREFIX.length()));
+                if (parsed > 0L) targetMs = parsed;
+            } else if (trimmed.startsWith(PROGRAM_DATE_TIME_PREFIX)) {
+                long pdt = parseProgramDateTime(trimmed.substring(PROGRAM_DATE_TIME_PREFIX.length()));
+                if (pdt >= 0L) cursor = pdt;
+            } else if (trimmed.startsWith(EXTINF_PREFIX)) {
+                pending = parseExtinfMs(trimmed.substring(EXTINF_PREFIX.length()));
+            } else if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                if (cursor >= 0L) {
+                    cursor += pending > 0L ? pending : targetMs;
+                    edge = cursor;
+                }
+                pending = -1L;
+            }
+        }
+        if (edge < 0L) return 0L;
+        long behindEdge = Math.max(0L, nowMs - edge);
+        // Tope razonable: un reloj de la TV muy corrido no debe mover los temas horas.
+        return Math.min(behindEdge + 3L * targetMs, 5L * 60_000L);
+    }
+
+    /** Los mismos bloques corridos {@code delayMs} (lo que tarda en verse lo de la playlist). */
+    static List<EpgProgramme> shifted(List<EpgProgramme> programmes, long delayMs) {
+        if (programmes == null || programmes.isEmpty() || delayMs == 0L) {
+            return programmes == null ? Collections.emptyList() : programmes;
+        }
+        List<EpgProgramme> result = new ArrayList<>(programmes.size());
+        for (EpgProgramme programme : programmes) {
+            result.add(new EpgProgramme(programme.getChannelId(), programme.getTitle(),
+                    programme.getStartMillis() + delayMs, programme.getStopMillis() + delayMs,
+                    programme.getDescription()));
+        }
+        return Collections.unmodifiableList(result);
+    }
+
+    /** Número del segmento ({@code seg_00017.ts} → 17); -1 si la URI no lo trae. */
+    static int segmentIndex(String uri) {
+        if (uri == null) return -1;
+        String value = uri;
+        int query = value.indexOf('?');
+        if (query >= 0) value = value.substring(0, query);
+        Matcher matcher = SEGMENT_INDEX.matcher(value);
+        if (!matcher.find()) return -1;
+        try {
+            return Integer.parseInt(matcher.group(1));
+        } catch (NumberFormatException invalid) {
+            return -1;
+        }
+    }
+
+    /**
+     * Playlist VOD de cada tema de la ventana, en orden de aparición: la carpeta del primer
+     * segmento visto + {@code index.m3u8} (la misma que sirve esos segmentos, sin token).
+     */
+    static Map<String, String> vodPlaylistUrls(String playlist) {
+        Map<String, String> result = new LinkedHashMap<>();
+        if (playlist == null) return result;
+        for (String line : playlist.split("\n")) {
+            String uri = line.trim();
+            if (uri.isEmpty() || uri.startsWith("#")) continue;
+            String slug = slugFromUri(uri);
+            if (slug == null || result.containsKey(slug)) continue;
+            int query = uri.indexOf('?');
+            String path = query >= 0 ? uri.substring(0, query) : uri;
+            int slash = path.lastIndexOf('/');
+            if (slash <= 0 || !path.startsWith("https://")) continue;
+            result.put(slug, path.substring(0, slash + 1) + "index.m3u8");
+        }
+        return result;
+    }
+
+    /** Duración de cada segmento de una playlist VOD completa; null si no lo es. */
+    static long[] parseVodSegmentDurations(String vod) {
+        if (vod == null || !vod.contains("#EXT-X-ENDLIST")) return null;
+        List<Long> durations = new ArrayList<>();
+        long pending = -1L;
+        for (String line : vod.split("\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith(EXTINF_PREFIX)) {
+                pending = parseExtinfMs(trimmed.substring(EXTINF_PREFIX.length()));
+            } else if (!trimmed.isEmpty() && !trimmed.startsWith("#")) {
+                if (pending <= 0L) return null;
+                durations.add(pending);
+                pending = -1L;
+            }
+        }
+        if (durations.isEmpty()) return null;
+        long[] result = new long[durations.size()];
+        for (int i = 0; i < result.length; i++) result[i] = durations.get(i);
+        return result;
+    }
+
+    /** Palabras del slug para buscar en iTunes («bandalos+chinos+sin+senal»). */
+    static String itunesTerm(String slug) {
+        return String.join("+", words(slug));
+    }
+
+    /**
+     * «Artista – Tema» del resultado de iTunes que calza exacto con el slug: el tema debe ser el
+     * final del slug, palabra por palabra, y el artista el resto (en cualquier orden, sin «&», «y»,
+     * «feat»…). Sin coincidencia exacta, vacío: se queda el nombre del slug, nunca uno parecido.
+     */
+    static String titleFromItunesJson(String slug, String json) {
+        if (slug == null || json == null) return "";
+        List<String> slugWords = words(slug);
+        if (slugWords.size() < 2) return "";
+        JSONArray results;
+        try {
+            results = new JSONObject(json).optJSONArray("results");
+        } catch (JSONException invalid) {
+            return "";
+        }
+        if (results == null) return "";
+        String fallback = "";
+        for (int index = 0; index < results.length(); index++) {
+            JSONObject result = results.optJSONObject(index);
+            if (result == null) continue;
+            String artist = result.optString("artistName", "").trim();
+            String track = result.optString("trackName", "").trim();
+            if (artist.isEmpty() || track.isEmpty()) continue;
+            List<String> trackWords = words(track);
+            int artistCount = slugWords.size() - trackWords.size();
+            if (trackWords.isEmpty() || artistCount <= 0
+                    || !slugWords.subList(artistCount, slugWords.size()).equals(trackWords)) {
+                continue;
+            }
+            List<String> slugArtist = withoutJoiners(slugWords.subList(0, artistCount));
+            List<String> artistWords = withoutJoiners(words(artist));
+            if (!sameWords(slugArtist, artistWords)) continue;
+            String title = artist + " – " + track;
+            // Mismo orden de artistas que el slug: ese es el nombre del video.
+            if (slugArtist.equals(artistWords)) return title;
+            if (fallback.isEmpty()) fallback = title;
+        }
+        return fallback;
+    }
+
+    /** Palabras en minúsculas y sin tildes; cualquier otro signo separa. */
+    static List<String> words(String value) {
+        List<String> result = new ArrayList<>();
+        if (value == null) return result;
+        String ascii = Normalizer.normalize(value, Normalizer.Form.NFKD)
+                .replaceAll("\\p{M}+", "").toLowerCase(Locale.ROOT);
+        for (String word : ascii.split("[^a-z0-9]+")) {
+            if (!word.isEmpty()) result.add(word);
+        }
+        return result;
+    }
+
+    private static List<String> withoutJoiners(List<String> words) {
+        List<String> result = new ArrayList<>();
+        for (String word : words) if (!ARTIST_JOINERS.contains(word)) result.add(word);
+        return result;
+    }
+
+    private static boolean sameWords(List<String> first, List<String> second) {
+        if (first.size() != second.size() || first.isEmpty()) return false;
+        List<String> a = new ArrayList<>(first);
+        List<String> b = new ArrayList<>(second);
+        Collections.sort(a);
+        Collections.sort(b);
+        return a.equals(b);
     }
 
     /** Título compuesto y capitalizado desde el slug, sin separar artista de tema. */
