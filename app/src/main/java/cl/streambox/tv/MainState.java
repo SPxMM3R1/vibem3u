@@ -269,7 +269,6 @@ abstract class MainState extends Activity {
     /** Documento del catálogo ya aplicado; "" mientras no se aplica ninguno. */
     String appliedCatalogDocument = "";
     static final long CATALOG_REFRESH_INTERVAL_MS = 30L * 60L * 1000L;
-    static final long CATALOG_REFRESH_ON_START_MS = 15L * 60L * 1000L;
     /** La app queda abierta días: el catálogo y los enlaces se renuevan cada 30 min. */
     final Runnable catalogRefreshTicker = new Runnable() {
         @Override public void run() {

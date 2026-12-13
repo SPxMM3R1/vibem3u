@@ -58,6 +58,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
   vuelve el `Live`. Verificar en TV/emulador.
 - Volver de otra app ya no lanza la recuperación ni salta al respaldo; vigía de apertura perdida a los 10 s.
+- El catálogo se revisa cada vez que la app vuelve a primer plano y solo se descarga si cambió (ETag/304).
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
