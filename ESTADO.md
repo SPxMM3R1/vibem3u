@@ -5,6 +5,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
+- **0.7.02** (320): volver de otra app no lanza la recuperación y hay vigía de «apertura perdida» a los 10 s (#137); catálogo revisado en cada `onStart` y bajado solo si cambió (ETag/304, #139).
 - **0.7.01** (319): vuelta a dos dígitos; SVG de familia medidos igual que el PNG (#127) y RWND en vivo en OSD y Guía (#86).
 - **0.7.9** (318): puente hacia 0.7.01.
 - **0.7.8** (317): Highfly con el ID del `resolver_catalog.json` actualizado; migra el link
@@ -22,10 +23,9 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   saneados, con envío a GitHub ~20 s tras el primer canal si la TV está vinculada y sin
   repetir firma en 7 días.
 
-## En `main` sin publicar (próxima: 0.7.02)
+## En `main` sin publicar
 
-- Volver de otra app no lanza la recuperación; vigía «apertura perdida» a los 10 s (#137).
-- Catálogo revisado en cada `onStart`, bajado solo si cambió (ETag/304, #139); raw cachea 5 min.
+- Nada.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -62,7 +62,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - RWND en vivo (#86, 0.7.01): tema real desde el slug en OSD y fila de la Guía mientras
   suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
   vuelve el `Live`. Verificar en TV/emulador.
-- Lo de «En `main` sin publicar».
+- Volver de otra app sin recuperación (#137) y catálogo por ETag (#139) en la TV (0.7.02).
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
