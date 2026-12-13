@@ -119,6 +119,8 @@ public final class MainActivity extends MainSelector {
         new TvVooSourceHistory(this);
         // Ids live2 e índice reducido de Vavoo en disco (públicos; sin URL firmadas ni tokens).
         VavooLive2Store.install(new VavooLive2Store(getFilesDir()));
+        signalReports = new SignalReports(getFilesDir());
+        startupMetrics.setFinishedListener(sample -> SignalReportSender.record(signalReports, sample));
         // Deja disponible el token Premium cifrado para el resolutor de Highfly.
         HighflyPremiumCredentialStore.getInstance(this);
         reloadResolverRegistry();

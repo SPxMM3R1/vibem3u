@@ -344,6 +344,7 @@ abstract class MainPlayback extends MainState {
             // Informes de cierre (#110): el envío se programa una sola vez por proceso, ~20 s
             // después del primer canal abierto, y corre en un hilo de fondo.
             CrashReportSender.schedule(this);
+            SignalReportSender.schedule(this, signalReports);
         }
         playbackHasStarted = true;
     }
