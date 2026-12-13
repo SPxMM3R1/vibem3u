@@ -17,6 +17,29 @@ final class ResolutionWatchdog {
     }
 
     /**
+     * Verdadero cuando un canal lleva al menos {@code timeoutMs} cargando sin que la
+     * apertura haya quedado en curso: el canal no empezó, no hay apertura en espera,
+     * ni fuente, ni MediaItem, ni espera de red. Es el estado al que se llega si la
+     * apertura en espera de {@code playChannel} se descarta al volver de otra app.
+     */
+    static boolean isLostOpen(
+            boolean playbackHasStarted,
+            boolean hasPendingOpen,
+            boolean hasCurrentSource,
+            boolean hasCurrentMediaItem,
+            boolean waitingForNetwork,
+            long loadingSinceElapsedRealtime,
+            long nowElapsedRealtime,
+            long timeoutMs) {
+        return !playbackHasStarted
+                && !hasPendingOpen
+                && !hasCurrentSource
+                && !hasCurrentMediaItem
+                && !waitingForNetwork
+                && isHung(loadingSinceElapsedRealtime, nowElapsedRealtime, timeoutMs);
+    }
+
+    /**
      * Verdadero cuando la app estuvo en segundo plano al menos {@code thresholdMs}: al volver
      * conviene descartar las conexiones ociosas del pool compartido (issue #107).
      */

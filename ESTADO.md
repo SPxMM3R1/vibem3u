@@ -57,6 +57,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - RWND en vivo (#86, 0.7.01): tema real desde el slug en OSD y fila de la Guía mientras
   suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
   vuelve el `Live`. Verificar en TV/emulador.
+- Volver de otra app ya no lanza la recuperación ni salta al respaldo; vigía de apertura perdida a los 10 s.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 

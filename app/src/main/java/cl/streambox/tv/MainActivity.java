@@ -824,7 +824,7 @@ public final class MainActivity extends MainSelector {
             // An in-flight resolver checks the original Channel object in
             // isCurrentPlayback(); replacing it here would make its result
             // stale even though the channel identity is unchanged.
-            if (!resolutionInFlightForChannel) playbackChannel = selectedChannel;
+            if (!resolutionInFlightForChannel && pendingOpenChannel == null) playbackChannel = selectedChannel;
             int displayNumber = publishedPlaybackCatalog.numberFor(
                     selectedChannel,
                     channelIndex + 1
