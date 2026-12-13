@@ -108,8 +108,34 @@ public final class SignalReportsTest {
 
     @Test
     public void namesAndDaysAreStable() {
-        assertEquals("2026-12-13-00abcd.json", SignalReportSender.fileName("2026-12-13", 0xabcd));
+        assertTrue(SignalReportSender.fileName(new java.security.SecureRandom()).matches("[0-9a-f]{24}\\.json"));
         assertEquals("2026-12-13", SignalReports.day(1_797_200_000_000L, TimeZone.getTimeZone("America/Santiago")));
         assertEquals(3, SignalReports.daysBetween("2026-12-10", "2026-12-13"));
+    }
+
+    @Test
+    public void reportIsEncryptedWithTheListKey() throws Exception {
+        java.security.KeyPairGenerator generator = java.security.KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        java.security.KeyPair pair = generator.generateKeyPair();
+        String encrypted = TvReportCrypto.encrypt("{\"senales\":{\"" + URL + "\":1}}", pair.getPublic());
+        JSONObject document = new JSONObject(encrypted);
+        assertEquals("RSA-OAEP-256+A256GCM", document.getString("alg"));
+        assertFalse(encrypted.contains("181.78.8.199"));
+        javax.crypto.Cipher rsa = javax.crypto.Cipher.getInstance("RSA/ECB/OAEPPadding");
+        rsa.init(javax.crypto.Cipher.DECRYPT_MODE, pair.getPrivate(), TvReportCrypto.oaep());
+        byte[] key = rsa.doFinal(java.util.Base64.getDecoder().decode(document.getString("key")));
+        javax.crypto.Cipher aes = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        aes.init(javax.crypto.Cipher.DECRYPT_MODE, new javax.crypto.spec.SecretKeySpec(key, "AES"),
+                new javax.crypto.spec.GCMParameterSpec(128, java.util.Base64.getDecoder().decode(document.getString("iv"))));
+        String plain = new String(aes.doFinal(java.util.Base64.getDecoder().decode(document.getString("data"))),
+                StandardCharsets.UTF_8);
+        assertTrue(plain.contains(URL));
+        // La llave de la app es la RSA 3072 de Lista M3U.
+        assertEquals(3072, ((java.security.interfaces.RSAPublicKey) TvReportCrypto.publicKey(TvReportCrypto.PUBLIC_KEY))
+                .getModulus().bitLength());
+        // Muestra para comprobar con Python que Lista M3U la descifra.
+        java.nio.file.Files.write(new File(System.getProperty("java.io.tmpdir"), "vibem3u-tv-report-sample.json").toPath(),
+                TvReportCrypto.encrypt("{\"fecha\":\"2026-12-13\",\"senales\":{}}").getBytes(StandardCharsets.UTF_8));
     }
 }

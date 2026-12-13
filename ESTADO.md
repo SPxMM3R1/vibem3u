@@ -25,7 +25,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- Informe de la TV (`SignalReports`): abre/falla/ms/cortes por día y URL pública; sube a
+- Informe de la TV (`SignalReports`), cifrado (`TvReportCrypto`): abre/falla/ms por URL; sube a
   `lista-m3u/data/tv-reports/` si la TV está vinculada.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
