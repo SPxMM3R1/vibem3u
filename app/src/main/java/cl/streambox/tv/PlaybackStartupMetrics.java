@@ -5,9 +5,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
-/** Bounded, process-only opening measurements. No channel names, URLs, or credentials. */
+/**
+ * Bounded, process-only opening measurements. The logs carry no channel names, URLs or
+ * credentials; the source URL of each attempt only goes to {@link SignalReports} (0.7.04, the
+ * TV's daily signal report), which keeps public URLs without tokens.
+ */
 final class PlaybackStartupMetrics {
     enum Reason { CHANNEL, RETRY, REFRESH, FALLBACK }
     private static final int MAX_HISTORY = 128;
@@ -15,6 +20,7 @@ final class PlaybackStartupMetrics {
     private final ArrayDeque<Sample> history = new ArrayDeque<>();
     private long sequence;
     private Attempt active;
+    private volatile Consumer<Sample> finishedListener;
 
     PlaybackStartupMetrics() { this(System::nanoTime); }
     PlaybackStartupMetrics(LongSupplier nanoTime) { this.nanoTime = nanoTime; }
@@ -28,6 +34,12 @@ final class PlaybackStartupMetrics {
     }
 
     synchronized long currentId() { return active == null ? -1L : active.id; }
+    /** Called when an attempt ends (zap, retry, close): feeds the TV signal report. */
+    void setFinishedListener(Consumer<Sample> listener) { finishedListener = listener; }
+    /** URL the player opened for this attempt (the first one seen is kept). */
+    synchronized void source(long id, String url) {
+        if (matches(id) && active.sourceUrl == null && url != null) active.sourceUrl = url;
+    }
     synchronized void dequeued(long id) { if (matches(id)) active.dequeued = elapsed(); }
     synchronized void resolved(long id) { if (matches(id)) active.resolved = elapsed(); }
     synchronized void stage(long id, ResolutionStage stage) {
@@ -94,18 +106,28 @@ final class PlaybackStartupMetrics {
     private void finishCurrent() {
         if (active == null) return;
         if ("opening".equals(active.outcome)) active.outcome = "cancelled";
-        history.addLast(sample());
+        Sample finished = sample();
+        history.addLast(finished);
         while (history.size() > MAX_HISTORY) history.removeFirst();
+        Consumer<Sample> listener = finishedListener;
+        if (listener != null) {
+            try {
+                listener.accept(finished);
+            } catch (RuntimeException ignored) {
+                // The report is best effort: it never breaks playback.
+            }
+        }
     }
 
     static final class Sample {
         final long id, queueMs, resolvedMs, manifestMs, segmentMs, firstFrameMs, rebufferMs;
-        final String provider, outcome;
+        final String provider, outcome, sourceUrl;
         final Reason reason;
         final boolean cacheReused;
         final int rebuffers;
         Sample(Attempt value, long rebufferMs) {
             id = value.id; provider = value.provider; reason = value.reason; outcome = value.outcome;
+            sourceUrl = value.sourceUrl;
             queueMs = value.dequeued; resolvedMs = value.resolved; manifestMs = value.manifest;
             segmentMs = value.segment; firstFrameMs = value.firstFrame;
             cacheReused = value.cacheReused; rebuffers = value.rebuffers; this.rebufferMs = rebufferMs;
@@ -127,6 +149,7 @@ final class PlaybackStartupMetrics {
         int rebuffers;
         boolean cacheReused;
         String outcome = "opening";
+        String sourceUrl;
         Attempt(long id, String provider, Reason reason, long started) {
             this.id = id; this.provider = provider; this.reason = reason; this.started = started;
         }

@@ -6,9 +6,8 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 ## Versión publicada
 
 - **0.7.03** (321): RWND con la hora real del tema (VOD) y nombre de iTunes si calza exacto.
-- **0.7.02** (320): volver de otra app no lanza la recuperación y hay vigía de «apertura perdida» a los 10 s (#137); catálogo revisado en cada `onStart` y bajado solo si cambió (ETag/304, #139).
-- **0.7.01** (319): vuelta a dos dígitos; SVG de familia medidos igual que el PNG (#127) y RWND en vivo en OSD y Guía (#86).
-- **0.7.9** (318): puente hacia 0.7.01.
+- **0.7.02** (320): sin recuperación al volver de otra app, vigía de apertura 10 s (#137); catálogo por ETag (#139).
+- **0.7.01** (319): dos dígitos; SVG de familia como PNG (#127); RWND en vivo (#86).
 - **0.7.8** (317): Highfly con el ID del `resolver_catalog.json` actualizado; migra el link
   viejo y recupera Sky/TNT gratis.
 - **0.7.7** (316): techo de hilos, todo el HTTP por OkHttp con topes totales, informes de
@@ -26,7 +25,8 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- Nada.
+- Informe de la TV (`SignalReports`): abre/falla/ms/cortes por día y URL pública; sube a
+  `lista-m3u/data/tv-reports/` si la TV está vinculada.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 

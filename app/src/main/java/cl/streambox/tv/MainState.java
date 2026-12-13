@@ -281,6 +281,8 @@ abstract class MainState extends Activity {
     EpgRepository epgRepository;
     final PlaybackRecoveryEpisode playbackRecoveryEpisode = new PlaybackRecoveryEpisode();
     final PlaybackStartupMetrics startupMetrics = new PlaybackStartupMetrics();
+    /** Informe de señales de la TV (0.7.04): se crea en onCreate. */
+    SignalReports signalReports;
     PlaybackBufferManager playbackBufferManager;
     final ResolverCoordinator resolverCoordinator = new ResolverCoordinator();
     ResolverCatalogRepository resolverCatalogRepository;

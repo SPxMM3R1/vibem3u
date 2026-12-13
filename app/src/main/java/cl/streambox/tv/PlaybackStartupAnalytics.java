@@ -23,7 +23,11 @@ final class PlaybackStartupAnalytics implements AnalyticsListener {
         if (time == null || time.windowIndex < 0 || time.windowIndex >= time.timeline.getWindowCount()) return -1L;
         MediaItem item = time.timeline.getWindow(time.windowIndex, window).mediaItem;
         Object tag = item.localConfiguration == null ? null : item.localConfiguration.tag;
-        return tag instanceof Long ? (Long) tag : -1L;
+        long id = tag instanceof Long ? (Long) tag : -1L;
+        if (id >= 0L && item.localConfiguration.uri != null) {
+            metrics.source(id, item.localConfiguration.uri.toString());
+        }
+        return id;
     }
     @Override public void onLoadCompleted(EventTime time, LoadEventInfo info, MediaLoadData data) {
         if (data.dataType == C.DATA_TYPE_MANIFEST) metrics.manifest(attempt(time));
