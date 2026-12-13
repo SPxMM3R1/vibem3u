@@ -5,6 +5,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
+- **0.7.03** (321): RWND con la hora real del tema (VOD) y nombre de iTunes si calza exacto.
 - **0.7.02** (320): volver de otra app no lanza la recuperación y hay vigía de «apertura perdida» a los 10 s (#137); catálogo revisado en cada `onStart` y bajado solo si cambió (ETag/304, #139).
 - **0.7.01** (319): vuelta a dos dígitos; SVG de familia medidos igual que el PNG (#127) y RWND en vivo en OSD y Guía (#86).
 - **0.7.9** (318): puente hacia 0.7.01.
@@ -25,7 +26,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- RWND: hora real del tema (VOD) y nombre de iTunes si calza exacto.
+- Nada.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
