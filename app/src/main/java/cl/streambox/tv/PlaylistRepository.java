@@ -136,15 +136,33 @@ public final class PlaylistRepository {
         return downloadIfChanged(url).getPlaylist();
     }
 
-    private static Playlist parseAndValidate(byte[] bytes, URI playlistUri) throws IOException {
-        Playlist playlist = M3uParser.parsePlaylist(
-                new String(bytes, StandardCharsets.UTF_8),
-                playlistUri
-        );
-        if (playlist.getChannels().isEmpty()) {
+    static Playlist parseAndValidate(byte[] bytes, URI playlistUri) throws IOException {
+        String content = new String(bytes, StandardCharsets.UTF_8);
+        Playlist playlist = M3uParser.parsePlaylist(content, playlistUri);
+        if (playlist.getChannels().isEmpty() && !isIntentionallyEmpty(content)) {
             throw new IOException("La lista no contiene canales reproducibles.");
         }
         return playlist;
+    }
+
+    /**
+     * Lista publicada vacía a propósito: solo el encabezado {@code #EXTM3U}, sin ninguna
+     * línea {@code #EXTINF}. Reemplaza la caché (así la TV deja de mostrar canales viejos);
+     * cualquier otro contenido sin canales (HTML, texto truncado, {@code #EXTINF} sin URL)
+     * sigue rechazándose en {@link #parseAndValidate}.
+     */
+    private static boolean isIntentionallyEmpty(String content) {
+        int start = 0;
+        while (start < content.length()) {
+            char c = content.charAt(start);
+            if (c != '\uFEFF' && !Character.isWhitespace(c)) break;
+            start++;
+        }
+        if (!content.regionMatches(true, start, "#EXTM3U", 0, 7)) return false;
+        for (String rawLine : content.split("\\r?\\n")) {
+            if (rawLine.trim().regionMatches(true, 0, "#EXTINF", 0, 7)) return false;
+        }
+        return true;
     }
 
     private static URI parseUri(String url) throws IOException {
