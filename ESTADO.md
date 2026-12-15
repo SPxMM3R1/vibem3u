@@ -5,14 +5,11 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
+- **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
 - **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
 - **0.7.02** (320): sin recuperación al volver de otra app, vigía de apertura 10 s (#137); catálogo por ETag (#139).
 - **0.7.01** (319): dos dígitos; SVG de familia como PNG (#127); RWND en vivo (#86).
-- **0.7.8** (317): Highfly con el ID del `resolver_catalog.json` actualizado; migra el link
-  viejo y recupera Sky/TNT gratis.
-- **0.7.7** (316): techo de hilos, todo el HTTP por OkHttp con topes totales, informes de
-  cierre a GitHub (#109–#119).
 - **0.7.6** (315): «Promover a principal» al elegir a mano un respaldo directo (#104;
   `keepOldMain`: el `swap` vence a las 24 h sin fila nueva).
 - Reciente que conviene conocer: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos
