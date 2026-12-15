@@ -307,6 +307,7 @@ abstract class MainState extends Activity {
     final List<Channel> channels = new ArrayList<>();
     ChannelVisibility channelVisibility;
     ChannelPromotions channelPromotions;
+    RemovedBackups removedBackups;
     /** Canales de adultos desbloqueados en esta tele, tal como se aplicó a la lista (0.6.36). */
     boolean adultChannelsUnlocked;
     final Map<Integer, Playlist> playlistsBySource = new LinkedHashMap<>();

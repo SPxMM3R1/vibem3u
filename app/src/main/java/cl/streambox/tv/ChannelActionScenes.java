@@ -125,6 +125,33 @@ final class ChannelActionScenes {
         return dialog;
     }
 
+    /** Respaldo directo elegido a mano: quitar solo ese respaldo; el foco parte en Cancelar. */
+    static Dialog showTrashBackup(Activity activity, String channelName, String backupLabel,
+            String detalle, Runnable onConfirm) {
+        Dialog dialog = SceneDialog.create(activity, R.layout.dialog_scene);
+        ((TextView) dialog.findViewById(R.id.scene_kicker)).setText(R.string.github_link_kicker);
+        ((TextView) dialog.findViewById(R.id.scene_title)).setText(
+                activity.getString(R.string.channel_trash_backup_title, backupLabel, channelName));
+        ((TextView) dialog.findViewById(R.id.scene_message)).setText(
+                AppStrings.isBlank(detalle) ? activity.getString(R.string.channel_trash_backup_detail) : detalle);
+        Button primary = dialog.findViewById(R.id.scene_primary);
+        Button secondary = dialog.findViewById(R.id.scene_secondary);
+        primary.setText(R.string.channel_trash_backup_confirm);
+        secondary.setText(R.string.cancel);
+        // Acción destructiva en rosa (DISENO.md); el foco sigue partiendo en Cancelar.
+        primary.setBackgroundResource(R.drawable.scene_button_danger);
+        primary.setTextColor(activity.getColorStateList(R.color.scene_button_danger_text));
+        primary.setOnClickListener(view -> {
+            dialog.dismiss();
+            onConfirm.run();
+        });
+        secondary.setOnClickListener(view -> dialog.dismiss());
+        dialog.setOnShowListener(ignored -> secondary.requestFocus());
+        dialog.show();
+        SceneDialog.hideSystemBars(dialog);
+        return dialog;
+    }
+
     /** «Cinecanal 38.87.224.19 · 1080p · 3.0 Mbps»; sin medición, solo el nombre y el servidor. */
     static String describeBackup(String name, String host, PublishedDirectBackups.Quality quality) {
         StringBuilder text = new StringBuilder(name == null ? "" : name);

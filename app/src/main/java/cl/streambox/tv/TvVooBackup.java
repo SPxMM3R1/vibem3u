@@ -139,6 +139,31 @@ final class TvVooBackup {
                 channel.getGroup(), attributes);
     }
 
+    /**
+     * El canal sin una dirección de respaldo directo: las que quedan se reenumeran para que cada
+     * {@code x-backup-source-id-N} siga calzando con su línea en {@link #DIRECT_ATTRIBUTE}.
+     */
+    static Channel withoutDirectBackup(Channel channel, URI removed) {
+        if (channel == null || removed == null) return channel;
+        List<URI> backups = directBackupsOf(channel);
+        if (!backups.contains(removed)) return channel;
+        Map<String, String> attributes = new LinkedHashMap<>(channel.getAttributes());
+        List<String> lines = new ArrayList<>();
+        Map<String, String> ids = new LinkedHashMap<>();
+        for (int index = 0; index < backups.size(); index++) {
+            if (backups.get(index).equals(removed)) continue;
+            String id = attributes.get(SOURCE_ID_PREFIX + index);
+            if (!AppStrings.isBlank(id)) ids.put(SOURCE_ID_PREFIX + lines.size(), id);
+            lines.add(backups.get(index).toString());
+        }
+        attributes.keySet().removeIf(key -> key.startsWith(SOURCE_ID_PREFIX));
+        attributes.remove(DIRECT_ATTRIBUTE);
+        attributes.putAll(ids);
+        if (!lines.isEmpty()) attributes.put(DIRECT_ATTRIBUTE, String.join("\n", lines));
+        return new Channel(channel.getName(), channel.getStreamUri(), channel.getLogoUri(),
+                channel.getGroup(), attributes);
+    }
+
     /** Reproduce un respaldo pasado a principal: ningún resolutor lo reclama por su tvg-id. */
     static boolean isPromoted(Channel channel) {
         return channel != null && channel.getAttributes().containsKey(PROMOTED_ATTRIBUTE);
