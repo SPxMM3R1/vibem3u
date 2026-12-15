@@ -132,9 +132,11 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   `RenderNode`, apertura animando solo `setTranslationY` de nodos grabados. Nada de `Bitmap` por
   software, `Shader`, `Date`, `StaticLayout` ni `ellipsize` por cuadro; al cambiar contenido,
   `invalidateScene()`. Cada fila visible va en su propia `RenderNode` (`rowNode`/`rowKey`): todo
-  dato nuevo que cambie lo que dibuja `drawRow` entra en `rowKey`. La escena se dibuja sin el
-  hueco del bloque con foco (ahí van fondo y bloque sin texto); el bloque lo pinta `drawLiftedFocus`. Medir con `dumpsys gfxinfo <pkg> framestats` sobre una APK release (el
-  recuento de cuadros tarde del emulador varía mucho entre corridas).
+  dato nuevo que cambie lo que dibuja `drawRow` entra en `rowKey` (incluido el foco: fila y
+  `focusMillis`). Sin cajas, rieles, puntos ni subrayados: foco = t?tulo blanco en negrita y n?mero
+  de 10 sp; al aire = horario cian ?HH:mm ? HH:mm?; `drawLiftedFocus` pinta solo texto y la escena
+  omite el programa con foco. Medir con `dumpsys gfxinfo <pkg> framestats` sobre una APK release
+  (el recuento de cuadros tarde del emulador var?a mucho entre corridas).
 - OSD: datos técnicos en dos filas (VIDEO y AUDIO); Opciones › Información de la señal lee
   `signalVideoSummary`/`signalCodecSummary`. No agregar trabajo por cuadro a la UI.
   `OsdScrimView` ubica la sombra del reloj sumando las posiciones de sus contenedores.

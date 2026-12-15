@@ -465,13 +465,10 @@ abstract class MainOverlays extends MainPlayback {
         channelNumber.setText(String.format(Locale.ROOT, "%03d", displayNumber));
         channelName.setText(channel.getName());
         if (osdEyebrow != null) {
-            // Línea «Flotante minimalista»: el punto verde marca lo que se está viendo.
+            // Diseño implícito: sin punto; número, canal y categoría como texto.
             String eyebrow = String.format(Locale.ROOT, "%03d", displayNumber) + " · " + channel.getName();
             if (!AppStrings.isBlank(channel.getGroup())) eyebrow += " · " + channel.getGroup().trim();
-            android.text.SpannableString text = new android.text.SpannableString("●  " + eyebrow);
-            text.setSpan(new android.text.style.ForegroundColorSpan(0xFF5BE9A0), 0, 1,
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            osdEyebrow.setText(text);
+            osdEyebrow.setText(eyebrow);
         }
     }
 
@@ -1498,17 +1495,18 @@ abstract class MainOverlays extends MainPlayback {
         line.setSpan(new android.text.style.ForegroundColorSpan(0x8CFFFFFF), 0, line.length(), 0);
         line.append("    ").append(text);
         noticeText.setText(line);
-        android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
-        mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        int size = dpToPx(kind == NOTICE_REMINDER ? 6 : 5);
-        mark.setSize(size, size);
         if (kind == NOTICE_REMINDER) {
+            // El recordatorio conserva su anillo cian como símbolo; los demás avisos van sin punto.
+            android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
+            mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            int size = dpToPx(6);
+            mark.setSize(size, size);
             mark.setStroke(Math.max(1, dpToPx(1)), 0xFF00B8D9);
+            mark.setBounds(0, 0, size, size);
+            noticeText.setCompoundDrawablesRelative(mark, null, null, null);
         } else {
-            mark.setColor(kind == NOTICE_WARN ? 0xFFFFC266 : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0);
+            noticeText.setCompoundDrawablesRelative(null, null, null, null);
         }
-        mark.setBounds(0, 0, size, size);
-        noticeText.setCompoundDrawablesRelative(mark, null, null, null);
         mainHandler.removeCallbacks(hideNotice);
         // En la Guía el aviso sube al espacio libre entre el detalle y la grilla; abajo tapaba
         // la fila enfocada.
@@ -1616,11 +1614,11 @@ abstract class MainOverlays extends MainPlayback {
         playbackErrorRetry.requestFocus();
     }
 
-    /** «● SIN SEÑAL · 001 · TVN»: punto y estado en ámbar (aviso, DISENO.md). */
+    /** «SIN SEÑAL · 001 · TVN»: estado en rosa, sin punto. */
     CharSequence warningEyebrow(String state, String where) {
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("●  ");
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
         text.append(state);
-        text.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFC266), 0, text.length(), 0);
+        text.setSpan(new android.text.style.ForegroundColorSpan(0xFFFF9A9A), 0, text.length(), 0);
         if (!AppStrings.isBlank(where)) text.append(" · ").append(where);
         return text;
     }

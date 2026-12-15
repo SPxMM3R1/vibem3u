@@ -481,7 +481,7 @@ abstract class MainSelector extends MainGuide {
                 params.height = height;
                 item.bar.setLayoutParams(params);
             }
-            item.shape.setColor(item.focused ? 0xFFFFFFFF : item.inUse ? 0xFF5BE9A0
+            item.shape.setColor(item.focused ? 0xFFFFFFFF : item.inUse ? 0xFF00B8D9
                     : failed ? 0x24FFFFFF : !measured ? 0x40FFFFFF : 0x57FFFFFF);
             item.tag.setVisibility(item.focused ? View.VISIBLE : View.INVISIBLE);
         }
@@ -873,30 +873,23 @@ abstract class MainSelector extends MainGuide {
     }
 
     View minimalDot() {
-        View dot = new View(this);
-        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
-        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        circle.setColor(0xFF5BE9A0);
-        dot.setBackground(circle);
-        return dot;
+        // Diseño implícito (0.7.06): sin puntos; el estado va en el texto o su color.
+        return new View(this);
     }
 
     LinearLayout.LayoutParams minimalDotParams() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(5f), dp(5f));
-        params.setMarginStart(dp(5));
-        return params;
+        return new LinearLayout.LayoutParams(0, 0);
     }
 
     View minimalUnderline() {
         View underline = new View(this);
-        underline.setBackgroundColor(0xFFFFFFFF);
         underline.setVisibility(View.INVISIBLE);
         return underline;
     }
 
     LinearLayout.LayoutParams minimalUnderlineParams() {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1.5f));
+                LinearLayout.LayoutParams.MATCH_PARENT, 0);
         params.topMargin = dp(4);
         return params;
     }
@@ -1299,16 +1292,8 @@ abstract class MainSelector extends MainGuide {
     /** Texto junto a la calidad grande; con señal en vivo, la etiqueta lleva el punto verde. */
     void setMinimalStatus(CharSequence text, boolean live) {
         sourceSelectorStatus.setText(text);
-        if (live) {
-            android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
-            dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            dot.setColor(0xFF5BE9A0);
-            dot.setSize(dp(5f), dp(5f));
-            sourceSelectorChannel.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
-            sourceSelectorChannel.setCompoundDrawablePadding(dp(8));
-        } else {
-            sourceSelectorChannel.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null);
-        }
+        // Sin punto: la etiqueta queda como texto corrido.
+        sourceSelectorChannel.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null);
     }
     /**
      * Versiones TvVoo con el mismo nombre de canal («SKY SPORTS MAIN EVENT», «… HD»): se
@@ -1565,7 +1550,7 @@ abstract class MainSelector extends MainGuide {
         TextView inUseLabel = minimalSectionLabel(AppStrings.isBlank(owner)
                 ? getString(R.string.source_selector_screens_in_use)
                 : getString(R.string.source_selector_screens_in_use_of, owner));
-        inUseLabel.setTextColor(0xFF5BE9A0);
+        inUseLabel.setTextColor(0xFF00B8D9);
         inUseGroup.addView(inUseLabel, screensLabelParams());
         int boxWidth = dp(SCREENS_WIDTH_DP);
         int boxHeight = Math.round(boxWidth * 9f / 16f);
@@ -1659,12 +1644,12 @@ abstract class MainSelector extends MainGuide {
             auto = minimalOption(title, false, false, false, TYPE_INLINE_SP);
             if (automatic) {
                 TextView autoTitle = (TextView) ((LinearLayout) ((LinearLayout) auto).getChildAt(0)).getChildAt(0);
-                autoTitle.setTextColor(0xFF5BE9A0);
+                autoTitle.setTextColor(0xFF00B8D9);
                 autoTitle.setTypeface(null, android.graphics.Typeface.BOLD);
                 View.OnFocusChangeListener base = (View.OnFocusChangeListener) auto.getTag(R.id.source_selector_options);
                 auto.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
                     base.onFocusChange(view, focused);
-                    autoTitle.setTextColor(focused ? 0xFFFFFFFF : 0xFF5BE9A0);
+                    autoTitle.setTextColor(focused ? 0xFFFFFFFF : 0xFF00B8D9);
                     autoTitle.setTypeface(null, android.graphics.Typeface.BOLD);
                 });
             }
@@ -1686,14 +1671,7 @@ abstract class MainSelector extends MainGuide {
             signals.setOrientation(LinearLayout.VERTICAL);
             TextView signalsLabel = minimalSectionLabel(providerMode ? directProviderLabel()
                     : getString(R.string.source_selector_screens_signals));
-            if (providerMode && pulseInUse >= 0) {
-                android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
-                dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                dot.setColor(0xFF5BE9A0);
-                dot.setSize(dp(4.5f), dp(4.5f));
-                signalsLabel.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, dot, null);
-                signalsLabel.setCompoundDrawablePadding(dp(7));
-            }
+            signalsLabel.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null);
             signals.addView(signalsLabel, screensLabelParams());
             pulseRow = new LinearLayout(this);
             // Base común: sin esto la fila alinea las barras por la línea de texto de su número.
@@ -2127,10 +2105,10 @@ abstract class MainSelector extends MainGuide {
         chip.setCornerRadius(dp(1.5f));
         chip.setColor(0xB8000000);
         View.OnFocusChangeListener style = (view, focused) -> {
-            int color = focused ? 0xFFFFFFFF : inUse ? 0xFF5BE9A0 : 0x66FFFFFF;
+            int color = focused ? 0xFFFFFFFF : inUse ? 0xFF00B8D9 : 0x66FFFFFF;
             shape.setStroke(focused || inUse ? dp(1.5f) : Math.max(1, dp(0.75f)), color);
             shape.setColor(inUse ? 0x1F5BE9A0 : 0x00000000);
-            label.setTextColor(focused ? 0xFFFFFFFF : inUse ? 0xFF5BE9A0 : 0x8CFFFFFF);
+            label.setTextColor(focused ? 0xFFFFFFFF : inUse ? 0xFF00B8D9 : 0x8CFFFFFF);
             label.setTypeface(null, focused || inUse ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             // Si un borde cruza el número, solo se ve con foco o en uso, sobre un fondo oscuro.
             label.setVisibility(!crowded || focused || inUse ? View.VISIBLE : View.INVISIBLE);

@@ -710,18 +710,12 @@ public final class SettingsActivity extends Activity {
         TextView eyebrow = findViewById(R.id.settings_current_eyebrow);
         TextView programmeTitle = findViewById(R.id.settings_current_programme);
         if (eyebrow != null && programmeTitle != null) {
-            // Moderno: «● TVN · 001 · EN REPRODUCCIÓN» y el programa en curso debajo.
+            // Diseño implícito: «TVN · 001 · EN REPRODUCCIÓN», sin punto.
             int number = intent.getIntExtra(EXTRA_CHANNEL_NUMBER, -1);
             String label = hasCurrentChannel ? channelName : getString(R.string.settings_no_current_channel);
             if (hasCurrentChannel && number > 0) label += " · " + String.format(Locale.ROOT, "%03d", number);
             if (hasCurrentChannel) label += " · " + getString(R.string.settings_tab_playback);
-            android.text.SpannableString text = new android.text.SpannableString(
-                    (hasCurrentChannel ? "●  " : "") + label);
-            if (hasCurrentChannel) {
-                text.setSpan(new android.text.style.ForegroundColorSpan(0xFF5BE9A0), 0, 1,
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            eyebrow.setText(text);
+            eyebrow.setText(label);
             String programme = safeString(intent.getStringExtra(EXTRA_PROGRAMME_TITLE));
             programmeTitle.setText(programme);
             programmeTitle.setVisibility(AppStrings.isBlank(programme) ? View.GONE : View.VISIBLE);
@@ -2066,11 +2060,9 @@ public final class SettingsActivity extends Activity {
         } else {
             headline = getString(R.string.premium_status_rejected);
         }
-        android.text.SpannableString text = new android.text.SpannableString("●  " + headline);
-        text.setSpan(new android.text.style.ForegroundColorSpan(
-                        getColor(valid ? R.color.green : R.color.amber)),
-                0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        title.setText(text);
+        // Sin punto: el estado va en el color del texto (cian si está vigente, ámbar si falló).
+        title.setText(headline);
+        title.setTextColor(valid ? 0xFF00B8D9 : 0xFFFFC266);
         if (valid) {
             java.util.Date verified = new java.util.Date(state.verifiedAtMillis);
             detail.setText(getString(R.string.premium_verified_detail,

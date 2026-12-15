@@ -62,7 +62,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   vuelve el `Live`. Verificar en TV/emulador.
 - Vuelta de otra app (#137) y catálogo ETag (#139), 0.7.02.
 - Una lista publicada vacía (solo `#EXTM3U`) vacía la caché; la TV deja de mostrar la Lista 2 vieja.
-- Quitar este respaldo desde Fuentes y calidades (pedido `trash-backup`).
+- Gu?a impl?cita y dise?o sin cajas, rieles, puntos ni subrayados (0.7.06): verificar en la Hisense.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 

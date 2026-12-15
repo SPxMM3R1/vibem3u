@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opción elegible de Opciones (0.5.96): blanca con foco; la elegida casi blanca. -->
+<!-- Opci?n elegible (0.7.06): la elegida va en cian; el foco, en blanco y negrita. Sin puntos ni l?neas. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true" android:color="@color/white" />
-    <item android:state_selected="true" android:color="#DBFFFFFF" />
+    <item android:state_selected="true" android:color="#00B8D9" />
     <item android:color="#9EFFFFFF" />
 </selector>
