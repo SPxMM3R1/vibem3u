@@ -10,8 +10,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
 - **0.7.02** (320): sin recuperación al volver de otra app, vigía de apertura 10 s (#137); catálogo por ETag (#139).
 - **0.7.01** (319): dos dígitos; SVG de familia como PNG (#127); RWND en vivo (#86).
-- **0.7.6** (315): «Promover a principal» al elegir a mano un respaldo directo (#104;
-  `keepOldMain`: el `swap` vence a las 24 h sin fila nueva).
+- **0.7.6** (315): «Promover a principal» (#104).
 - Reciente que conviene conocer: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos
   listos y Guía `RenderNode` por fila (0.6.85); manda el logo del layout sobre el `tvg-logo` y
   los wordmarks oscuros van en blanco (0.6.84); Vavoo frío rápido (id live2 e índice por
@@ -23,7 +22,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- Nada.
+- «Quitar este respaldo» (#151, `trash-backup`).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
