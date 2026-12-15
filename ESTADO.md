@@ -23,7 +23,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- Nada.
+- «Quitar este respaldo» en Fuentes y calidades (#151; lista-m3u #131 aplica `trash-backup`).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
