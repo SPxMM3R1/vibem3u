@@ -1070,14 +1070,29 @@ abstract class MainSelector extends MainGuide {
             View promote = minimalOption(getString(R.string.source_selector_promote), false, false,
                     false, TYPE_OPTION_SP);
             tintMinimalOption(promote, 0xFF5FD4F4);
+            View trashBackup = minimalOption(getString(R.string.source_selector_trash_backup), false, false,
+                    true, TYPE_OPTION_SP);
+            LinearLayout promoteRow = new LinearLayout(this);
+            promoteRow.setOrientation(LinearLayout.HORIZONTAL);
+            promoteRow.setGravity(Gravity.END);
+            LinearLayout.LayoutParams promoteParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            promoteRow.addView(promote, promoteParams);
+            LinearLayout.LayoutParams trashParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            trashParams.setMarginStart(dp(20));
+            promoteRow.addView(trashBackup, trashParams);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             params.gravity = Gravity.END;
             params.bottomMargin = dp(8);
-            stageRight.addView(promote, 0, params);
+            stageRight.addView(promoteRow, 0, params);
             Runnable click = () -> confirmPromoteMain(channel, manualBackup);
             sourceActionRunnables.add(click);
             registerMinimalItem(promote, MINIMAL_GROUP_ACTIONS, click, line);
+            Runnable trashClick = () -> confirmTrashBackup(channel, manualBackup);
+            sourceActionRunnables.add(trashClick);
+            registerMinimalItem(trashBackup, MINIMAL_GROUP_ACTIONS, trashClick, line);
         }
         List<View> items = new ArrayList<>();
         List<Runnable> clicks = new ArrayList<>();
@@ -2784,27 +2799,53 @@ abstract class MainSelector extends MainGuide {
                 () -> trashWhenLinked(channel, key, key, backup, true));
     }
 
+    /** Respaldo directo elegido a mano: quitar solo ese respaldo, sin tocar la fila. */
+    void confirmTrashBackup(Channel channel, Channel backup) {
+        String key = PublishedPlaybackCatalog.editorRowKey(channel);
+        if (AppStrings.isBlank(key) || !key.startsWith("m3u:") || backup == null) return;
+        closePlaybackSourceSelector();
+        int position = TvVooBackup.directBackupsOf(channel).indexOf(backup.getStreamUri());
+        String backupLabel = getString(R.string.source_selector_backup_numbered_label,
+                Math.max(1, position + 1));
+        ChannelActionScenes.showTrashBackup(this, channel.getName(), backupLabel,
+                getString(R.string.channel_trash_backup_detail),
+                () -> trashWhenLinked(channel, key, key, backup, false, true));
+    }
+
     private void trashWhenLinked(Channel channel, String key, String requestKey, Channel backup) {
         trashWhenLinked(channel, key, requestKey, backup, false);
     }
 
     private void trashWhenLinked(Channel channel, String key, String requestKey, Channel backup,
             boolean keepOldMain) {
+        trashWhenLinked(channel, key, requestKey, backup, keepOldMain, false);
+    }
+
+    private void trashWhenLinked(Channel channel, String key, String requestKey, Channel backup,
+            boolean keepOldMain, boolean trashBackup) {
         if (new GitHubCredentialStore(this).linked()) {
-            sendChannelToTrash(channel, key, requestKey, backup, keepOldMain, true);
+            sendChannelToTrash(channel, key, requestKey, backup, keepOldMain, trashBackup, true);
         } else {
             ChannelActionScenes.showGitHubLink(this,
-                    () -> sendChannelToTrash(channel, key, requestKey, backup, keepOldMain, true));
+                    () -> sendChannelToTrash(channel, key, requestKey, backup, keepOldMain,
+                            trashBackup, true));
         }
     }
 
     /** Deja el pedido en GitHub; solo reabre el Device Flow si GitHub confirma que no puede renovar. */
     void sendChannelToTrash(Channel channel, String key, String requestKey, Channel backup,
             boolean keepOldMain, boolean mayRelink) {
+        sendChannelToTrash(channel, key, requestKey, backup, keepOldMain, false, mayRelink);
+    }
+
+    void sendChannelToTrash(Channel channel, String key, String requestKey, Channel backup,
+            boolean keepOldMain, boolean trashBackup, boolean mayRelink) {
         String name = channel.getName();
-        boolean promote = backup != null;
-        int failedText = promote ? R.string.channel_promote_failed : R.string.channel_trash_failed;
-        showNotice(NOTICE_PROGRESS, R.string.notice_list, getString(promote
+        boolean promote = backup != null && !trashBackup;
+        int failedText = trashBackup ? R.string.channel_trash_failed
+                : promote ? R.string.channel_promote_failed : R.string.channel_trash_failed;
+        showNotice(NOTICE_PROGRESS, R.string.notice_list, getString(trashBackup
+                ? R.string.channel_trash_backup_sending : promote
                 ? R.string.channel_promote_sending : R.string.channel_trash_sending, name), false);
         GitHubCredentialStore store = new GitHubCredentialStore(this);
         networkExecutor.execute(() -> {
@@ -2817,24 +2858,44 @@ abstract class MainSelector extends MainGuide {
                         if (!isFinishing() && mayRelink) {
                             ChannelActionScenes.showGitHubLink(this,
                                     () -> sendChannelToTrash(channel, key, requestKey, backup,
-                                            keepOldMain, false));
+                                            keepOldMain, trashBackup, false));
                         }
                     });
                     return;
                 }
                 try {
-                    new GitHubChannelTrash().requestTrash(credentials, requestKey, name,
-                            promote ? backup.getTvgId() : null, keepOldMain, BuildConfig.VERSION_NAME,
-                            rotated -> {
-                                try {
-                                    store.save(rotated);
-                                } catch (java.security.GeneralSecurityException saveError) {
-                                    throw new java.io.IOException(
-                                            "No se pudo guardar la renovación de GitHub.", saveError);
-                                }
-                            });
+                    GitHubChannelTrash.CredentialPersister persister = rotated -> {
+                        try {
+                            store.save(rotated);
+                        } catch (java.security.GeneralSecurityException saveError) {
+                            throw new java.io.IOException(
+                                    "No se pudo guardar la renovación de GitHub.", saveError);
+                        }
+                    };
+                    if (trashBackup) {
+                        new GitHubChannelTrash().requestTrashBackup(credentials, requestKey, name,
+                                backup == null ? null : backup.getTvgId(), BuildConfig.VERSION_NAME,
+                                persister);
+                    } else {
+                        new GitHubChannelTrash().requestTrash(credentials, requestKey, name,
+                                promote ? backup.getTvgId() : null, keepOldMain, BuildConfig.VERSION_NAME,
+                                persister);
+                    }
                     mainHandler.post(() -> {
                         if (isFinishing()) return;
+                        if (trashBackup) {
+                            // Al tiro en esta TV; la lista publicada la alcanza después.
+                            if (removedBackups != null && backup != null && backup.getStreamUri() != null
+                                    && key != null && key.startsWith("m3u:")) {
+                                removedBackups.add(key.substring("m3u:".length()),
+                                        backup.getStreamUri(), System.currentTimeMillis());
+                            }
+                            rememberSourceChoice(channel, PlaybackPreferences.SOURCE_PRINCIPAL);
+                            showNotice(NOTICE_OK, R.string.notice_list,
+                                    getString(R.string.channel_trash_backup_done, name), true);
+                            reapplyChannelList();
+                            return;
+                        }
                         if (promote) {
                             // Al tiro en esta TV; la lista publicada la alcanza después.
                             channelPromotions.add(key.substring("m3u:".length()), backup.getTvgId(),
@@ -2862,7 +2923,7 @@ abstract class MainSelector extends MainGuide {
                         if (mayRelink) {
                             ChannelActionScenes.showGitHubLink(this,
                                     () -> sendChannelToTrash(channel, key, requestKey, backup,
-                                            keepOldMain, false));
+                                            keepOldMain, trashBackup, false));
                         } else {
                             showNotice(NOTICE_WARN, R.string.notice_trash,
                                     getString(failedText, reauthorizationRequired.getMessage()), true);
@@ -2878,7 +2939,7 @@ abstract class MainSelector extends MainGuide {
                         if (mayRelink) {
                             ChannelActionScenes.showGitHubLink(this,
                                     () -> sendChannelToTrash(channel, key, requestKey, backup,
-                                            keepOldMain, false));
+                                            keepOldMain, trashBackup, false));
                         }
                     });
                 } catch (java.io.IOException error) {

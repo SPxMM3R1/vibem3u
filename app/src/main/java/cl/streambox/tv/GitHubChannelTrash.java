@@ -243,6 +243,14 @@ final class GitHubChannelTrash {
                 requestTrash(token, rowKey, channelName, backupTvgId, keepOldMain, appVersion));
     }
 
+    /** Quita solo {@code backupTvgId} de los respaldos del canal; la fila no va a la papelera. */
+    GitHubCredentialStore.Credentials requestTrashBackup(GitHubCredentialStore.Credentials credentials,
+            String rowKey, String channelName, String backupTvgId, String appVersion,
+            CredentialPersister persister) throws IOException {
+        return requestWithRenewal(credentials, persister, token ->
+                requestTrash(token, rowKey, channelName, backupTvgId, false, appVersion, "trash-backup"));
+    }
+
     /**
      * Corre un pedido con el access token; ante un 401 renueva con el refresh token, persiste el
      * par rotado y reintenta una sola vez. La papelera y el envío de informes de cierre comparten
@@ -307,12 +315,20 @@ final class GitHubChannelTrash {
 
     void requestTrash(String token, String rowKey, String channelName, String backupTvgId, boolean keepOldMain,
             String appVersion) throws IOException {
+        requestTrash(token, rowKey, channelName, backupTvgId, keepOldMain, appVersion,
+                backupTvgId == null ? "trash" : keepOldMain ? "promote-main" : "promote-backup");
+    }
+
+    void requestTrash(String token, String rowKey, String channelName, String backupTvgId, boolean keepOldMain,
+            String appVersion, String action) throws IOException {
         if (AppStrings.isBlank(rowKey) || rowKey.length() > 600) throw new IOException("Canal sin fila en el editor.");
         String fileName = requestFileName(System.currentTimeMillis(), new SecureRandom().nextInt(1 << 24));
         String payload;
         try {
             long now = System.currentTimeMillis();
-            payload = (backupTvgId == null
+            payload = ("trash-backup".equals(action)
+                    ? trashBackupDocument(rowKey, channelName, backupTvgId, appVersion, now)
+                    : backupTvgId == null
                     ? requestDocument(rowKey, channelName, appVersion, now)
                     : keepOldMain
                     ? promoteMainDocument(rowKey, channelName, backupTvgId, appVersion, now)
@@ -323,7 +339,9 @@ final class GitHubChannelTrash {
         JSONObject body;
         try {
             body = new JSONObject()
-                    .put("message", (keepOldMain ? "Principal desde la app: " : "Papelera desde la app: ")
+                    .put("message", ("trash-backup".equals(action)
+                            ? "Respaldo a la papelera desde la app: "
+                            : keepOldMain ? "Principal desde la app: " : "Papelera desde la app: ")
                             + safeName(channelName))
                     .put("content", Base64.getEncoder().encodeToString(payload.getBytes(StandardCharsets.UTF_8)))
                     .put("branch", "main");
@@ -379,6 +397,14 @@ final class GitHubChannelTrash {
             long nowMillis) throws JSONException {
         return requestDocument(rowKey, channelName, appVersion, nowMillis)
                 .put("action", "promote-main")
+                .put("backupTvgId", backupTvgId);
+    }
+
+    /** Solo {@code backupTvgId} pasa a la papelera de respaldos del canal; la fila queda igual. */
+    static JSONObject trashBackupDocument(String rowKey, String channelName, String backupTvgId, String appVersion,
+            long nowMillis) throws JSONException {
+        return requestDocument(rowKey, channelName, appVersion, nowMillis)
+                .put("action", "trash-backup")
                 .put("backupTvgId", backupTvgId);
     }
 

@@ -129,6 +129,7 @@
     <string name="source_selector_version_standard">Estándar</string>
     <string name="source_selector_auto_backup">Cambio automático</string>
     <string name="source_selector_promote">Promover a principal</string>
+    <string name="source_selector_trash_backup">Quitar este respaldo</string>
     <string name="source_selector_trash_short">Papelera</string>
     <string name="source_selector_no_signal_short">sin señal</string>
     <string name="source_selector_principal_short">principal</string>
@@ -423,6 +424,11 @@
     <string name="channel_promote_main_detail">La principal de hoy queda como respaldo. Se aplica al tiro en esta TV y en tus otras TVs con la próxima lista. La medición diaria no la cambia mientras siga abriendo.</string>
     <string name="channel_promote_main_confirm">Promover a principal</string>
     <string name="channel_promote_main_done">%1$s ya usa esa señal como principal · GitHub actualizado</string>
+    <string name="channel_trash_backup_title">¿Quitar el %1$s de %2$s?</string>
+    <string name="channel_trash_backup_detail">Deja de usarse al tiro en esta TV y en tus otras TVs con la próxima lista. Queda en la papelera de respaldos: se puede devolver.</string>
+    <string name="channel_trash_backup_confirm">Quitar respaldo</string>
+    <string name="channel_trash_backup_sending">Quitando respaldo de %1$s…</string>
+    <string name="channel_trash_backup_done">Respaldo quitado de %1$s · GitHub actualizado</string>
     <string name="channel_trash_sending">Enviando %1$s a la papelera…</string>
     <string name="channel_trash_done">%1$s enviado a la papelera · GitHub actualizado</string>
     <string name="channel_trash_failed">No se pudo enviar a la papelera: %1$s</string>
