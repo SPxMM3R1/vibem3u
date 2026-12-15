@@ -65,6 +65,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
   vuelve el `Live`. Verificar en TV/emulador.
 - Vuelta de otra app (#137) y catálogo ETag (#139), 0.7.02.
+- Una lista publicada vacía (solo `#EXTM3U`) vacía la caché; la TV deja de mostrar la Lista 2 vieja.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
