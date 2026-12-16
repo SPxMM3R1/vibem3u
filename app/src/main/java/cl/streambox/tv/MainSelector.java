@@ -250,6 +250,68 @@ abstract class MainSelector extends MainGuide {
         return box;
     }
 
+    /**
+     * Opción de calidad como texto (diseño implícito 0.7.06): valor, detalle debajo y «EN USO» en
+     * cian si corresponde. Sin pantallas en cajas, sin raya y sin subrayado: el foco es negrita blanca.
+     */
+    View qualityTextOption(String title, String subtitle, boolean selected, int width) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setFocusable(true);
+        box.setFocusableInTouchMode(true);
+        TextView titleView = new TextView(this);
+        titleView.setText(title);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_OPTION_SP);
+        titleView.setIncludeFontPadding(false);
+        titleView.setSingleLine(true);
+        titleView.setEllipsize(TextUtils.TruncateAt.END);
+        titleView.setMaxWidth(Math.max(1, width));
+        int restColor = selected ? 0xE0FFFFFF : 0x9EFFFFFF;
+        titleView.setTextColor(restColor);
+        titleView.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
+        box.addView(titleView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView subtitleView = null;
+        if (!AppStrings.isBlank(subtitle)) {
+            subtitleView = new TextView(this);
+            subtitleView.setText(subtitle);
+            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_DETAIL_SP);
+            subtitleView.setFontFeatureSettings("tnum");
+            subtitleView.setIncludeFontPadding(false);
+            subtitleView.setSingleLine(true);
+            subtitleView.setEllipsize(TextUtils.TruncateAt.END);
+            subtitleView.setMaxWidth(Math.max(1, width));
+            subtitleView.setTextColor(0x57FFFFFF);
+            LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            subParams.topMargin = dp(2);
+            box.addView(subtitleView, subParams);
+        }
+        if (selected) {
+            TextView caption = new TextView(this);
+            caption.setText(R.string.source_selector_screens_in_use);
+            caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 6.2f);
+            caption.setTypeface(AppFonts.medium(this));
+            caption.setLetterSpacing(0.16f);
+            caption.setAllCaps(true);
+            caption.setIncludeFontPadding(false);
+            caption.setSingleLine(true);
+            caption.setTextColor(0xFF00B8D9);
+            caption.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
+            LinearLayout.LayoutParams capParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            capParams.topMargin = dp(4);
+            box.addView(caption, capParams);
+        }
+        final TextView subtitleRef = subtitleView;
+        box.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
+            titleView.setTextColor(focused ? 0xFFFFFFFF : restColor);
+            titleView.setTypeface(null, focused ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            if (subtitleRef != null) subtitleRef.setTextColor(focused ? 0x8CFFFFFF : 0x57FFFFFF);
+        });
+        return box;
+    }
+
     /** Un tramo de la escala: raya arriba (cian si está en uso), nombre y su detalle debajo. */
     View minimalSegment(String title, String subtitle, boolean inUse, boolean off, int width) {
         LinearLayout box = new LinearLayout(this);
@@ -1539,24 +1601,13 @@ abstract class MainSelector extends MainGuide {
             }
         }
 
-        // Izquierda: rótulo «EN USO · PRINCIPAL» y las pantallas, con «Auto» debajo.
+        // Izquierda: "CALIDAD" y las opciones como texto (sin pantallas en cajas anidadas).
         LinearLayout inUseGroup = new LinearLayout(this);
         inUseGroup.setOrientation(LinearLayout.VERTICAL);
-        String owner = versionInUse >= 0 ? getString(R.string.source_selector_provider_tvvoo_owner)
-                : (providerMode ? directCount : sourceCount) == 0 ? "" : pulseInUse <= 0
-                ? getString(R.string.source_selector_pulse_principal)
-                : getString(R.string.source_selector_screens_backup, SelectorPulseModel.pulseNumber(pulseInUse));
-        TextView inUseLabel = minimalSectionLabel(AppStrings.isBlank(owner)
-                ? getString(R.string.source_selector_screens_in_use)
-                : getString(R.string.source_selector_screens_in_use_of, owner));
-        inUseLabel.setTextColor(0xFF00B8D9);
-        inUseGroup.addView(inUseLabel, screensLabelParams());
-        int boxWidth = dp(SCREENS_WIDTH_DP);
-        int boxHeight = Math.round(boxWidth * 9f / 16f);
+        inUseGroup.addView(minimalSectionLabel(getString(R.string.source_selector_quality_title)),
+                screensLabelParams());
+        // Se conserva un FrameLayout vacio solo porque alignPulseToScreens lo recibe como referencia.
         FrameLayout screens = new FrameLayout(this);
-        inUseGroup.addView(screens, new LinearLayout.LayoutParams(boxWidth, boxHeight));
-
-        // De la más grande a la más chica: la chica queda encima.
         List<Integer> order = new ArrayList<>();
         for (int index = 0; index < playbackOptions.size(); index++) {
             if (playbackOptions.get(index).quality != null) order.add(index);
@@ -1564,99 +1615,41 @@ abstract class MainSelector extends MainGuide {
         java.util.Collections.sort(order, (a, b) -> Integer.compare(
                 playbackOptions.get(b).quality.height, playbackOptions.get(a).quality.height));
         Map<Integer, View> views = new HashMap<>();
-        int previousWidth = Integer.MAX_VALUE;
-        int previousHeight = -1;
-        int[] widths = new int[order.size()];
-        int[] heights = new int[order.size()];
-        for (int position = 0; position < order.size(); position++) {
-            VideoTrackOption quality = playbackOptions.get(order.get(position)).quality;
-            int width = Math.round(boxWidth * Math.min(1f, quality.height / (float) maxHeight));
-            // Dos pistas del mismo alto: la segunda, un poco más chica, para que se vea.
-            if (quality.height == previousHeight || width >= previousWidth) width = previousWidth - dp(8);
-            width = Math.max(dp(28), width);
-            widths[position] = width;
-            heights[position] = Math.round(width * 9f / 16f);
-            previousWidth = width;
-            previousHeight = quality.height;
-        }
-        // Etiquetas sin solaparse (0.6.61, foto del usuario de Al Jazeera: «no queda bien, se solapa»;
-        // mockup aprobado): el número de una pantalla se escribe solo si ningún borde de una más
-        // chica lo cruza. Si no, aparece al marcarla, sobre un fondo oscuro.
-        android.graphics.Paint labelPaint = new android.graphics.Paint();
-        labelPaint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 8f,
-                getResources().getDisplayMetrics()));
-        labelPaint.setFakeBoldText(true);
-        // Caja de cada número (arriba a la derecha de su pantalla).
-        int[] labelTops = new int[order.size()];
-        int[] labelBottoms = new int[order.size()];
-        int[] labelLefts = new int[order.size()];
-        int[] labelRights = new int[order.size()];
-        for (int position = 0; position < order.size(); position++) {
-            String title = screenTitle(playbackOptions.get(order.get(position)));
-            labelTops[position] = boxHeight - heights[position] + dp(3);
-            labelBottoms[position] = labelTops[position] + Math.round(labelPaint.getTextSize() * 1.2f);
-            labelRights[position] = widths[position] - dp(4);
-            labelLefts[position] = labelRights[position] - Math.round(labelPaint.measureText(title));
-        }
-        // El de la que suena siempre se ve; otro número tampoco se escribe si choca con uno visible
-        // (Mega con dos pistas 1080: «1080p» salía dos veces, una sobre otra).
-        List<Integer> shown = new ArrayList<>();
-        int inUsePosition = order.indexOf(inUseQuality);
-        if (inUsePosition >= 0) shown.add(inUsePosition);
-        for (int position = 0; position < order.size(); position++) {
-            int index = order.get(position);
-            String title = screenTitle(playbackOptions.get(index));
-            boolean crowded = false;
-            for (int smaller = position + 1; smaller < order.size() && !crowded; smaller++) {
-                int border = boxHeight - heights[smaller];
-                crowded = border >= labelTops[position] - dp(1) && border <= labelBottoms[position] + dp(1)
-                        && widths[smaller] > labelLefts[position];
-            }
-            if (position != inUsePosition) {
-                for (int other : shown) {
-                    crowded |= labelLefts[position] < labelRights[other] + dp(2)
-                            && labelLefts[other] < labelRights[position] + dp(2)
-                            && labelTops[position] < labelBottoms[other] + dp(1)
-                            && labelTops[other] < labelBottoms[position] + dp(1);
-                }
-                if (!crowded) shown.add(position);
-            }
-            View screen = screenOutline(title, index == inUseQuality, crowded);
-            screens.addView(screen, new FrameLayout.LayoutParams(widths[position], heights[position],
-                    Gravity.BOTTOM | Gravity.START));
-            views.put(index, screen);
-        }
-        if (order.isEmpty()) {
-            // Una sola calidad (proveedores): la pantalla de lo que suena, solo informativa.
-            View screen = screenOutline(playingLabel, true, false);
-            screen.setFocusable(false);
-            screens.addView(screen, new FrameLayout.LayoutParams(boxWidth, boxHeight, Gravity.BOTTOM | Gravity.START));
-        }
+        LinearLayout qualityRow = new LinearLayout(this);
+        qualityRow.setOrientation(LinearLayout.HORIZONTAL);
+        qualityRow.setBaselineAligned(false);
         View auto = null;
         int autoIndex = -1;
         for (int index = 0; index < playbackOptions.size(); index++) {
-            if (!playbackOptions.get(index).automatic) continue;
-            autoIndex = index;
-            String title = automatic && !AppStrings.isBlank(playingLabel)
-                    ? getString(R.string.source_selector_screens_auto_playing, playingLabel)
-                    : getString(R.string.source_selector_screens_auto);
-            auto = minimalOption(title, false, false, false, TYPE_INLINE_SP);
-            if (automatic) {
-                TextView autoTitle = (TextView) ((LinearLayout) ((LinearLayout) auto).getChildAt(0)).getChildAt(0);
-                autoTitle.setTextColor(0xFF00B8D9);
-                autoTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-                View.OnFocusChangeListener base = (View.OnFocusChangeListener) auto.getTag(R.id.source_selector_options);
-                auto.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
-                    base.onFocusChange(view, focused);
-                    autoTitle.setTextColor(focused ? 0xFFFFFFFF : 0xFF00B8D9);
-                    autoTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-                });
-            }
-            LinearLayout.LayoutParams autoParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            autoParams.topMargin = dp(7);
-            inUseGroup.addView(auto, autoParams);
+            if (playbackOptions.get(index).automatic) { autoIndex = index; break; }
         }
+        List<Integer> optionOrder = new ArrayList<>();
+        if (autoIndex >= 0) optionOrder.add(autoIndex);
+        optionOrder.addAll(order);
+        int optionWidth = dp(54);
+        for (int pos = 0; pos < optionOrder.size(); pos++) {
+            int index = optionOrder.get(pos);
+            PlaybackOption option = playbackOptions.get(index);
+            boolean selected = option.automatic ? automatic : index == inUseQuality;
+            String title = option.automatic ? getString(R.string.source_selector_screens_auto)
+                    : screenTitle(option);
+            String subtitle = option.automatic ? getString(R.string.source_selector_screens_auto_detail)
+                    : SelectorLabels.qualitySubtitle(option);
+            View optionView = qualityTextOption(title, subtitle, selected, optionWidth);
+            if (option.automatic) auto = optionView; else views.put(index, optionView);
+            LinearLayout.LayoutParams optionParams = new LinearLayout.LayoutParams(
+                    optionWidth, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (pos > 0) optionParams.setMarginStart(dp(14));
+            qualityRow.addView(optionView, optionParams);
+        }
+        if (optionOrder.isEmpty() && !AppStrings.isBlank(playingLabel)) {
+            View info = qualityTextOption(playingLabel, "", true, optionWidth);
+            info.setFocusable(false);
+            qualityRow.addView(info, new LinearLayout.LayoutParams(optionWidth,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        inUseGroup.addView(qualityRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         stageLadder.setGravity(Gravity.BOTTOM);
         stageLadder.addView(inUseGroup, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -1693,14 +1686,6 @@ abstract class MainSelector extends MainGuide {
             rowParams.bottomMargin = scrolls ? dp(5) : providerMode ? dp(8) : 0;
             signals.addView(scroller, rowParams);
             View lowest = scroller;
-            if (scrolls) {
-                LinearLayout.LayoutParams indicatorParams = new LinearLayout.LayoutParams(
-                        scrollerWidth + 2 * dp(PULSE_ARROW_GUTTER_DP), dp(9));
-                indicatorParams.bottomMargin = providerMode ? dp(5) : 0;
-                View indicator = pulseIndicator((android.widget.HorizontalScrollView) scroller, scrollerWidth);
-                signals.addView(indicator, indicatorParams);
-                lowest = indicator;
-            }
             if (!providerMode) alignPulseToScreens(lowest, inUseGroup, screens);
             if (providerMode) {
                 pulseCompact = new TextView(this);

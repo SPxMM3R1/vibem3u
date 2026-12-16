@@ -18,7 +18,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 ## En `main` sin publicar
 
 - Guía: mover el foco ya no rehace la escena (solo se regraban las filas con `rowKey` cambiado). Verificado en emulador oculto.
-- Selector: etiqueta de escaneo sin píldora, sin línea divisoria entre columnas y sin verde viejo.
+- Selector: calidades en texto, sin cajas, píldora, divisor, flechas del pulso ni verde viejo; vacío limpio.
 - `DesignContractTest`; detalle del programa y sincronía de audio sin tarjeta/subrayados; selector sin fuentes limpio.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
