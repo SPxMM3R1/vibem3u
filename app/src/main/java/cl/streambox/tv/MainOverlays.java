@@ -1545,9 +1545,7 @@ abstract class MainOverlays extends MainPlayback {
         liftZapVeilOnFirstFrame();
         mainHandler.removeCallbacks(hideOverlay);
         hideOverlay.run();
-        android.graphics.drawable.Drawable logo = channelLogo == null ? null : channelLogo.getDrawable();
-        playbackErrorLogo.setImageDrawable(logo);
-        playbackErrorLogo.setVisibility(logo == null ? View.GONE : View.VISIBLE);
+        if (playbackErrorLogo != null) playbackErrorLogo.setVisibility(View.GONE);
         String where = "";
         if (channel != null) {
             where = String.format(Locale.ROOT, "%03d",
@@ -1558,16 +1556,12 @@ abstract class MainOverlays extends MainPlayback {
         if (tried.size() > 1) {
             playbackErrorTitle.setText(R.string.playback_error_title_all);
             playbackErrorMessage.setText(R.string.playback_error_all_message);
-            android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
+            StringBuilder line = new StringBuilder();
             for (String label : tried) {
-                if (line.length() > 0) line.append("      ");
-                line.append(label).append("  ");
-                int dot = line.length();
-                line.append("●");
-                line.setSpan(new android.text.style.ForegroundColorSpan(0xD9FF9A9A), dot, dot + 1, 0);
-                line.setSpan(new android.text.style.RelativeSizeSpan(0.6f), dot, dot + 1, 0);
+                if (line.length() > 0) line.append(" · ");
+                line.append(label);
             }
-            playbackErrorTried.setText(line);
+            playbackErrorTried.setText(line.toString());
             playbackErrorTried.setVisibility(View.VISIBLE);
         } else {
             playbackErrorTitle.setText(playbackHasStarted
@@ -1587,7 +1581,7 @@ abstract class MainOverlays extends MainPlayback {
         playbackErrorIsPlaylist = true;
         mainHandler.removeCallbacks(hideOverlay);
         hideOverlay.run();
-        playbackErrorLogo.setVisibility(View.GONE);
+        if (playbackErrorLogo != null) playbackErrorLogo.setVisibility(View.GONE);
         playbackErrorEyebrow.setText(warningEyebrow(getString(R.string.playback_error_no_connection),
                 getString(R.string.playlist_error_kicker)));
         playbackErrorTitle.setText(R.string.playlist_error_title);
