@@ -16,6 +16,10 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+
 /**
  * Aviso compacto sobre cualquier app (requiere "Mostrar sobre otras apps"):
  * «Recordatorio · canal» con campana y el programa, con «Ver» a la derecha.
@@ -39,7 +43,8 @@ final class ReminderOverlay {
      * Muestra el aviso; devuelve false si falta el permiso o la tele lo rechaza.
      * {@code channelIdentity} null abre VibeM3U en el canal que tenía.
      */
-    static boolean show(Context context, String channelName, String title, String channelIdentity) {
+    static boolean show(Context context, String channelName, String title, String channelIdentity,
+                        long startMillis) {
         Context app = context.getApplicationContext();
         if (!ReminderAlerts.canDrawOverlays(app)) return false;
         WindowManager windows = app.getSystemService(WindowManager.class);
@@ -49,8 +54,10 @@ final class ReminderOverlay {
         Context themed = new ContextThemeWrapper(app, R.style.Theme_VibeM3U);
         @android.annotation.SuppressLint("InflateParams") // Ventana propia: no hay vista padre.
         View card = LayoutInflater.from(themed).inflate(R.layout.reminder_overlay, null);
-        ((TextView) card.findViewById(R.id.reminder_kicker)).setText(kicker(app, channelName));
+        ((TextView) card.findViewById(R.id.reminder_kicker)).setText(kicker(app));
         ((TextView) card.findViewById(R.id.reminder_title)).setText(title);
+        TextView sub = card.findViewById(R.id.reminder_sub);
+        if (sub != null) sub.setText(subtitle(app, channelName, startMillis));
         View watch = card.findViewById(R.id.reminder_watch);
 
         Handler handler = new Handler(Looper.getMainLooper());
@@ -105,19 +112,23 @@ final class ReminderOverlay {
         return true;
     }
 
-    /** «Recordatorio» en cyan y « · canal» en gris; el anillo cian va como drawable. */
-    private static CharSequence kicker(Context context, String channelName) {
+    /** «Recordatorio · VibeM3U» en cian; el anillo cian va como drawable. */
+    private static CharSequence kicker(Context context) {
+        return context.getString(R.string.reminder_label) + " · " + context.getString(R.string.app_name);
+    }
+
+    /** «Canal · 19:30» con la hora en cian. */
+    private static CharSequence subtitle(Context context, String channelName, long startMillis) {
         SpannableStringBuilder text = new SpannableStringBuilder();
-        String label = context.getString(R.string.reminder_label);
-        text.append(label);
-        text.setSpan(new ForegroundColorSpan(context.getColor(R.color.cyan)),
-                0, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (channelName != null && !channelName.trim().isEmpty()) {
-            int start = text.length();
-            text.append(" · ").append(channelName.trim());
-            text.setSpan(new ForegroundColorSpan(context.getColor(R.color.minimal_muted)),
-                    start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.append(channelName.trim()).append(" · ");
         }
+        String time = new SimpleDateFormat("HH:mm", Locale.getDefault())
+                .format(new Date(startMillis > 0L ? startMillis : System.currentTimeMillis()));
+        int start = text.length();
+        text.append(time);
+        text.setSpan(new ForegroundColorSpan(context.getColor(R.color.cyan)),
+                start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         return text;
     }
 

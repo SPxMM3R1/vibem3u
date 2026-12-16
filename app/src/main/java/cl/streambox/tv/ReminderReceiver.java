@@ -16,7 +16,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
                     context,
                     context.getString(R.string.app_name),
                     context.getString(R.string.reminder_test_title),
-                    null
+                    null,
+                    System.currentTimeMillis() + ReminderAlerts.TEST_DELAY_MS
             );
             if (!shown) toast(context, context.getString(R.string.reminder_test_toast));
             ReminderAlerts.recordTestFired(context, shown);
@@ -32,7 +33,8 @@ public final class ReminderReceiver extends BroadcastReceiver {
                 context,
                 reminder.channelName,
                 reminder.title,
-                reminder.channelIdentity
+                reminder.channelIdentity,
+                reminder.startMillis
         );
         if (!shown) {
             toast(context, context.getString(
