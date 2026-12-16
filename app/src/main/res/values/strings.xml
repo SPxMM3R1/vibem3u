@@ -169,8 +169,9 @@
     <string name="settings_reminders_no_permission_screen">Esta tele no tiene ese menú. Actívalo una vez desde un PC con: %1$s</string>
     <!-- Canales de adultos (0.6.36). -->
     <string name="adult_channels_section">Contenido adicional</string>
-    <string name="adult_channels_locked_detail">Bloqueados · no aparecen en ninguna parte</string>
-    <string name="adult_channels_unlocked_detail">Desbloqueados · visibles en esta tele</string>
+    <string name="adult_channels_row_title">Canales para adultos</string>
+    <string name="adult_channels_locked_detail">Bloqueados · no aparecen en ninguna parte.</string>
+    <string name="adult_channels_unlocked_detail">Desbloqueados · visibles en esta tele.</string>
     <string name="adult_channels_unlock">Desbloquear</string>
     <string name="adult_channels_lock">Bloquear</string>
     <string name="adult_unlock_message">Escribe tu clave. Los canales de adultos quedan visibles en esta tele hasta que los bloquees.</string>
@@ -228,7 +229,7 @@
     <string name="settings_reminders_add_hint">Para agregar uno, mantén OK sobre un programa en la Guía.</string>
     <string name="settings_reminders_permission_action">Permitir ›</string>
     <string name="settings_reminders_test_action">Enviar ›</string>
-    <string name="settings_reminders_test_description">Llega en 1 minuto</string>
+    <string name="settings_reminders_test_description">Llega en 1 minuto.</string>
     <string name="settings_secondary_list_hint">Opcional · continúa la numeración</string>
     <string name="settings_list_switch_on">Encendida</string>
     <string name="settings_list_switch_off">Apagada</string>

@@ -1,219 +1,262 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones › source (moderno). Se incluye desde activity_settings.xml (0.6.02). -->
+<!-- Opciones › Canales (0.7.07): listas en filas de 830 dp (rótulo de 155, dirección y detalle
+     en 490, estado e interruptor a la derecha), botones de texto bajo la dirección y filas de
+     740 dp para contenido adicional y ocultos. Sin tarjetas ni líneas. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_source"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:visibility="gone">
+
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="0dp"
-        android:layout_marginBottom="4dp"
         android:fontFamily="@font/roboto_medium"
-            android:letterSpacing="0.2"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.2"
         android:singleLine="true"
-        android:ellipsize="end"
         android:text="@string/settings_section_lists"
         android:textAllCaps="true"
         android:textColor="#6BFFFFFF"
-        android:textSize="7sp" />
-    <!-- Lista principal (0.6.13): dirección completa e interruptor; el ancho de la fila se alinea en código
-         con el borde derecho de la pestaña «Sistema». Apagada conserva la dirección. -->
+        android:textSize="7.5sp" />
+
     <LinearLayout
         android:id="@+id/playlist_row_1"
-        android:layout_width="match_parent"
+        android:layout_width="830dp"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:gravity="center_vertical"
-        android:minHeight="40dp"
-        android:orientation="horizontal"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:layout_marginTop="10dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
         <TextView
             android:id="@+id/playlist_1_label"
-            android:layout_width="108dp"
+            android:layout_width="155dp"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:text="@string/settings_primary_list_title"
-            android:textColor="@color/white"
-            android:textSize="11.5sp" />
-        <EditText
-            android:id="@+id/playlist_url"
+            android:textColor="@color/settings_row_title"
+            android:textSize="13sp" />
+
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="26dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/settings_input"
-            android:hint="@string/playlist_url_hint"
-            android:imeOptions="actionDone"
-            android:importantForAutofill="no"
-            android:inputType="textUri"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textColorHint="#78909C"
-            android:textSize="8.5sp" />
+            android:orientation="vertical">
+
+            <EditText
+                android:id="@+id/playlist_url"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/settings_input"
+                android:hint="@string/playlist_url_hint"
+                android:imeOptions="actionDone"
+                android:importantForAutofill="no"
+                android:includeFontPadding="false"
+                android:inputType="textUri"
+                android:padding="0dp"
+                android:singleLine="true"
+                android:textColor="@color/white"
+                android:textColorHint="#78909C"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/playlist_1_detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:text="@string/settings_primary_list_on"
+                android:textColor="@color/settings_row_detail"
+                android:textSize="9sp" />
+        </LinearLayout>
+
         <Switch
             android:id="@+id/playlist_enabled_1"
-            android:layout_width="88dp"
-            android:layout_height="26dp"
-            android:layout_marginStart="14dp"
+            android:layout_width="160dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
             android:background="@null"
             android:focusable="true"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.16"
             android:minHeight="0dp"
             android:nextFocusDown="@+id/playlist_enabled_2"
             android:showText="false"
             android:switchMinWidth="26dp"
-            android:switchPadding="8dp"
+            android:switchPadding="10dp"
             android:text="@string/settings_list_switch_on"
-            android:textColor="@color/minimal_button_text"
-            android:textSize="10sp"
+            android:textAllCaps="true"
+            android:textColor="@color/settings_list_switch_text"
+            android:textSize="6.5sp"
             android:thumb="@drawable/minimal_switch_thumb"
             android:track="@drawable/minimal_switch_track" />
     </LinearLayout>
-    <!-- Lista secundaria (0.6.13): dirección completa e interruptor; el ancho de la fila se alinea en código
-         con el borde derecho de la pestaña «Sistema». Apagada conserva la dirección. -->
+
     <LinearLayout
         android:id="@+id/playlist_row_2"
-        android:layout_width="match_parent"
+        android:layout_width="830dp"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:gravity="center_vertical"
-        android:minHeight="40dp"
-        android:orientation="horizontal"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+        android:layout_marginTop="14dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
         <TextView
             android:id="@+id/playlist_2_label"
-            android:layout_width="108dp"
+            android:layout_width="155dp"
             android:layout_height="wrap_content"
+            android:includeFontPadding="false"
             android:text="@string/settings_secondary_list_title"
-            android:textColor="@color/white"
-            android:textSize="11.5sp" />
-        <EditText
-            android:id="@+id/playlist_url_2"
+            android:textColor="@color/settings_row_title"
+            android:textSize="13sp" />
+
+        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="26dp"
+            android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:background="@drawable/settings_input"
-            android:hint="@string/settings_secondary_list_hint"
-            android:imeOptions="actionDone"
-            android:importantForAutofill="no"
-            android:inputType="textUri"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textColorHint="#78909C"
-            android:textSize="8.5sp" />
+            android:orientation="vertical">
+
+            <EditText
+                android:id="@+id/playlist_url_2"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/settings_input"
+                android:hint="@string/settings_secondary_list_hint"
+                android:imeOptions="actionDone"
+                android:importantForAutofill="no"
+                android:includeFontPadding="false"
+                android:inputType="textUri"
+                android:padding="0dp"
+                android:singleLine="true"
+                android:textColor="@color/white"
+                android:textColorHint="#78909C"
+                android:textSize="10sp" />
+
+            <TextView
+                android:id="@+id/playlist_2_detail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:includeFontPadding="false"
+                android:text="@string/settings_list_off"
+                android:textColor="@color/settings_row_detail"
+                android:textSize="9sp" />
+        </LinearLayout>
+
         <Switch
             android:id="@+id/playlist_enabled_2"
-            android:layout_width="88dp"
-            android:layout_height="26dp"
-            android:layout_marginStart="14dp"
+            android:layout_width="160dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
             android:background="@null"
             android:focusable="true"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.16"
             android:minHeight="0dp"
             android:nextFocusDown="@+id/save_button"
             android:showText="false"
             android:switchMinWidth="26dp"
-            android:switchPadding="8dp"
+            android:switchPadding="10dp"
             android:text="@string/settings_list_switch_on"
-            android:textColor="@color/minimal_button_text"
-            android:textSize="10sp"
+            android:textAllCaps="true"
+            android:textColor="@color/settings_list_switch_text"
+            android:textSize="6.5sp"
             android:thumb="@drawable/minimal_switch_thumb"
             android:track="@drawable/minimal_switch_track" />
     </LinearLayout>
+
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginStart="155dp"
+        android:layout_marginTop="12dp"
         android:orientation="horizontal">
+
         <Button
             android:id="@+id/save_button"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginStart="0dp"
+            android:layout_height="wrap_content"
             android:background="@drawable/focus_button"
             android:focusable="true"
             android:includeFontPadding="false"
             android:minHeight="0dp"
             android:minWidth="0dp"
-            android:paddingStart="0dp"
-            android:paddingEnd="0dp"
-            android:paddingTop="0dp"
-            android:paddingBottom="0dp"
+            android:padding="0dp"
             android:stateListAnimator="@null"
             android:text="@string/save_and_play"
             android:textAllCaps="false"
             android:textColor="@color/minimal_button_text"
-            android:textSize="10.5sp" />
+            android:textSize="12sp" />
+
         <Button
             android:id="@+id/cancel_button"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginStart="22dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="18dp"
             android:background="@drawable/focus_button"
             android:focusable="true"
             android:includeFontPadding="false"
             android:minHeight="0dp"
             android:minWidth="0dp"
-            android:paddingStart="0dp"
-            android:paddingEnd="0dp"
-            android:paddingTop="0dp"
-            android:paddingBottom="0dp"
+            android:padding="0dp"
             android:stateListAnimator="@null"
             android:text="@string/cancel"
             android:textAllCaps="false"
             android:textColor="@color/minimal_button_text"
-            android:textSize="10.5sp" />
+            android:textSize="12sp" />
     </LinearLayout>
+
     <TextView
         android:id="@+id/url_error"
-        android:layout_width="match_parent"
+        android:layout_width="830dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
+        android:layout_marginTop="6dp"
+        android:includeFontPadding="false"
         android:textColor="@color/red"
-        android:textSize="8.5sp"
+        android:textSize="9sp"
         android:visibility="gone" />
-    <!-- Canales de adultos (0.6.36, mockup aprobado): fila Desbloquear/Bloquear; la llena SettingsActivity. -->
+
     <TextView
         android:id="@+id/adult_channels_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="4dp"
+        android:layout_marginTop="28dp"
         android:fontFamily="@font/roboto_medium"
+        android:includeFontPadding="false"
         android:letterSpacing="0.2"
         android:singleLine="true"
         android:text="@string/adult_channels_section"
         android:textAllCaps="true"
         android:textColor="#6BFFFFFF"
-        android:textSize="7sp" />
+        android:textSize="7.5sp" />
+
     <LinearLayout
         android:id="@+id/adult_channels_container"
-        android:layout_width="match_parent"
+        android:layout_width="740dp"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:orientation="vertical" />
-    <!-- Ocultos en esta TV (0.5.90): solo aparece si hay alguno. -->
+
     <TextView
         android:id="@+id/hidden_channels_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="4dp"
+        android:layout_marginTop="20dp"
         android:fontFamily="@font/roboto_medium"
-            android:letterSpacing="0.2"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.2"
         android:singleLine="true"
         android:text="@string/hidden_channels_title"
         android:textAllCaps="true"
         android:textColor="#6BFFFFFF"
-        android:textSize="7sp"
-        android:visibility="gone" />
+        android:textSize="7.5sp" />
+
     <LinearLayout
         android:id="@+id/hidden_channels_container"
-        android:layout_width="match_parent"
+        android:layout_width="740dp"
         android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone" />
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
 </LinearLayout>

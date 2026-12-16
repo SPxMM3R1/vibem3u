@@ -453,11 +453,11 @@ public final class SettingsActivity extends Activity {
         listSwitch.setText(on ? R.string.settings_list_switch_on : R.string.settings_list_switch_off);
         // El texto nuevo pierde la negrita del foco: se vuelve a marcar.
         if (listSwitch.hasFocus()) styleMinimalFocus(listSwitch, true);
-        if (label != null) {
-            label.setText(twoLine(getString(title),
-                    getString(on ? onDetail : R.string.settings_list_off)));
-        }
-        input.setAlpha(on ? 1f : 0.4f);
+        if (label != null) label.setText(title);
+        TextView detail = findViewById(listSwitch == playlistOneSwitch
+                ? R.id.playlist_1_detail : R.id.playlist_2_detail);
+        if (detail != null) detail.setText(onDetail);
+        input.setAlpha(on ? 1f : 0.62f);
     }
 
     /** Ancho de la columna en la pestaña Canales (0 = el normal de 390 dp). */
@@ -1389,7 +1389,7 @@ public final class SettingsActivity extends Activity {
         container.removeAllViews();
         boolean unlocked = AdultChannels.isUnlocked(this);
         View row = settingsActionRow(
-                getString(R.string.adult_channels_section),
+                getString(R.string.adult_channels_row_title),
                 getString(unlocked ? R.string.adult_channels_unlocked_detail
                         : R.string.adult_channels_locked_detail),
                 getString(unlocked ? R.string.adult_channels_lock : R.string.adult_channels_unlock));
@@ -1450,13 +1450,10 @@ public final class SettingsActivity extends Activity {
         if (title == null || container == null) return;
         java.util.List<ChannelVisibility.Entry> hidden = new ChannelVisibility(this).hiddenEntries();
         container.removeAllViews();
-        int visibility = hidden.isEmpty() ? View.GONE : View.VISIBLE;
-        title.setVisibility(visibility);
-        container.setVisibility(visibility);
-        if (hidden.isEmpty()) {
-            hiddenChannelsExpanded = false;
-            return;
-        }
+        // El mockup muestra siempre la sección, aunque no haya canales ocultos («0 canales ocultos»).
+        title.setVisibility(View.VISIBLE);
+        container.setVisibility(View.VISIBLE);
+        if (hidden.isEmpty()) hiddenChannelsExpanded = false;
         View summary = settingsActionRow(
                 getResources().getQuantityString(R.plurals.hidden_channels_summary, hidden.size(), hidden.size()),
                 getString(R.string.hidden_channels_detail),
