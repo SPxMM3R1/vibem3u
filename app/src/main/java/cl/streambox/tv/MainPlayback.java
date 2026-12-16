@@ -1931,10 +1931,15 @@ abstract class MainPlayback extends MainState {
         qualityUpgradeOffer = offer.getSource();
         String quality = offer.getQuality();
         String shortQuality = quality.contains(" · ") ? quality.substring(0, quality.indexOf(" · ")) : quality;
+        String qualityDetail = quality.contains(" · ")
+                ? quality.substring(quality.indexOf(" · ") + 3) : quality;
+        String providerId = offer.getSource() == null ? "" : offer.getSource().getResolverId();
+        String provider = "tvvoo".equalsIgnoreCase(providerId) ? "TvVoo"
+                : "highfly".equalsIgnoreCase(providerId) ? "Highfly" : offer.getLabel();
         qualityUpgradeTitle.setText(getString(R.string.quality_upgrade_title,
-                channel.getName(), shortQuality));
+                shortQuality, provider));
         qualityUpgradeMessage.setText(getString(R.string.quality_upgrade_message,
-                offer.getLabel(), quality.replace(" · ", " a "), currentHeight));
+                shortQuality, qualityDetail, currentHeight));
         qualityUpgradeOverlay.setVisibility(View.VISIBLE);
         qualityUpgradeSwitch.requestFocus();
         if (qualityUpgradeTimerAnimation != null) qualityUpgradeTimerAnimation.cancel();
@@ -1963,10 +1968,10 @@ abstract class MainPlayback extends MainState {
         }
         switch (keyCode) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
-                qualityUpgradeSwitch.requestFocus();
+                qualityUpgradeDismiss.requestFocus();
                 return true;
             case KeyEvent.KEYCODE_DPAD_RIGHT:
-                qualityUpgradeDismiss.requestFocus();
+                qualityUpgradeSwitch.requestFocus();
                 return true;
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:

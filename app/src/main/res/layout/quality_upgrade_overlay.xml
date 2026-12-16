@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aviso «Mejor calidad disponible»: no detiene el video ni lo atenúa. 0.5.98: flota a la
-     derecha sobre una sombra desde el borde, como el selector (antes, abajo a la izquierda). Se cierra solo; si el cambio falla, la app vuelve a la anterior. -->
+<!-- Mejor calidad disponible (0.7.07): misma escena que los demás avisos, abajo a la izquierda.
+     Kicker, título 28 sp, mensaje 11 sp, «Seguir así» y «Cambiar» (foco inicial) y barra fina
+     de tiempo. No detiene el video. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/quality_upgrade_overlay"
     android:layout_width="match_parent"
@@ -8,27 +9,30 @@
     android:visibility="gone">
 
     <View
-        android:layout_width="560dp"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="end"
-        android:background="@drawable/quality_toast_scrim" />
+        android:background="@drawable/scene_scrim_start" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="360dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/scene_scrim" />
 
     <LinearLayout
-        android:layout_width="320dp"
+        android:layout_width="760dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="end|center_vertical"
-        android:layout_marginEnd="60dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="74dp"
         android:orientation="vertical">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:includeFontPadding="false"
             android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
             android:letterSpacing="0.2"
-            android:drawablePadding="7dp"
-            android:drawableStart="@drawable/minimal_live_dot"
-            android:gravity="center_vertical"
             android:text="@string/quality_upgrade_kicker"
             android:textAllCaps="true"
             android:textColor="#9EFFFFFF"
@@ -38,64 +42,60 @@
             android:id="@+id/quality_upgrade_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="5dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:textColor="@color/white"
-            android:textSize="26sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/quality_upgrade_message"
-            android:layout_width="match_parent"
+            android:layout_width="590dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:lineSpacingMultiplier="1.4"
-            android:textColor="#BDFFFFFF"
+            android:layout_marginTop="7dp"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.35"
+            android:textColor="#B8FFFFFF"
             android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="15dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
-
-            <Button
-                android:id="@+id/quality_upgrade_switch"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="23dp"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/quality_upgrade_switch"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
 
             <Button
                 android:id="@+id/quality_upgrade_dismiss"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="19dp"
                 android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
+                android:includeFontPadding="false"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
+                android:padding="0dp"
                 android:stateListAnimator="@null"
                 android:text="@string/quality_upgrade_dismiss"
                 android:textAllCaps="false"
                 android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/quality_upgrade_switch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/scene_button"
+                android:includeFontPadding="false"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:stateListAnimator="@null"
+                android:text="@string/quality_upgrade_switch"
+                android:textAllCaps="false"
+                android:textColor="@color/scene_button_text"
+                android:textSize="12sp" />
         </LinearLayout>
 
         <ProgressBar
@@ -103,7 +103,7 @@
             style="@style/Widget.VibeM3U.LineProgress"
             android:layout_width="110dp"
             android:layout_height="1dp"
-            android:layout_marginTop="13dp"
+            android:layout_marginTop="10dp"
             android:max="1000"
             android:progress="1000" />
     </LinearLayout>
