@@ -269,17 +269,10 @@ abstract class MainOverlays extends MainPlayback {
         }
     }
 
-    /** «Conectando» (0.7.07): el OSD queda oculto mientras carga y vuelve al terminar. */
-    boolean osdHiddenForLoading;
-
     void showLoadingState(String message) {
         if (loadingPanel == null || isFinishing()) return;
         clearResourceWarning();
         loadingPanel.setVisibility(View.VISIBLE);
-        if (channelOverlay != null && channelOverlay.getVisibility() == View.VISIBLE) {
-            osdHiddenForLoading = true;
-            channelOverlay.setVisibility(View.INVISIBLE);
-        }
         // Pantalla negra (sin imagen todavía): todo lo que se ve encima, al 70 % (0.5.90).
         setBlackScreenDim(!hasRenderedVideoFrame());
         String safeMessage = SafePlaybackText.detail(message == null ? "" : message.trim());
@@ -405,12 +398,6 @@ abstract class MainOverlays extends MainPlayback {
         clearResourceWarning();
         stopLoadingTextAnimation();
         if (loadingPanel != null) loadingPanel.setVisibility(View.GONE);
-        if (osdHiddenForLoading) {
-            if (channelOverlay != null && channelOverlay.getVisibility() == View.INVISIBLE) {
-                channelOverlay.setVisibility(View.VISIBLE);
-            }
-            osdHiddenForLoading = false;
-        }
         setBlackScreenDim(false);
     }
 
@@ -481,8 +468,6 @@ abstract class MainOverlays extends MainPlayback {
         String eyebrow = String.format(Locale.ROOT, "%03d", displayNumber) + " · " + channel.getName();
         if (!AppStrings.isBlank(channel.getGroup())) eyebrow += " · " + channel.getGroup().trim();
         if (osdEyebrow != null) osdEyebrow.setText(eyebrow);
-        if (loadingEyebrow != null) loadingEyebrow.setText(eyebrow);
-        if (loadingTitle != null) loadingTitle.setText(channel.getName());
     }
 
     /** Etiqueta en mayúsculas espaciadas dentro de un texto mixto (no hay span de interletrado). */
@@ -539,9 +524,6 @@ abstract class MainOverlays extends MainPlayback {
         long now = System.currentTimeMillis();
         if (RewindNowPlaying.isRewind(channel)) requestRewindNowPlaying();
         EpgProgramme programme = currentProgrammeFor(channel, now);
-        if (loadingTitle != null) {
-            loadingTitle.setText(programme == null ? channel.getName() : programme.getTitle());
-        }
 
         if (programme == null) {
             contentTitle.setText(AppStrings.isBlank(channel.getGroup())
