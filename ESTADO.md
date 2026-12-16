@@ -5,20 +5,17 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
-- **0.7.06** (324): diseño implícito: Guía sin cajas, rieles ni puntos; horario cian para lo que está al aire con formato `HH:mm – HH:mm` y foco solo con letras blancas en negrita; incluye #151 (`trash-backup`). APK `VibeM3U-v0.7.06.apk` (3.059.664 bytes, SHA-256 `be3ba5dbc105ecae65a4bea3d39f9a060bf325568b5c404deda97db3f1cd5a30`).
+- **0.7.07** (325): rediseño implícito completo: Selector (calidades en texto, pulso de trazos finos), Opciones (7 pestañas), Escenas (papelera, salir, actualización, mejor calidad, error, recordatorio, vinculación), aviso breve y «Conectando»; Guía sin cajas y foco solo en negrita. APK `VibeM3U-v0.7.07.apk` (3.062.519 bytes, SHA-256 `64018107ed865425ca2c3961cc977a3c62db4d69ffff2b2c40099221151af00f`): https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.07
+- **0.7.06** (324): diseño implícito de la Guía; #151 (`trash-backup`).
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
 - **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
-## En `main` sin publicar
+## Sin publicar
 
-- Guía: foco sin rehacer escena (solo filas con `rowKey` cambiado); verificado en emulador.
-- Selector: calidades con «EN USO», acciones arriba y pulso de trazos finos; verificado.
-- Opciones: 7 pestañas del mockup (encabezado y ancho completo); ok.
-- Escenas: papelera, salir, actualización, calidad, error, recordatorio y vinculación del mockup; ok.
-- Extras: aviso breve y Conectando del mockup; ok.
+- Nada: 0.7.07 publicado incluye Guía, Selector, Opciones, Escenas, aviso breve y Conectando.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -58,7 +55,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   vuelve el `Live`. Verificar en TV/emulador.
 - Vuelta de otra app (#137) y catálogo ETag (#139), 0.7.02.
 - Una lista publicada vacía (solo `#EXTM3U`) vacía la caché; la TV deja de mostrar la Lista 2 vieja.
-- Guía implícita y diseño sin cajas, rieles, puntos ni subrayados (0.7.06): verificar en la Hisense.
+- Rediseño implícito completo (0.7.07): Selector, Opciones, Escenas, aviso breve y Conectando en la Hisense (incluye Guía 0.7.06).
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
