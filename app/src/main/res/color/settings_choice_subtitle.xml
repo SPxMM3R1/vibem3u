@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Subvalor de una opción elegible de Opciones: 34 % en reposo, 55 % con foco. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#8CFFFFFF" />
+    <item android:color="#57FFFFFF" />
+</selector>

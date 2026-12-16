@@ -185,7 +185,7 @@ public final class SettingsActivity extends Activity {
     private ArrayList<String> audioKeys = new ArrayList<>();
     private int selectedAudioIndex = -1;
     private int initialAudioIndex = -1;
-    private final List<Button> audioOptionButtons = new ArrayList<>();
+    private final List<ChoiceOption> audioOptionChoices = new ArrayList<>();
     private boolean adjustAudioSyncOnSave;
     private boolean automaticQuality;
     private int selectedQualityIndex = -1;
@@ -193,9 +193,9 @@ public final class SettingsActivity extends Activity {
     private ArrayList<Integer> qualityBitrates = new ArrayList<>();
     private ArrayList<Integer> qualityWidths = new ArrayList<>();
     private ArrayList<Integer> qualityHeights = new ArrayList<>();
-    private Button automaticQualityButton;
-    private final List<Button> qualityOptionButtons = new ArrayList<>();
-    private final List<Button> qualityFocusButtons = new ArrayList<>();
+    private ChoiceOption automaticQualityChoice;
+    private final List<ChoiceOption> qualityOptionChoices = new ArrayList<>();
+    private final List<View> qualityFocusButtons = new ArrayList<>();
     /**
      * Seeds a completely unconfigured installation and fills only a missing
      * Highfly manifest. Existing playlist choices remain authoritative,
@@ -483,12 +483,11 @@ public final class SettingsActivity extends Activity {
     }
 
     private void applyContentWidth() {
-        if (settingsContent == null || tabPages == null) return;
-        boolean lists = tabPages[selectedTabIndex].getId() == R.id.tab_page_source;
-        int width = lists && listsColumnWidth > 0 ? listsColumnWidth : dp(390);
+        if (settingsContent == null) return;
+        // Desde 0.7.07 todas las páginas usan el ancho completo (márgenes 32/36 dp del panel).
         ViewGroup.LayoutParams params = settingsContent.getLayoutParams();
-        if (params.width == width) return;
-        params.width = width;
+        if (params.width == ViewGroup.LayoutParams.MATCH_PARENT) return;
+        params.width = ViewGroup.LayoutParams.MATCH_PARENT;
         settingsContent.setLayoutParams(params);
     }
 
@@ -689,8 +688,8 @@ public final class SettingsActivity extends Activity {
         // 390 dp para el contenido); clásico: ancho de pantalla con márgenes.
         int width = settingsRoot.getWidth();
         int gravity = Gravity.TOP | Gravity.START;
-        if (settingsPanel.getPaddingStart() != dp(48)) {
-            settingsPanel.setPaddingRelative(dp(48), 0, dp(36), 0);
+        if (settingsPanel.getPaddingStart() != dp(32)) {
+            settingsPanel.setPaddingRelative(dp(32), 0, dp(36), 0);
         }
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) settingsPanel.getLayoutParams();
         if (params.width == width && params.gravity == gravity) return;
@@ -785,9 +784,9 @@ public final class SettingsActivity extends Activity {
             });
             return;
         }
-        float size = 23f;
+        float size = 28f;
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
-        while (size > 17f && view.getPaint().measureText(programme) > available) {
+        while (size > 20f && view.getPaint().measureText(programme) > available) {
             size -= 1f;
             view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         }
@@ -804,7 +803,7 @@ public final class SettingsActivity extends Activity {
                 && labels.size() > 1 && labels.size() == keys.size();
         row.setVisibility(valid ? View.VISIBLE : View.GONE);
         container.removeAllViews();
-        audioOptionButtons.clear();
+        audioOptionChoices.clear();
         if (!valid) return;
         audioLabels = labels;
         audioKeys = keys;
@@ -813,23 +812,24 @@ public final class SettingsActivity extends Activity {
         initialAudioIndex = selectedAudioIndex;
         for (int index = 0; index < labels.size(); index++) {
             final int optionIndex = index;
-            Button chip = createQualityChip(labels.get(index));
-            chip.setOnClickListener(view -> {
+            ChoiceOption choice = createChoiceOption(labels.get(index), "");
+            choice.root.setOnClickListener(view -> {
                 selectedAudioIndex = optionIndex;
-                for (int other = 0; other < audioOptionButtons.size(); other++) {
-                    audioOptionButtons.get(other).setSelected(other == selectedAudioIndex);
-                }
+                updateAudioOptionLabels();
             });
-            chip.setSelected(index == selectedAudioIndex);
-            addWrappedOption(container, chip);
-            audioOptionButtons.add(chip);
+            addWrappedChoice(container, choice);
+            audioOptionChoices.add(choice);
+        }
+        updateAudioOptionLabels();
+    }
+
+    private void updateAudioOptionLabels() {
+        for (int index = 0; index < audioOptionChoices.size(); index++) {
+            audioOptionChoices.get(index).setSelected(index == selectedAudioIndex);
         }
     }
 
-    /**
-     * Fila «Sincronía del audio» (0.6.31, mockup aprobado): como «Tamaño del logo», OK vuelve
-     * al video y el ajuste queda solo sobre él.
-     */
+    /** Fila «Sincronía del audio»: OK vuelve al video y el ajuste queda solo sobre él. */
     private void bindAudioSync(Intent intent) {
         View row = findViewById(R.id.settings_audio_sync_row);
         TextView action = findViewById(R.id.settings_audio_sync_action);
@@ -943,9 +943,9 @@ public final class SettingsActivity extends Activity {
 
     private void renderQualityOptions() {
         qualityOptionsContainer.removeAllViews();
-        qualityOptionButtons.clear();
+        qualityOptionChoices.clear();
         qualityFocusButtons.clear();
-        automaticQualityButton = null;
+        automaticQualityChoice = null;
 
         if (qualityLabels.isEmpty()) {
             qualityStatus.setVisibility(View.VISIBLE);
@@ -954,106 +954,159 @@ public final class SettingsActivity extends Activity {
         qualityStatus.setVisibility(View.GONE);
 
         if (qualityLabels.size() > 1) {
-            automaticQualityButton = createQualityOptionButton(
-                    getString(R.string.stream_quality_automatic)
-            );
-            automaticQualityButton.setOnClickListener(view -> {
+            automaticQualityChoice = createChoiceOption(
+                    getString(R.string.settings_quality_auto),
+                    getString(R.string.settings_quality_auto_detail));
+            automaticQualityChoice.root.setOnClickListener(view -> {
                 automaticQuality = true;
                 selectedQualityIndex = -1;
                 updateQualityOptionLabels();
             });
-            addQualityOption(automaticQualityButton);
-            qualityFocusButtons.add(automaticQualityButton);
+            addWrappedChoice(qualityOptionsContainer, automaticQualityChoice);
+            qualityFocusButtons.add(automaticQualityChoice.root);
         }
 
         for (int index = 0; index < qualityLabels.size(); index++) {
             final int optionIndex = index;
-            Button button = createQualityOptionButton(qualityLabels.get(index));
-            button.setOnClickListener(view -> {
+            String[] parts = qualityTitleAndDetail(qualityLabels.get(index), index);
+            ChoiceOption choice = createChoiceOption(parts[0], parts[1]);
+            choice.root.setOnClickListener(view -> {
                 automaticQuality = false;
                 selectedQualityIndex = optionIndex;
                 updateQualityOptionLabels();
             });
-            addQualityOption(button);
-            qualityOptionButtons.add(button);
-            qualityFocusButtons.add(button);
+            addWrappedChoice(qualityOptionsContainer, choice);
+            qualityOptionChoices.add(choice);
+            qualityFocusButtons.add(choice.root);
         }
         updateQualityOptionLabels();
     }
 
-    private Button createQualityOptionButton(String text) {
-        return createQualityChip(text);
+    /** «1080p · 5.2 Mbps» se separa en título y subvalor; si falta, se usa la tasa de bits. */
+    private String[] qualityTitleAndDetail(String label, int index) {
+        String text = label == null ? "" : label.trim();
+        int split = text.indexOf(" \u00b7 ");
+        String title = split > 0 ? text.substring(0, split).trim() : text;
+        String detail = split > 0 ? text.substring(split + 3).trim() : "";
+        if (detail.isEmpty() && index < qualityBitrates.size()) {
+            int bitrate = qualityBitrates.get(index);
+            if (bitrate > 0) detail = String.format(Locale.ROOT, "%.1f Mbps", bitrate / 1_000_000f);
+        }
+        return new String[]{title, detail};
     }
 
-    /**
-     * Calidades en el moderno: pasan a la línea siguiente cuando no caben en la columna (390 dp).
-     * Antes iban de a 5 por línea sin medir y la cuarta se partía («480p · 1.2 / Mbps», 0.6.02).
-     */
-    private static final int QUALITY_COLUMN_DP = 390;
-    /** Margen, relleno y el punto verde de «en uso» que se suma al texto de cada opción. */
-    private static final int QUALITY_CHIP_EXTRA_DP = 20 + 10 + 16;
-    private void addQualityOption(Button option) {
-        addWrappedOption(qualityOptionsContainer, option);
+    /** Opción elegible de Opciones: título, subvalor opcional y «EN USO» cian si está elegida. */
+    private ChoiceOption createChoiceOption(String titleText, String subtitleText) {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setFocusable(true);
+        root.setFocusableInTouchMode(true);
+        root.setBackgroundResource(R.drawable.segment_option);
+        root.setPadding(0, 0, 0, 0);
+        root.setMinimumWidth(0);
+
+        TextView title = new TextView(this);
+        title.setText(titleText);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        title.setIncludeFontPadding(false);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setTextColor(getColorStateList(R.color.settings_choice_title));
+        title.setDuplicateParentStateEnabled(true);
+        root.addView(title, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        float width = title.getPaint().measureText(titleText);
+
+        TextView subtitle = null;
+        if (!AppStrings.isBlank(subtitleText)) {
+            subtitle = new TextView(this);
+            subtitle.setText(subtitleText);
+            subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7f);
+            subtitle.setFontFeatureSettings("tnum");
+            subtitle.setIncludeFontPadding(false);
+            subtitle.setSingleLine(true);
+            subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            subtitle.setTextColor(getColorStateList(R.color.settings_choice_subtitle));
+            subtitle.setDuplicateParentStateEnabled(true);
+            LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            subtitleParams.topMargin = dp(1);
+            root.addView(subtitle, subtitleParams);
+            width = Math.max(width, subtitle.getPaint().measureText(subtitleText));
+        }
+
+        TextView caption = new TextView(this);
+        caption.setText(getString(R.string.source_selector_screens_in_use).toUpperCase(Locale.ROOT));
+        caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 6.2f);
+        caption.setTypeface(AppFonts.medium(this));
+        caption.setLetterSpacing(0.16f);
+        caption.setIncludeFontPadding(false);
+        caption.setSingleLine(true);
+        caption.setTextColor(0xFF00B8D9);
+        caption.setVisibility(View.GONE);
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        captionParams.topMargin = dp(2);
+        root.addView(caption, captionParams);
+
+        ChoiceOption choice = new ChoiceOption(root, title, subtitle, caption,
+                (int) Math.ceil(width) + dp(1));
+        root.setTag(choice);
+        return choice;
     }
 
-    /** Agrega una opción de texto y pasa a otra línea cuando no cabe en la columna. */
-    private void addWrappedOption(LinearLayout container, Button option) {
+    /** Agrega una opción elegible y pasa a otra línea cuando no cabe en la columna. */
+    private void addWrappedChoice(LinearLayout container, ChoiceOption option) {
         int lines = container.getChildCount();
-        LinearLayout line = lines == 0 ? null
-                : (LinearLayout) container.getChildAt(lines - 1);
-        int width = Math.round(option.getPaint().measureText(option.getText().toString()))
-                + dp(QUALITY_CHIP_EXTRA_DP);
+        LinearLayout line = lines == 0 ? null : (LinearLayout) container.getChildAt(lines - 1);
         int lineWidth = line != null && line.getTag() instanceof Integer ? (Integer) line.getTag() : 0;
+        int gap = line != null && line.getChildCount() > 0 ? dp(19) : 0;
         if (line == null || (line.getChildCount() > 0
-                && lineWidth + width > dp(QUALITY_COLUMN_DP))) {
-            lineWidth = 0;
+                && lineWidth + gap + option.width > dp(426))) {
             line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setBaselineAligned(false);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            if (lines > 0) params.topMargin = dp(8);
+            if (lines > 0) params.topMargin = dp(9);
             container.addView(line, params);
+            lineWidth = 0;
+            gap = 0;
         }
-        if (line.getChildCount() == 0) {
-            ((LinearLayout.LayoutParams) option.getLayoutParams()).setMarginStart(0);
-        }
-        line.addView(option);
-        line.setTag(lineWidth + width);
+        LinearLayout.LayoutParams optionParams = new LinearLayout.LayoutParams(
+                option.width, LinearLayout.LayoutParams.WRAP_CONTENT);
+        if (gap > 0) optionParams.setMarginStart(gap);
+        line.addView(option.root, optionParams);
+        line.setTag(lineWidth + gap + option.width);
     }
 
-    private Button createQualityChip(String text) {
-        Button chip = new Button(this);
-        // Moderno (0.5.96): opción de texto; la elegida con punto verde, el foco con línea.
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(26));
-        params.setMarginEnd(dp(20));
-        chip.setLayoutParams(params);
-        chip.setId(View.generateViewId());
-        chip.setBackgroundResource(R.drawable.segment_option);
-        chip.setTextColor(getColorStateList(R.color.segment_option_text));
-        chip.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        chip.setIncludeFontPadding(false);
-        chip.setMinHeight(0);
-        chip.setMinWidth(0);
-        chip.setMinimumHeight(0);
-        chip.setMinimumWidth(0);
-        chip.setPadding(0, 0, dp(10), 0);
-        chip.setStateListAnimator(null);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        chip.setAllCaps(false);
-        chip.setText(text);
-        return chip;
+    private static final class ChoiceOption {
+        final LinearLayout root;
+        final TextView title;
+        final TextView subtitle;
+        final TextView caption;
+        final int width;
+
+        ChoiceOption(LinearLayout root, TextView title, TextView subtitle, TextView caption, int width) {
+            this.root = root;
+            this.title = title;
+            this.subtitle = subtitle;
+            this.caption = caption;
+            this.width = width;
+        }
+
+        void setSelected(boolean selected) {
+            root.setSelected(selected);
+            caption.setVisibility(selected ? View.VISIBLE : View.GONE);
+        }
     }
 
     private void updateQualityOptionLabels() {
-        if (automaticQualityButton != null) {
-            // Moderno: lo elegido lo marca el punto verde, sin «✓».
-            automaticQualityButton.setText(getString(R.string.stream_quality_automatic));
+        if (automaticQualityChoice != null) {
+            automaticQualityChoice.setSelected(automaticQuality);
         }
-        if (automaticQualityButton != null) automaticQualityButton.setSelected(automaticQuality);
-        for (int index = 0; index < qualityOptionButtons.size(); index++) {
-            qualityOptionButtons.get(index).setText(qualityLabels.get(index));
-            qualityOptionButtons.get(index).setSelected(!automaticQuality
+        for (int index = 0; index < qualityOptionChoices.size(); index++) {
+            qualityOptionChoices.get(index).setSelected(!automaticQuality
                     && index == selectedQualityIndex);
         }
     }
@@ -1110,12 +1163,6 @@ public final class SettingsActivity extends Activity {
                 View side = findViewById(R.id.settings_side_column);
                 if (side != null) {
                     side.setVisibility(tabPages[index].getId() == R.id.tab_page_playback
-                            ? View.VISIBLE : View.GONE);
-                }
-                // Segunda columna de Proveedores (0.6.39): Highfly Premium y Avanzado.
-                View providersSide = findViewById(R.id.providers_side_column);
-                if (providersSide != null) {
-                    providersSide.setVisibility(tabPages[index].getId() == R.id.tab_page_providers
                             ? View.VISIBLE : View.GONE);
                 }
             }
@@ -1443,13 +1490,13 @@ public final class SettingsActivity extends Activity {
         row.setFocusable(true);
         row.setClickable(true);
         row.setId(View.generateViewId());
-        row.setPadding(0, dp(6), 0, dp(6));
+        row.setPadding(0, dp(4), 0, dp(4));
         LinearLayout texts = new LinearLayout(this);
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setDuplicateParentStateEnabled(true);
         TextView title = new TextView(this);
         title.setText(titleText);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         title.setTextColor(getColorStateList(R.color.settings_row_title));
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1458,19 +1505,19 @@ public final class SettingsActivity extends Activity {
         texts.addView(title);
         TextView detail = new TextView(this);
         detail.setText(detailText);
-        detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
+        detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
         detail.setTextColor(getColorStateList(R.color.settings_row_detail));
         detail.setIncludeFontPadding(false);
         detail.setDuplicateParentStateEnabled(true);
         LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        detailParams.topMargin = dp(3);
+        detailParams.topMargin = dp(1);
         texts.addView(detail, detailParams);
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView value = new TextView(this);
         value.setText(valueText);
-        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        value.setTextColor(getColorStateList(R.color.settings_row_title));
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        value.setTextColor(getColorStateList(R.color.settings_action_text));
         value.setIncludeFontPadding(false);
         value.setDuplicateParentStateEnabled(true);
         row.addView(value);
@@ -1584,18 +1631,14 @@ public final class SettingsActivity extends Activity {
             for (TextView tab : tabs) if (tab == view) return;
         }
         TextView target;
-        boolean line;
+        // Diseño implícito (0.7.07): el foco nunca dibuja línea; solo negrita en el primer texto.
+        boolean line = false;
         if (view instanceof Switch) {
             target = (TextView) view;
-            // Interruptores de las listas (0.6.13, pedido del usuario): solo negrita, sin línea;
-            // su bolita también se aclara con el foco.
-            line = view != playlistOneSwitch && view != playlistTwoSwitch;
         } else if (view instanceof TextView) {
             target = (TextView) view;
-            line = false;
         } else if (view instanceof android.view.ViewGroup) {
             target = firstTextView((android.view.ViewGroup) view);
-            line = true;
         } else {
             return;
         }
@@ -1710,11 +1753,7 @@ public final class SettingsActivity extends Activity {
                 : View.FOCUS_RIGHT;
         View target = focusedView.focusSearch(direction);
         if (target == null) return false;
-        if (isDescendantOf(target, tabPages[selectedTabIndex])) return true;
-        // Segunda columna de Proveedores (0.6.39): está fuera de la página pero es de esa pestaña.
-        View providersSide = findViewById(R.id.providers_side_column);
-        return providersSide != null && providersSide.getVisibility() == View.VISIBLE
-                && (isDescendantOf(target, providersSide) || isDescendantOf(focusedView, providersSide));
+        return isDescendantOf(target, tabPages[selectedTabIndex]);
     }
 
     private boolean isFooterButtonFocused() {

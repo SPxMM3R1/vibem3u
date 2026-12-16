@@ -34,4 +34,5 @@
         android:text="@string/settings_provider_selection_web"
         android:textColor="@color/minimal_muted"
         android:textSize="8.5sp" />
+    <include layout="@layout/settings_page_proveedores_extra" />
 </LinearLayout>

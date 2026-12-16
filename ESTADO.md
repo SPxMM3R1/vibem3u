@@ -17,9 +17,9 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## En `main` sin publicar
 
-- Guía: mover el foco ya no rehace la escena (solo se regraban las filas con `rowKey` cambiado). Verificado en emulador oculto.
-- Selector: calidades con «EN USO» cian, acciones arriba y pulso de trazos finos; verificado en emulador.
-- `DesignContractTest`; detalle del programa y sincronía de audio sin tarjeta/subrayados; selector sin fuentes limpio.
+- Guía: foco sin rehacer escena (solo filas con `rowKey` cambiado); verificado en emulador.
+- Selector: calidades con «EN USO», acciones arriba y pulso de trazos finos; verificado.
+- Opciones: encabezado y ancho completo; «En reproducción» según mockup. Verificado en emulador. `DesignContractTest` sigue.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
