@@ -446,7 +446,7 @@
     <string name="channel_trash_unavailable">Este canal no tiene una fila en el editor; solo se puede ocultar.</string>
     <string name="github_link_kicker">Lista M3U · GitHub</string>
     <string name="github_link_title">Vincular GitHub</string>
-    <string name="github_link_message">Escanea el código con el teléfono, entra a GitHub y escribe este código. El acceso se guarda cifrado en esta TV; si GitHub entrega tokens renovables, la app los renueva automáticamente.</string>
+    <string name="github_link_message">Escanea el código con el teléfono, entra a GitHub y escribe este código. El acceso se guarda cifrado en esta TV; si GitHub entrega tokens renovables, no hace falta repetirlo.</string>
     <string name="github_link_waiting">Esperando la autorización en GitHub…</string>
     <string name="github_link_requesting">Pidiendo un código a GitHub…</string>
     <string name="github_link_unconfigured">Esta versión no tiene configurada la vinculación con GitHub.</string>
