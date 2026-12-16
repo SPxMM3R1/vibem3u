@@ -111,6 +111,11 @@ Todo pasa por `Motion.java` (mockup interactivo en `Codex/mockups/animaciones/`)
 - **Interruptor**: pastilla pequeña, cian encendida y gris apagada; es el único elemento
   «sólido» permitido. En Canales los interruptores de las listas llevan «ENCENDIDA»/«APAGADA» a
   su izquierda (cian/gris) en filas de 830 dp; con foco solo cambia la **negrita**, sin línea.
+- **Aviso breve**: línea centrada abajo a 23 dp, etiqueta 6,5 sp espaciada (55 %) y mensaje 12 sp
+  (94 %) sobre sombra radial de 280 × 60 dp; sin panel.
+- **Carga «Conectando»**: velo oscuro; centro a 239 dp con kicker cian 7,5 sp, paso 7,5 sp al
+  45 % y línea de 80 × 1 dp con tramo cian; abajo izquierda canal 7,5 sp y programa 25 sp; abajo
+  derecha reloj 34 sp light y fecha 7,5 sp; el OSD se oculta mientras carga.
 - **Barra de avance**: línea de 1 dp, fondo blanco al 18 % y avance cian. Toda barra usa el estilo
   `Widget.VibeM3U.LineProgress` (`drawable/line_progress.xml`, 0.6.78); sin avance conocido es la
   misma línea en cian tenue, quieta.
