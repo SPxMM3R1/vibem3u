@@ -276,6 +276,7 @@
     <string name="premium_plan_premium">Premium</string>
     <string name="premium_plan_expires">%1$s · vence el %2$s</string>
     <string name="premium_plan_renews">%1$s · renovación automática</string>
+    <string name="premium_plan_renews_expires">%1$s · renovación automática · vence el %2$s</string>
     <string name="premium_verified_detail">Token verificado el %1$s a las %2$s · guardado cifrado en esta TV</string>
     <string name="premium_status_rejected">Token vencido o rechazado</string>
     <string name="premium_status_rejected_detail">Vincula un token vigente para volver a ver las fuentes Premium.</string>

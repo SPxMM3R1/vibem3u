@@ -1,38 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones › providers (moderno). Se incluye desde activity_settings.xml (0.6.02). -->
+<!-- Opciones › Proveedores (0.7.07): dos columnas de 410 y 400 dp; proveedores de señal con
+     interruptores a la derecha, y Highfly Premium, Región y Avanzado en la derecha. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_providers"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
     android:visibility="gone">
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="0dp"
-        android:layout_marginBottom="4dp"
-        android:fontFamily="@font/roboto_medium"
-            android:letterSpacing="0.2"
-        android:singleLine="true"
-        android:ellipsize="end"
-        android:text="@string/resolver_groups_title"
-        android:textAllCaps="true"
-        android:textColor="#6BFFFFFF"
-        android:textSize="7sp" />
+
     <LinearLayout
-        android:id="@+id/resolver_groups_container"
-        android:layout_width="match_parent"
+        android:layout_width="410dp"
         android:layout_height="wrap_content"
-        android:orientation="vertical" />
-    <TextView
-        android:layout_width="match_parent"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.2"
+            android:singleLine="true"
+            android:text="@string/resolver_groups_title"
+            android:textAllCaps="true"
+            android:textColor="#6BFFFFFF"
+            android:textSize="7.5sp" />
+
+        <LinearLayout
+            android:id="@+id/resolver_groups_container"
+            android:layout_width="380dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="370dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="2dp"
+            android:text="@string/settings_provider_selection_web"
+            android:textColor="@color/settings_row_detail"
+            android:textSize="9sp" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
-        android:text="@string/settings_provider_selection_web"
-        android:textColor="@color/minimal_muted"
-        android:textSize="8.5sp" />
-    <include layout="@layout/settings_page_proveedores_extra" />
+        android:layout_marginStart="40dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <include layout="@layout/settings_page_proveedores_extra" />
+    </LinearLayout>
 </LinearLayout>

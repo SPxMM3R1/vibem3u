@@ -196,6 +196,8 @@ public final class SettingsActivity extends Activity {
     private ChoiceOption automaticQualityChoice;
     private final List<ChoiceOption> qualityOptionChoices = new ArrayList<>();
     private final List<View> qualityFocusButtons = new ArrayList<>();
+    private final List<ChoiceOption> premiumRegionChoices = new ArrayList<>();
+    private final List<HighflyPremiumRegion> premiumRegionValues = new ArrayList<>();
     /**
      * Seeds a completely unconfigured installation and fills only a missing
      * Highfly manifest. Existing playlist choices remain authoritative,
@@ -1327,13 +1329,13 @@ public final class SettingsActivity extends Activity {
         resolverGroupsContainer.removeAllViews();
         resolverGroupSwitches.clear();
 
-        // Una fila por proveedor (0.5.90, mockup aprobado): nombre y, debajo, sus canales.
-        // 38 dp + 4 dp (0.6.09): el usuario prefirió el espacio original entre interruptores.
+        // Una fila por proveedor: nombre y, debajo, sus canales; interruptor a la derecha.
         for (ResolverDefinition definition : resolverCatalog.getProviders()) {
             Switch groupSwitch = createResolverGroupSwitch(definition);
             LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
-            row.bottomMargin = dp(4);
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            row.topMargin = dp(9);
             resolverGroupsContainer.addView(groupSwitch, row);
             resolverGroupSwitches.put(definition.getId(), groupSwitch);
         }
@@ -1344,28 +1346,28 @@ public final class SettingsActivity extends Activity {
         groupSwitch.setId(View.generateViewId());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                getResources().getDimensionPixelSize(R.dimen.settings_control_height)
-        );
-        params.topMargin = dp(7);
+                LinearLayout.LayoutParams.WRAP_CONTENT);
         groupSwitch.setLayoutParams(params);
         groupSwitch.setBackgroundResource(R.drawable.settings_section_card);
         groupSwitch.setFocusable(true);
         groupSwitch.setGravity(Gravity.CENTER_VERTICAL);
         groupSwitch.setPadding(0, 0, 0, 0);
         groupSwitch.setShowText(false);
+        groupSwitch.setIncludeFontPadding(false);
+        groupSwitch.setSwitchPadding(dp(10));
         Integer storedCount = resolverGroupCounts.get(definition.getId());
         int channelCount = storedCount == null ? 0 : storedCount;
-        // Nombre a 11.5 sp y, debajo, «N canales» a 8.5 sp en gris (oscuro con foco).
+        // Nombre a 13 sp y, debajo, «N canales» a 9 sp en gris (claro con foco).
         String name = providerDisplayName(definition);
         String count = getResources().getQuantityString(
                 R.plurals.resolver_group_count, channelCount, channelCount);
         android.text.SpannableString text = new android.text.SpannableString(name + "\n" + count);
         int start = name.length() + 1;
-        text.setSpan(new android.text.style.RelativeSizeSpan(8.5f / 11.5f), start, text.length(), 0);
+        text.setSpan(new android.text.style.RelativeSizeSpan(9f / 13f), start, text.length(), 0);
         text.setSpan(new android.text.style.ForegroundColorSpan(0), start, text.length(), 0);
         groupSwitch.setText(text);
         groupSwitch.setTextColor(getColorStateList(R.color.settings_row_title));
-        groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
         groupSwitch.setLineSpacing(dp(2), 1f);
         groupSwitch.setThumbResource(R.drawable.settings_switch_thumb);
         groupSwitch.setTrackResource(R.drawable.settings_switch_track);
@@ -2036,7 +2038,7 @@ public final class SettingsActivity extends Activity {
         View row = findViewById(R.id.premium_account_row);
         if (row == null) return;
         HighflyPremiumCredentialStore store = HighflyPremiumCredentialStore.getInstance(this);
-        // Las escenas Premium se ven solas: el menú translúcido se oculta mientras están abiertas.
+        // Las escenas Premium se ven solas: el menu translucido se oculta mientras estan abiertas.
         row.setOnClickListener(view -> {
             if (store.hasCredential() && store.isUsable()) {
                 SceneDialog.hideHostWhileShown(PremiumScenes.showManage(this,
@@ -2047,6 +2049,9 @@ public final class SettingsActivity extends Activity {
             }
         });
         LinearLayout options = findViewById(R.id.premium_region_options);
+        options.removeAllViews();
+        premiumRegionChoices.clear();
+        premiumRegionValues.clear();
         int[] labels = {
                 R.string.premium_region_auto, R.string.premium_region_main,
                 R.string.premium_region_us1, R.string.premium_region_us2,
@@ -2055,24 +2060,14 @@ public final class SettingsActivity extends Activity {
         HighflyPremiumRegion[] regions = HighflyPremiumRegion.values();
         for (int index = 0; index < regions.length; index++) {
             HighflyPremiumRegion region = regions[index];
-            TextView chip = new TextView(this);
-            chip.setLayoutParams(new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
-            chip.setBackgroundResource(R.drawable.segment_option);
-            chip.setTextColor(getColorStateList(R.color.segment_option_text));
-            chip.setGravity(Gravity.CENTER);
-            chip.setIncludeFontPadding(false);
-            chip.setPadding(dp(9), 0, dp(9), 0);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
-            chip.setText(labels[index]);
-            chip.setTag(region);
-            chip.setClickable(true);
-            chip.setFocusable(true);
-            chip.setOnClickListener(view -> {
+            ChoiceOption choice = createChoiceOption(getString(labels[index]), "");
+            choice.root.setOnClickListener(view -> {
                 store.setRegion(region);
                 refreshPremiumSection();
             });
-            options.addView(chip);
+            addWrappedChoice(options, choice);
+            premiumRegionChoices.add(choice);
+            premiumRegionValues.add(region);
         }
         refreshPremiumSection();
     }
@@ -2081,46 +2076,56 @@ public final class SettingsActivity extends Activity {
         TextView title = findViewById(R.id.premium_account_title);
         if (title == null) return;
         TextView detail = findViewById(R.id.premium_account_detail);
+        TextView detail2 = findViewById(R.id.premium_account_detail2);
         TextView action = findViewById(R.id.premium_account_action);
         View regionRow = findViewById(R.id.premium_region_row);
         HighflyPremiumCredentialStore store = HighflyPremiumCredentialStore.getInstance(this);
         HighflyPremiumCredentialStore.State state = store.state();
         if (state.status == HighflyPremiumCredentialStore.Status.NOT_CONFIGURED) {
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            title.setTypeface(null, android.graphics.Typeface.NORMAL);
+            title.setTextColor(getColorStateList(R.color.settings_row_title));
             title.setText(R.string.premium_link_title);
             detail.setText(R.string.premium_link_description);
+            if (detail2 != null) detail2.setVisibility(View.GONE);
             action.setText(R.string.premium_link_action);
             regionRow.setVisibility(View.GONE);
             return;
         }
         boolean valid = state.status == HighflyPremiumCredentialStore.Status.VALID;
-        String headline;
         if (valid) {
             String plan = getString(planName(state.plan));
-            headline = state.expiresAtMillis > 0L
-                    ? getString(R.string.premium_plan_expires, plan, PremiumScenes.date(state.expiresAtMillis))
-                    : getString(R.string.premium_plan_renews, plan);
-        } else {
-            headline = getString(R.string.premium_status_rejected);
-        }
-        // Sin punto: el estado va en el color del texto (cian si está vigente, ámbar si falló).
-        title.setText(headline);
-        title.setTextColor(valid ? 0xFF00B8D9 : 0xFFFFC266);
-        if (valid) {
+            title.setText(plan);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            title.setTypeface(null, android.graphics.Typeface.BOLD);
+            title.setTextColor(getColor(R.color.white));
+            if (state.expiresAtMillis > 0L) {
+                detail.setText(getString(R.string.premium_plan_renews_expires, plan,
+                        PremiumScenes.date(state.expiresAtMillis)));
+            } else {
+                detail.setText(getString(R.string.premium_plan_renews, plan));
+            }
             java.util.Date verified = new java.util.Date(state.verifiedAtMillis);
-            detail.setText(getString(R.string.premium_verified_detail,
-                    PremiumScenes.date(state.verifiedAtMillis),
-                    new java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(verified)));
+            if (detail2 != null) {
+                detail2.setText(getString(R.string.premium_verified_detail,
+                        PremiumScenes.date(state.verifiedAtMillis),
+                        new java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(verified)));
+                detail2.setVisibility(View.VISIBLE);
+            }
             action.setText(R.string.premium_manage_action);
         } else {
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+            title.setTypeface(null, android.graphics.Typeface.BOLD);
+            title.setTextColor(getColor(R.color.white));
+            title.setText(R.string.premium_status_rejected);
             detail.setText(R.string.premium_status_rejected_detail);
+            if (detail2 != null) detail2.setVisibility(View.GONE);
             action.setText(R.string.premium_link_action);
         }
         regionRow.setVisibility(valid ? View.VISIBLE : View.GONE);
         HighflyPremiumRegion selected = store.region();
-        LinearLayout options = findViewById(R.id.premium_region_options);
-        for (int index = 0; index < options.getChildCount(); index++) {
-            View chip = options.getChildAt(index);
-            chip.setSelected(chip.getTag() == selected);
+        for (int index = 0; index < premiumRegionChoices.size(); index++) {
+            premiumRegionChoices.get(index).setSelected(premiumRegionValues.get(index) == selected);
         }
     }
 

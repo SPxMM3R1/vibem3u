@@ -19,7 +19,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 - Guía: foco sin rehacer escena (solo filas con `rowKey` cambiado); verificado en emulador.
 - Selector: calidades con «EN USO», acciones arriba y pulso de trazos finos; verificado.
-- Opciones: encabezado/ancho completo; «En reproducción», «Video y audio», «Interfaz», «Recordatorios» y «Canales» según mockup. Verificado. `DesignContractTest` sigue.
+- Opciones: encabezado/ancho completo; En reproducción, Video y audio, Interfaz, Recordatorios, Canales y Proveedores según mockup; verificado.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
