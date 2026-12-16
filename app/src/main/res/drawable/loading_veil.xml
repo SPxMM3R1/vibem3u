@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Velo de «Conectando» (0.7.07): una capa oscura que cubre el video con más peso abajo y en
+     el centro, como el mockup; deja asomar el fotograma en los bordes. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:centerColor="#70000000"
+                android:centerY="0.4"
+                android:endColor="#F5000000"
+                android:startColor="#9E000000"
+                android:type="linear" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:centerColor="#7A000000"
+                android:centerX="0.5"
+                android:centerY="0.46"
+                android:endColor="#B3000000"
+                android:gradientRadius="420dp"
+                android:startColor="#3D000000"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

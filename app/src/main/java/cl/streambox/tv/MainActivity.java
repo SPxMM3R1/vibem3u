@@ -167,6 +167,10 @@ public final class MainActivity extends MainSelector {
         loadingPanel = findViewById(R.id.loading_panel);
         loadingText = findViewById(R.id.loading_text);
         loadingKicker = findViewById(R.id.loading_kicker);
+        loadingEyebrow = findViewById(R.id.loading_eyebrow);
+        loadingTitle = findViewById(R.id.loading_title);
+        loadingClock = findViewById(R.id.loading_clock);
+        loadingDate = findViewById(R.id.loading_date);
         playbackErrorOverlay = findViewById(R.id.playback_error_overlay);
         playbackErrorTitle = findViewById(R.id.playback_error_title);
         playbackErrorEyebrow = findViewById(R.id.playback_error_eyebrow);
