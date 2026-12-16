@@ -1491,7 +1491,7 @@ abstract class MainOverlays extends MainPlayback {
         String kicker = getString(kickerId);
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
         line.append(spacedCaps(kicker));
-        line.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, line.length(), 0);
+        line.setSpan(new android.text.style.RelativeSizeSpan(6.5f / 12f), 0, line.length(), 0);
         line.setSpan(new android.text.style.ForegroundColorSpan(0x8CFFFFFF), 0, line.length(), 0);
         line.append("    ").append(text);
         noticeText.setText(line);

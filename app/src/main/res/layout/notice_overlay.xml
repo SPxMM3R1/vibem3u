@@ -1,39 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aviso breve (0.5.99): una línea flotante abajo al centro sobre una sombra suave; reemplaza
-     los Toast grises de Android en el estilo moderno. -->
+<!-- Aviso breve (0.7.07): una línea centrada abajo, sobre una sombra radial suave, sin panel.
+     Etiqueta pequeña en mayúsculas espaciadas + mensaje más grande; reemplaza los Toast. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/notice_overlay"
     android:layout_width="match_parent"
-    android:layout_height="170dp"
+    android:layout_height="85dp"
     android:layout_gravity="bottom"
     android:alpha="0"
+    android:clipChildren="true"
     android:focusable="false"
     android:visibility="gone">
 
-    <!-- Sombra: círculo de 170 dp que se desvanece dentro de su caja, estirado a lo ancho. -->
+    <!-- Sombra: elipse de 280 × 60 dp con centro en el borde inferior (mitad superior visible). -->
     <View
-        android:layout_width="340dp"
-        android:layout_height="170dp"
+        android:layout_width="120dp"
+        android:layout_height="120dp"
         android:layout_gravity="bottom|center_horizontal"
         android:background="@drawable/notice_shade"
-        android:scaleX="3.2"
-        android:transformPivotY="170dp" />
+        android:scaleX="4.6667"
+        android:translationY="60dp" />
 
     <TextView
         android:id="@+id/notice_text"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="40dp"
-        android:drawablePadding="8dp"
+        android:layout_marginBottom="23dp"
+        android:drawablePadding="6dp"
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:includeFontPadding="false"
         android:maxLines="1"
-        android:maxWidth="760dp"
-        android:shadowColor="#80000000"
+        android:maxWidth="800dp"
+        android:shadowColor="#66000000"
         android:shadowDy="1"
-        android:shadowRadius="6"
-        android:textColor="#E6FFFFFF"
-        android:textSize="11sp" />
+        android:shadowRadius="5"
+        android:textColor="#F0FFFFFF"
+        android:textSize="12sp" />
 </FrameLayout>

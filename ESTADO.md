@@ -9,11 +9,8 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
 - **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
-- Reciente que conviene conocer: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos
-  listos y Guía `RenderNode` por fila (0.6.85); logos del layout sobre el `tvg-logo` (0.6.84);
-  Vavoo frío rápido y zapeo que pinta el cuadro antes de guardar la fuente (0.6.82–0.6.83);
-  HBO Family/Pop/Xtreme a proporción oficial; Roboto 3 en toda la app (`AppFonts`); cierres
-  (#110) con envío a GitHub ~20 s tras el primer canal.
+- Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
+  por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
 ## En `main` sin publicar
 
@@ -21,6 +18,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - Selector: calidades con «EN USO», acciones arriba y pulso de trazos finos; verificado.
 - Opciones: 7 pestañas del mockup (encabezado y ancho completo); ok.
 - Escenas: papelera, salir, actualización, calidad, error, recordatorio y vinculación del mockup; ok.
+- Extras: aviso breve y Conectando del mockup; ok.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
