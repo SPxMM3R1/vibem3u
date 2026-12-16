@@ -139,11 +139,25 @@ final class ReminderAlerts {
         return false;
     }
 
-    /** "Sáb 28 · 09:00" para listas y confirmaciones. */
+    /** «Hoy 19:30», «Mañana 09:00» o «Sáb 28 · 09:00» para listas y confirmaciones. */
     static String when(long millis) {
-        String text = new SimpleDateFormat("EEE d · HH:mm", Locale.forLanguageTag("es-CL"))
-                .format(new Date(millis)).replace(".", "");
+        Locale locale = Locale.forLanguageTag("es-CL");
+        java.util.Calendar target = java.util.Calendar.getInstance();
+        target.setTimeInMillis(millis);
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        String time = new SimpleDateFormat("HH:mm", locale).format(new Date(millis));
+        if (sameDay(target, now)) return "Hoy " + time;
+        java.util.Calendar tomorrow = (java.util.Calendar) now.clone();
+        tomorrow.add(java.util.Calendar.DAY_OF_YEAR, 1);
+        if (sameDay(target, tomorrow)) return "Mañana " + time;
+        String day = new SimpleDateFormat("EEE d", locale).format(new Date(millis)).replace(".", "");
+        String text = day + " · " + time;
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    private static boolean sameDay(java.util.Calendar left, java.util.Calendar right) {
+        return left.get(java.util.Calendar.YEAR) == right.get(java.util.Calendar.YEAR)
+                && left.get(java.util.Calendar.DAY_OF_YEAR) == right.get(java.util.Calendar.DAY_OF_YEAR);
     }
 
     // ---- Aviso de prueba (Ajustes) -----------------------------------------

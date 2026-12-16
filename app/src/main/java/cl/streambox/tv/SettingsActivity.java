@@ -1186,44 +1186,48 @@ public final class SettingsActivity extends Activity {
         list.removeAllViews();
         java.util.List<ProgramReminder> reminders = ReminderAlerts.list(this);
         empty.setVisibility(reminders.isEmpty() ? View.VISIBLE : View.GONE);
-        float density = getResources().getDisplayMetrics().density;
         for (ProgramReminder reminder : reminders) {
             Button item = new Button(this);
-            // Fila del estilo de la Guía, con la campana cyan del recordatorio.
             item.setBackgroundResource(R.drawable.focus_button);
             item.setTextColor(getColorStateList(R.color.settings_row_title));
-            int side = Math.round((0) * density);
-            item.setPadding(side, Math.round(6 * density), Math.round(28 * density),
-                    Math.round(6 * density));
-            // Recordatorio: anillo cian sin relleno (DISENO.md).
-            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            ring.setStroke(Math.max(1, Math.round(1.5f * density)), 0xFF00B8D9);
-            int size = Math.round(6 * density);
-            ring.setBounds(0, 0, size, size);
-            item.setCompoundDrawablesRelative(ring, null, null, null);
-            item.setCompoundDrawablePadding(Math.round(9 * density));
-            item.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-                    getResources().getDimension(R.dimen.settings_action_text_size));
-            item.setAllCaps(false);
-            item.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
-            item.setMaxLines(3);
-            item.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            item.setPadding(0, 0, 0, 0);
+            item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             item.setIncludeFontPadding(false);
-            item.setMinHeight(Math.round(40 * density));
-            item.setMinimumHeight(Math.round(40 * density));
-            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            item.setText(twoLine(reminder.title,
-                    ReminderAlerts.when(reminder.startMillis) + " · " + reminder.channelName));
+            item.setMinHeight(0);
+            item.setMinimumHeight(0);
+            item.setMinWidth(0);
+            item.setMinimumWidth(0);
+            item.setStateListAnimator(null);
+            item.setAllCaps(false);
+            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            item.setLineSpacing(dp(2), 1f);
+            item.setMaxLines(2);
+            item.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            // Titulo y, debajo, canal y hora: la hora del recordatorio va en cian.
+            android.text.SpannableStringBuilder text =
+                    new android.text.SpannableStringBuilder(reminder.title).append('\n');
+            int metaStart = text.length();
+            String prefix = AppStrings.isBlank(reminder.channelName)
+                    ? "" : reminder.channelName + " \u00b7 ";
+            String time = ReminderAlerts.when(reminder.startMillis);
+            text.append(prefix).append(time);
+            text.setSpan(new android.text.style.RelativeSizeSpan(9f / 13f),
+                    metaStart, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0x6BFFFFFF),
+                    metaStart, metaStart + prefix.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xFF00B8D9),
+                    metaStart + prefix.length(), text.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            item.setText(text);
             item.setOnClickListener(view -> {
                 ReminderAlerts.remove(this, reminder.id());
                 refreshReminderList();
             });
-            android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.topMargin = Math.round((0) * density);
-            params.bottomMargin = Math.round((4) * density);
+            android.widget.LinearLayout.LayoutParams params =
+                    new android.widget.LinearLayout.LayoutParams(
+                            dp(740), android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = dp(10);
             list.addView(item, params);
         }
         if (focusedIndex >= 0) {
