@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Escena genérica con dos acciones (tres en la papelera de un canal con respaldos, 0.6.57);
-     MainActivity y Opciones ponen los textos.
-     Estilo «escena» (2026-10-03): el video sigue vivo y atenuado, el degradado negro del OSD
-     sube desde abajo y el contenido va abajo a la izquierda con los márgenes del OSD. -->
+<!-- Escena genérica (0.7.07): bloque inferior izquierdo sobre el video oscurecido, sin
+     tarjetas. Kicker, título 28 sp, mensaje 11 sp, acciones de texto 12 sp con foco en
+     negrita blanca, peligro rosa y nota secundaria debajo. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -19,24 +18,24 @@
 
     <View
         android:layout_width="match_parent"
-        android:layout_height="440dp"
+        android:layout_height="360dp"
         android:layout_gravity="bottom"
         android:background="@drawable/scene_scrim" />
 
     <LinearLayout
-        android:layout_width="720dp"
+        android:layout_width="760dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="48dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="74dp"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/scene_kicker"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:includeFontPadding="false"
             android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
             android:letterSpacing="0.2"
             android:text="@string/premium_kicker"
             android:textAllCaps="true"
@@ -44,68 +43,64 @@
             android:textSize="7.5sp" />
 
         <TextView
-        android:id="@+id/scene_title"
+            android:id="@+id/scene_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
+            android:layout_marginTop="5dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:text="@string/premium_kicker"
             android:textColor="@color/white"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/scene_message"
-            android:layout_width="450dp"
+            android:layout_width="590dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
-            android:lineSpacingMultiplier="1.4"
-            android:textColor="#BDFFFFFF"
+            android:layout_marginTop="7dp"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.35"
+            android:textColor="#B8FFFFFF"
             android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="15dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/scene_primary"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="23dp"
+                android:layout_marginEnd="19dp"
                 android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
+                android:includeFontPadding="false"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
+                android:padding="0dp"
                 android:stateListAnimator="@null"
                 android:text="@string/cancel"
                 android:textAllCaps="false"
                 android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:textSize="12sp" />
 
             <Button
                 android:id="@+id/scene_danger"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="23dp"
+                android:layout_marginEnd="19dp"
                 android:background="@drawable/scene_button_danger"
                 android:includeFontPadding="false"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
+                android:padding="0dp"
                 android:stateListAnimator="@null"
                 android:textAllCaps="false"
                 android:textColor="@color/scene_button_danger_text"
-                android:textSize="11sp"
+                android:textSize="12sp"
                 android:visibility="gone" />
 
             <Button
@@ -113,30 +108,25 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
+                android:includeFontPadding="false"
                 android:minHeight="0dp"
                 android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
+                android:padding="0dp"
                 android:stateListAnimator="@null"
                 android:text="@string/cancel"
                 android:textAllCaps="false"
                 android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
-
+                android:textSize="12sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/scene_detail"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="9dp"
             android:includeFontPadding="false"
-            android:textColor="#80FFFFFF"
-            android:textSize="9.5sp"
+            android:textColor="#73FFFFFF"
+            android:textSize="9sp"
             android:visibility="gone" />
-
     </LinearLayout>
 </FrameLayout>
