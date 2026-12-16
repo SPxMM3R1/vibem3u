@@ -335,11 +335,6 @@ abstract class MainState extends Activity {
     TextView loadingText;
     /** «CONECTANDO» sobre el paso de carga (0.5.99, moderno). */
     TextView loadingKicker;
-    /** «Conectando» (0.7.07): canal y programa abajo a la izquierda, reloj abajo a la derecha. */
-    TextView loadingEyebrow;
-    TextView loadingTitle;
-    TextView loadingClock;
-    TextView loadingDate;
     /** Pantalla de error y aviso breve (0.5.99, moderno; null en el clásico no se usan). */
     View playbackErrorOverlay;
     TextView playbackErrorTitle;
@@ -695,8 +690,6 @@ abstract class MainState extends Activity {
                 }
                 osdClockTime.setText(currentTime);
                 osdClockDate.setText(date);
-                if (loadingClock != null) loadingClock.setText(currentTime);
-                if (loadingDate != null) loadingDate.setText(date);
                 if (isPlaybackErrorVisible() && playbackErrorClock != null) {
                     playbackErrorClock.setText(currentTime);
                     playbackErrorDate.setText(date);

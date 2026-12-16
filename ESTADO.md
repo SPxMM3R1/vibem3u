@@ -15,7 +15,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- Nada: 0.7.07 publicado incluye Guía, Selector, Opciones, Escenas, aviso breve y Conectando.
+- Conectando ya no duplica el OSD: durante la carga se ve el OSD normal con logo (#153).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
