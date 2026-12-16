@@ -521,6 +521,8 @@ public final class SettingsActivity extends Activity {
         boolean inverted = invertChannelKeys.isChecked();
         findViewById(R.id.channel_keys_standard).setSelected(!inverted);
         findViewById(R.id.channel_keys_inverted).setSelected(inverted);
+        findViewById(R.id.channel_keys_standard_use).setVisibility(inverted ? View.GONE : View.VISIBLE);
+        findViewById(R.id.channel_keys_inverted_use).setVisibility(inverted ? View.VISIBLE : View.GONE);
     }
 
     private void revertPlaylistFields() {
