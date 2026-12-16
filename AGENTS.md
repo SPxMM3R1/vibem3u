@@ -52,6 +52,7 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - Las piezas puras del selector viven en `SelectorPulseModel`, `SelectorLabels` y `SelectorViews`.
 - Opciones: una página por `res/layout/settings_page_*.xml`; pestañas desde `tabIds`/`pageIds`;
   usar `providersTab`/`updatesTab`, no constantes fijas. Los interruptores se guardan al instante.
+  Opciones y escenas según `DISENO.md`.
 - Contratos: `docs/osd-hilos.md` (hilos y superficies del OSD), `docs/contrato-resolutores.md`,
   `docs/receta-resolutores-v1.md`, `docs/contrato-tvvoo-m3u.md`. El contrato
   `app/src/test/resources/contracts/layout-provider-rows.json` es copia exacta del de Lista M3U.
