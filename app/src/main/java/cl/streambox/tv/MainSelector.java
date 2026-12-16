@@ -289,11 +289,10 @@ abstract class MainSelector extends MainGuide {
         }
         if (selected) {
             TextView caption = new TextView(this);
-            caption.setText(R.string.source_selector_screens_in_use);
+            caption.setText(getString(R.string.source_selector_screens_in_use).toUpperCase(Locale.ROOT));
             caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 6.2f);
             caption.setTypeface(AppFonts.medium(this));
             caption.setLetterSpacing(0.16f);
-            caption.setAllCaps(true);
             caption.setIncludeFontPadding(false);
             caption.setSingleLine(true);
             caption.setTextColor(0xFF00B8D9);
@@ -378,9 +377,9 @@ abstract class MainSelector extends MainGuide {
     // de barras, una por señal, con alto = bitrate medido (backups.json). Blanca la marcada,
     // verde la que suena, un guion abajo si no abrió en la última medición. A la derecha, el
     // detalle de la marcada. Tamaños: los del mockup de 1920×1080 a la mitad.
-    static final float PULSE_MAX_DP = 46f;
-    static final float PULSE_BAR_DP = 6f;
-    static final float PULSE_PRINCIPAL_BAR_DP = 11f;
+    static final float PULSE_MAX_DP = 25f;
+    static final float PULSE_BAR_DP = 1.5f;
+    static final float PULSE_PRINCIPAL_BAR_DP = 1.5f;
 
     /** Calidad diaria (backups.json) de cada señal directa, por su variantId. */
     final Map<String, PublishedDirectBackups.Quality> pulseQuality = new HashMap<>();
@@ -545,7 +544,9 @@ abstract class MainSelector extends MainGuide {
             }
             item.shape.setColor(item.focused ? 0xFFFFFFFF : item.inUse ? 0xFF00B8D9
                     : failed ? 0x24FFFFFF : !measured ? 0x40FFFFFF : 0x57FFFFFF);
-            item.tag.setVisibility(item.focused ? View.VISIBLE : View.INVISIBLE);
+            item.tag.setTextColor(item.focused ? 0xFFFFFFFF
+                    : item.inUse ? 0xFF00B8D9 : 0xB3FFFFFF);
+            item.tag.setVisibility(item.focused || item.inUse ? View.VISIBLE : View.INVISIBLE);
         }
     }
 
@@ -708,8 +709,8 @@ abstract class MainSelector extends MainGuide {
 
     int pulseScrollerWidth(int bars) {
         int visible = Math.max(1, Math.min(bars, PULSE_MAX_VISIBLE));
-        // Principal 15 dp; cada respaldo 10 dp + 3 dp de separación.
-        return dp(15 + (visible - 1) * 13 + 2);
+        // Trazos simples: 10 dp por señal (línea de 1,5 dp centrada y su número debajo).
+        return dp(visible * 10 + 2);
     }
 
     View pulseScroller(LinearLayout row, int bars) {
@@ -834,6 +835,35 @@ abstract class MainSelector extends MainGuide {
         tagsParams.topMargin = dp(4);
         side.addView(pulseTagsLine, tagsParams);
         return side;
+    }
+
+    /** Detalle de la señal debajo del pulso, como en el mockup: rótulo y calidad en una línea. */
+    LinearLayout pulseDetailInline() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        pulseEyebrow = new TextView(this);
+        pulseEyebrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
+        pulseEyebrow.setLetterSpacing(0.24f);
+        pulseEyebrow.setTypeface(AppFonts.medium(this));
+        pulseEyebrow.setTextColor(0x73FFFFFF);
+        pulseEyebrow.setIncludeFontPadding(false);
+        pulseEyebrow.setSingleLine(true);
+        pulseQualityLine = new TextView(this);
+        pulseQualityLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        pulseQualityLine.setTextColor(0xFFFFFFFF);
+        pulseQualityLine.setFontFeatureSettings("tnum");
+        pulseQualityLine.setIncludeFontPadding(false);
+        pulseQualityLine.setSingleLine(true);
+        pulseQualityLine.setEllipsize(TextUtils.TruncateAt.END);
+        pulseQualityLine.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
+        pulseTagsLine = null;
+        row.addView(pulseEyebrow);
+        LinearLayout.LayoutParams lineParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lineParams.setMarginStart(dp(10));
+        row.addView(pulseQualityLine, lineParams);
+        return row;
     }
 
     /** Llena el detalle con la señal marcada: «RESPALDO 09 DE 21», su calidad y su estado. */
@@ -1052,6 +1082,42 @@ abstract class MainSelector extends MainGuide {
         sourceSelectorOptions.addView(stageBottom, bottomParams);
     }
 
+    /**
+     * Escenario del selector reestructurado (mockup de Opciones/Selector): arriba a la derecha
+     * las acciones y debajo las columnas de Calidad, Señales y versiones a todo el ancho. Antes
+     * las acciones compartían fila con las columnas y en canales con TvVoo se cortaban.
+     */
+    void minimalColumnsStage() {
+        stageRight = new LinearLayout(this);
+        stageRight.setOrientation(LinearLayout.VERTICAL);
+        stageRight.setGravity(Gravity.END);
+        stageActions = new LinearLayout(this);
+        stageActions.setOrientation(LinearLayout.HORIZONTAL);
+        stageActions.setGravity(Gravity.END);
+        stageRight.addView(stageActions, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setOrientation(LinearLayout.HORIZONTAL);
+        actionRow.setGravity(Gravity.END);
+        actionRow.addView(stageRight, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        sourceSelectorOptions.addView(actionRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        stageLadder = new LinearLayout(this);
+        stageLadder.setOrientation(LinearLayout.HORIZONTAL);
+        stageLadder.setGravity(Gravity.TOP);
+        LinearLayout.LayoutParams ladderParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ladderParams.topMargin = dp(12);
+        sourceSelectorOptions.addView(stageLadder, ladderParams);
+
+        stageBottom = new LinearLayout(this);
+        stageBottom.setVisibility(View.GONE);
+        stageInline = new LinearLayout(this);
+        stageInline.setVisibility(View.GONE);
+    }
+
     /** Una opción en la escala ({@code ladder}) o en la línea de abajo. */
     void stageAdd(View item, boolean ladder, int width) {
         if (ladder) {
@@ -1217,7 +1283,7 @@ abstract class MainSelector extends MainGuide {
         knob.setLayoutParams(params);
     }
 
-    /** Línea técnica bajo las acciones: resolución, cuadros, códecs, tasa y punto verde. */
+    /** Línea técnica bajo las acciones: resolución, cuadros, códecs y tasa. */
     TextView minimalTech() {
         if (player == null) return null;
         Format video = player.getVideoFormat();
@@ -1235,11 +1301,6 @@ abstract class MainSelector extends MainGuide {
         if (parts.isEmpty()) return null;
         android.text.SpannableStringBuilder text =
                 new android.text.SpannableStringBuilder(TextUtils.join(" · ", parts));
-        text.append(" · ");
-        int dot = text.length();
-        text.append("●");
-        text.setSpan(new ForegroundColorSpan(0xFF4ADE80), dot, text.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         TextView meta = new TextView(this);
         meta.setText(text);
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_TECH_SP);
@@ -1467,8 +1528,7 @@ abstract class MainSelector extends MainGuide {
                 sourcePosition++;
                 view = pulseBar(position, option.sourceCandidate.getVariantId(), option.selected);
                 LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
-                        dp(position == 0 ? 15 : 10), LinearLayout.LayoutParams.WRAP_CONTENT);
-                if (position > 0) barParams.setMarginStart(dp(3));
+                        dp(10), LinearLayout.LayoutParams.WRAP_CONTENT);
                 pulseRow.addView(view, barParams);
                 registerMinimalItem(view, MINIMAL_GROUP_OPTIONS, () -> selectPlaybackOption(optionIndex),
                         hasQualities ? 1 : 0);
@@ -1553,11 +1613,14 @@ abstract class MainSelector extends MainGuide {
     void renderMinimalScreens(boolean pulse, int sourceCount) {
         ensurePulseChannel(playbackChannel == null ? ""
                 : PlaybackPreferences.channelIdentity(playbackChannel));
-        minimalStage("");
+        minimalColumnsStage();
         screensMode = true;
         stageBottom.setVisibility(View.GONE);
         pulseBars.clear();
         pulseInUse = -1;
+        pulseEyebrow = null;
+        pulseQualityLine = null;
+        pulseTagsLine = null;
         // Proveedores (0.6.60, mockup «B3» aprobado): las señales directas siguen en barras y las
         // versiones de TvVoo van aparte, en texto (calidad · fps · país), sin bitrate.
         int directCount = 0;
@@ -1606,8 +1669,6 @@ abstract class MainSelector extends MainGuide {
         inUseGroup.setOrientation(LinearLayout.VERTICAL);
         inUseGroup.addView(minimalSectionLabel(getString(R.string.source_selector_quality_title)),
                 screensLabelParams());
-        // Se conserva un FrameLayout vacio solo porque alignPulseToScreens lo recibe como referencia.
-        FrameLayout screens = new FrameLayout(this);
         List<Integer> order = new ArrayList<>();
         for (int index = 0; index < playbackOptions.size(); index++) {
             if (playbackOptions.get(index).quality != null) order.add(index);
@@ -1650,7 +1711,6 @@ abstract class MainSelector extends MainGuide {
         }
         inUseGroup.addView(qualityRow, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        stageLadder.setGravity(Gravity.BOTTOM);
         stageLadder.addView(inUseGroup, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
@@ -1677,16 +1737,18 @@ abstract class MainSelector extends MainGuide {
             // Ya medida la fila, las barras se ajustan a su alto (ver refreshPulseBars).
             pulseRow.post(this::refreshPulseBars);
             View scroller = pulseScroller(pulseRow, directCount);
-            // Rótulo a la altura de «EN USO» y barras apoyadas en la base de las pantallas.
-            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(scrollerWidth, 0, 1f);
+            // Alto fijo para que las barras midan su bitrate (25 dp) y su número quepa debajo.
+            int pulseHeight = dp((providerMode ? PROVIDER_PULSE_MAX_DP : PULSE_MAX_DP) + 18f);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(scrollerWidth, pulseHeight);
             if (scrolls) rowParams.setMarginStart(dp(PULSE_ARROW_GUTTER_DP));
-            // 2026-11-14 («ajusta la posición a la altura de los demás»): la base de las barras con
-            // su número (o la barrita de posición, con más de 10) queda a la altura del borde
-            // inferior del cuadro «En uso», haya o no «Auto» debajo (ver alignPulseToScreens).
-            rowParams.bottomMargin = scrolls ? dp(5) : providerMode ? dp(8) : 0;
             signals.addView(scroller, rowParams);
-            View lowest = scroller;
-            if (!providerMode) alignPulseToScreens(lowest, inUseGroup, screens);
+            if (!providerMode) {
+                LinearLayout detail = pulseDetailInline();
+                LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                detailParams.topMargin = dp(14);
+                signals.addView(detail, detailParams);
+            }
             if (providerMode) {
                 pulseCompact = new TextView(this);
                 pulseCompact.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8f);
@@ -1700,7 +1762,7 @@ abstract class MainSelector extends MainGuide {
                         dp(PROVIDER_COLUMN_DP), LinearLayout.LayoutParams.WRAP_CONTENT));
             }
             LinearLayout.LayoutParams signalsParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             signalsParams.setMarginStart(dp(30));
             stageLadder.addView(signals, signalsParams);
         }
@@ -1752,19 +1814,12 @@ abstract class MainSelector extends MainGuide {
             }
             column.addView(body);
             LinearLayout.LayoutParams columnParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT);
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             columnParams.setMarginStart(dp(bars || scrolls ? 14 : 30));
             stageLadder.addView(column, columnParams);
         }
-        if (!providerMode) {
-            LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            sideParams.setMarginStart(dp(26));
-            LinearLayout side = pulseSide();
-            stageLadder.addView(side, sideParams);
-            limitPulseSideWidth(side);
-        } else {
-            // Detalle sin mostrar: showScreenDetail y showPulseDetail lo siguen llenando.
+        if (providerMode) {
+            // Detalle sin mostrar: showPulseDetail lo sigue llenando para la línea compacta.
             pulseSide();
         }
 
@@ -1787,9 +1842,7 @@ abstract class MainSelector extends MainGuide {
                 if (slot > 0) {
                     barParams = new LinearLayout.LayoutParams(slot, LinearLayout.LayoutParams.WRAP_CONTENT);
                 } else {
-                    barParams = new LinearLayout.LayoutParams(
-                            dp(barPosition == 0 ? 15 : 10), LinearLayout.LayoutParams.WRAP_CONTENT);
-                    if (barPosition > 0) barParams.setMarginStart(dp(3));
+                    barParams = new LinearLayout.LayoutParams(dp(10), LinearLayout.LayoutParams.WRAP_CONTENT);
                 }
                 pulseRow.addView(view, barParams);
                 // La que suena también se ve, en verde (pedido del usuario: «la barra … en uso se vea
@@ -1797,11 +1850,6 @@ abstract class MainSelector extends MainGuide {
                 screensSignals.add(sourceCandidateViews.size());
             } else {
                 view = option.automatic ? auto : views.get(index);
-                View.OnFocusChangeListener visual = (View.OnFocusChangeListener) view.getTag(R.id.source_selector_options);
-                view.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (v, focused) -> {
-                    visual.onFocusChange(v, focused);
-                    if (focused) showScreenDetail(option);
-                });
             }
             registerMinimalItem(view, MINIMAL_GROUP_OPTIONS, () -> selectPlaybackOption(optionIndex), 0);
         }
@@ -1824,8 +1872,6 @@ abstract class MainSelector extends MainGuide {
         // Acciones a la altura de las pantallas; la línea técnica va en su propia fila al final.
         attachStageTech();
         fitSourceSelectorList(sourceCandidateViews.size());
-        if (inUseQuality >= 0) showScreenDetail(playbackOptions.get(inUseQuality));
-        else if (autoIndex >= 0) showScreenDetail(playbackOptions.get(autoIndex));
         if (pulseCompact != null && !pulseBars.isEmpty()) {
             showPulseDetail(pulseBars.get(Math.min(Math.max(0, pulseInUse), pulseBars.size() - 1)));
         }
@@ -1854,7 +1900,7 @@ abstract class MainSelector extends MainGuide {
     static final float PROVIDER_VERSION_ROW_DP = 25f;
     static final float PROVIDER_VERSIONS_WIDTH_DP = 190f;
     /** Alto máximo de las barras con proveedores: deja sitio al número y al detalle de abajo. */
-    static final float PROVIDER_PULSE_MAX_DP = 34f;
+    static final float PROVIDER_PULSE_MAX_DP = 22f;
 
     /** Selector con versiones de TvVoo: proveedores separados (directas · TvVoo). */
     boolean providerMode;
@@ -2221,7 +2267,7 @@ abstract class MainSelector extends MainGuide {
     /** Mientras consulta: los tramos que tendrá (versiones conocidas o «Señal X») y las acciones. */
     void renderMinimalPlaceholders(List<String> names, List<Boolean> preferred, String status) {
         beginMinimalSelector();
-        minimalStage("");
+        minimalColumnsStage();
         String section = getString(sourceSelectorFixedHint ? R.string.source_selector_section_versions
                 : R.string.source_selector_section_signal);
         setMinimalEyebrow(section);
