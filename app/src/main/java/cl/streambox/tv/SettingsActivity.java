@@ -657,16 +657,22 @@ public final class SettingsActivity extends Activity {
         int highflyCount = intent.getIntExtra(EXTRA_STATUS_HIGHFLY_COUNT, 0);
         long highflyAt = intent.getLongExtra(EXTRA_STATUS_HIGHFLY_AT, 0L);
         String unknown = getString(R.string.settings_status_unknown);
-        ((TextView) findViewById(R.id.status_catalog)).setText(channelCount > 0
-                ? getString(R.string.settings_status_channels, channelCount,
-                        catalogAt > 0 ? statusTime(catalogAt) : "—")
+        TextView catalog = findViewById(R.id.status_catalog);
+        TextView epg = findViewById(R.id.status_epg);
+        TextView highfly = findViewById(R.id.status_highfly);
+        TextView catalogTime = findViewById(R.id.status_catalog_time);
+        TextView epgTime = findViewById(R.id.status_epg_time);
+        TextView highflyTime = findViewById(R.id.status_highfly_time);
+        catalog.setText(channelCount > 0
+                ? getString(R.string.settings_status_channels_value, channelCount)
                 : unknown);
-        ((TextView) findViewById(R.id.status_epg)).setText(epgAt > 0
-                ? getString(R.string.settings_status_updated, statusTime(epgAt))
+        bindStatusTime(catalogTime, channelCount > 0 ? catalogAt : 0L);
+        epg.setText(epgAt > 0 ? R.string.settings_status_updated_value : R.string.settings_status_unknown);
+        bindStatusTime(epgTime, epgAt);
+        highfly.setText(highflyCount > 0 && highflyAt > 0
+                ? getString(R.string.settings_status_links_value, highflyCount)
                 : unknown);
-        ((TextView) findViewById(R.id.status_highfly)).setText(highflyCount > 0 && highflyAt > 0
-                ? getString(R.string.settings_status_links, highflyCount, statusTime(highflyAt))
-                : unknown);
+        bindStatusTime(highflyTime, highflyCount > 0 ? highflyAt : 0L);
         ((TextView) findViewById(R.id.info_app)).setText(getString(R.string.settings_info_app_value,
                 BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE));
         ((TextView) findViewById(R.id.info_device)).setText(getString(
@@ -674,7 +680,17 @@ public final class SettingsActivity extends Activity {
                 Build.VERSION.RELEASE));
     }
 
-    /** «hoy 21:38» o «28 sep 21:38». */
+    private void bindStatusTime(TextView view, long millis) {
+        if (view == null) return;
+        if (millis > 0) {
+            view.setText(statusTime(millis));
+            view.setVisibility(View.VISIBLE);
+        } else {
+            view.setText("");
+            view.setVisibility(View.GONE);
+        }
+    }
+
     private static String statusTime(long millis) {
         java.util.Calendar then = java.util.Calendar.getInstance();
         then.setTimeInMillis(millis);
@@ -853,8 +869,8 @@ public final class SettingsActivity extends Activity {
 
     /** Sistema › Audio MP2 por software (0.6.29, mockup aprobado). */
     private void bindSoftwareMp2() {
-        Button on = findViewById(R.id.software_mp2_on);
-        Button off = findViewById(R.id.software_mp2_off);
+        View on = findViewById(R.id.software_mp2_on);
+        View off = findViewById(R.id.software_mp2_off);
         TextView status = findViewById(R.id.software_mp2_status);
         if (on == null || off == null) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -862,6 +878,8 @@ public final class SettingsActivity extends Activity {
             boolean enabled = prefs.getBoolean(KEY_SOFTWARE_MP2, true);
             on.setSelected(enabled);
             off.setSelected(!enabled);
+            setChoiceInUse(R.id.software_mp2_on_use, enabled);
+            setChoiceInUse(R.id.software_mp2_off_use, !enabled);
         };
         on.setOnClickListener(view -> {
             prefs.edit().putBoolean(KEY_SOFTWARE_MP2, true).apply();
@@ -879,10 +897,10 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Sistema › Modo túnel de video (0.6.42): misma fila que el audio MP2. */
+    /** Sistema: Modo tunel de video, misma fila que el audio MP2. */
     private void bindVideoTunneling() {
-        Button on = findViewById(R.id.video_tunneling_on);
-        Button off = findViewById(R.id.video_tunneling_off);
+        View on = findViewById(R.id.video_tunneling_on);
+        View off = findViewById(R.id.video_tunneling_off);
         TextView status = findViewById(R.id.video_tunneling_status);
         if (on == null || off == null) return;
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -890,6 +908,8 @@ public final class SettingsActivity extends Activity {
             boolean enabled = prefs.getBoolean(KEY_VIDEO_TUNNELING, false);
             on.setSelected(enabled);
             off.setSelected(!enabled);
+            setChoiceInUse(R.id.video_tunneling_on_use, enabled);
+            setChoiceInUse(R.id.video_tunneling_off_use, !enabled);
         };
         on.setOnClickListener(view -> {
             prefs.edit().putBoolean(KEY_VIDEO_TUNNELING, true).apply();
@@ -905,6 +925,11 @@ public final class SettingsActivity extends Activity {
                     ? R.string.video_tunneling_device_has
                     : R.string.video_tunneling_device_lacks);
         }
+    }
+
+    private void setChoiceInUse(int viewId, boolean inUse) {
+        View caption = findViewById(viewId);
+        if (caption != null) caption.setVisibility(inUse ? View.VISIBLE : View.GONE);
     }
 
     /** Algún decodificador H.264 del equipo admite el modo túnel. */
@@ -1533,6 +1558,47 @@ public final class SettingsActivity extends Activity {
         return row;
     }
 
+    /** Fila apilada: titulo, detalle y accion debajo (GitHub en Sistema). */
+    private View settingsStackedActionRow(String titleText, String detailText, String actionText) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackgroundResource(R.drawable.settings_section_card);
+        row.setFocusable(true);
+        row.setClickable(true);
+        row.setId(View.generateViewId());
+        row.setPadding(0, 0, 0, 0);
+        TextView title = new TextView(this);
+        title.setText(titleText);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        title.setTextColor(getColorStateList(R.color.settings_row_title));
+        title.setIncludeFontPadding(false);
+        title.setDuplicateParentStateEnabled(true);
+        row.addView(title, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView detail = new TextView(this);
+        detail.setText(detailText);
+        detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9f);
+        detail.setTextColor(getColorStateList(R.color.settings_row_detail));
+        detail.setIncludeFontPadding(false);
+        detail.setLineSpacing(dp(2), 1f);
+        detail.setDuplicateParentStateEnabled(true);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        detailParams.topMargin = dp(1);
+        row.addView(detail, detailParams);
+        TextView action = new TextView(this);
+        action.setText(actionText);
+        action.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        action.setTextColor(getColorStateList(R.color.settings_action_text));
+        action.setIncludeFontPadding(false);
+        action.setDuplicateParentStateEnabled(true);
+        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        actionParams.topMargin = dp(6);
+        row.addView(action, actionParams);
+        return row;
+    }
+
     /** Nombre corto del proveedor: el catálogo trae «Meganoticias dinamico» o «TvVoo externo». */
     static String providerDisplayName(ResolverDefinition definition) {
         String name = definition.getDisplayName() == null ? "" : definition.getDisplayName().trim();
@@ -2000,13 +2066,12 @@ public final class SettingsActivity extends Activity {
         container.removeAllViews();
         GitHubCredentialStore githubStore = new GitHubCredentialStore(this);
         boolean githubLinked = githubStore.linked();
-        container.addView(settingsActionRow(
-                getString(R.string.github_link_row_title),
+        container.addView(settingsStackedActionRow(
+                getString(R.string.github_row_title),
                 getString(githubLinked
                         ? R.string.github_link_row_detail_linked : R.string.github_link_row_detail),
                 getString(githubLinked
-                        ? R.string.github_link_linked : R.string.premium_link_action)),
-                linkRowParams());
+                        ? R.string.github_link_linked : R.string.premium_link_action)));
         View githubRow = container.getChildAt(0);
         githubRow.setOnClickListener(view -> {
             Runnable startLink = () -> SceneDialog.hideHostWhileShown(

@@ -88,6 +88,12 @@
     <string name="audio_sync_kicker">Sincronía del audio · solo este canal</string>
     <string name="audio_sync_keys"><b>OK</b> guarda    <b>▼</b> original    <b>Atrás</b> cancela</string>
     <string name="settings_section_system_playback">Reproducción</string>
+    <string name="settings_section_update">Actualización</string>
+    <string name="settings_info_app_label">Aplicación</string>
+    <string name="settings_status_channels_value">%1$d canales</string>
+    <string name="settings_status_updated_value">Actualizada</string>
+    <string name="settings_status_links_value">%1$d enlaces</string>
+    <string name="github_row_title">GitHub</string>
     <string name="software_mp2_title">Audio MP2 por software</string>
     <string name="software_mp2_detail">Para equipos sin decodificador MP2 propio (ESPN, AMC y otros directos). Si lo desactivas en esos equipos, esos canales quedan sin sonido.</string>
     <string name="software_mp2_on">Activado</string>

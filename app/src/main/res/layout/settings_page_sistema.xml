@@ -1,354 +1,522 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones › updates (moderno). Se incluye desde activity_settings.xml (0.6.02). -->
+<!-- Opciones › Sistema (0.7.07): dos columnas. Izquierda: Vinculaciones, Actualización y
+     Reproducción (MP2 y túnel como opciones de texto con «EN USO» cian). Derecha: Estado del
+     servicio en tres celdas y Aplicación. Sin tarjetas. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_updates"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
+    android:baselineAligned="false"
+    android:orientation="horizontal"
     android:visibility="gone">
-    <!-- Vinculaciones (0.5.91): Highfly Premium y GitHub, con QR. -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:fontFamily="@font/roboto_medium"
-            android:letterSpacing="0.2"
-        android:singleLine="true"
-        android:text="@string/system_links_title"
-        android:textAllCaps="true"
-        android:textColor="#6BFFFFFF"
-        android:textSize="7sp" />
+
     <LinearLayout
-        android:id="@+id/system_links_container"
-        android:layout_width="match_parent"
+        android:layout_width="420dp"
         android:layout_height="wrap_content"
-        android:orientation="vertical" />
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/settings_section_card"
-        android:gravity="center_vertical"
-        android:minHeight="40dp"
-        android:orientation="horizontal"
-        android:paddingStart="0dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="0dp"
-        android:paddingBottom="6dp">
-        <LinearLayout
-            android:layout_width="0dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:duplicateParentState="true"
+            android:ellipsize="end"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.2"
+            android:singleLine="true"
+            android:text="@string/system_links_title"
+            android:textAllCaps="true"
+            android:textColor="#6BFFFFFF"
+            android:textSize="7.5sp" />
+
+        <LinearLayout
+            android:id="@+id/system_links_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
+            android:orientation="vertical" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="17dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.2"
+            android:singleLine="true"
+            android:text="@string/settings_section_update"
+            android:textAllCaps="true"
+            android:textColor="#6BFFFFFF"
+            android:textSize="7.5sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="9dp"
             android:orientation="vertical">
+
             <TextView
                 android:id="@+id/current_version"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:duplicateParentState="true"
                 android:includeFontPadding="false"
-                android:textColor="@color/settings_row_title"
-                android:textSize="11.5sp" />
+                android:textColor="#DBFFFFFF"
+                android:textSize="13sp" />
+
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:duplicateParentState="true"
+                android:layout_marginTop="1dp"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2dp"
                 android:text="@string/settings_updates_description"
                 android:textColor="@color/settings_row_detail"
-                android:textSize="8.5sp" />
+                android:textSize="9sp" />
+
+            <Button
+                android:id="@+id/check_updates_button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/focus_button"
+                android:focusable="true"
+                android:includeFontPadding="false"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:stateListAnimator="@null"
+                android:text="@string/check_updates"
+                android:textAllCaps="false"
+                android:textColor="@color/minimal_button_text"
+                android:textSize="11sp" />
         </LinearLayout>
-        <Button
-            android:id="@+id/check_updates_button"
-            android:layout_width="wrap_content"
-            android:layout_height="28dp"
-            android:layout_marginStart="12dp"
-            android:background="@drawable/focus_button"
-            android:focusable="true"
-            android:includeFontPadding="false"
-            android:minHeight="0dp"
-            android:minWidth="0dp"
-            android:paddingStart="0dp"
-            android:paddingEnd="0dp"
-            android:paddingTop="0dp"
-            android:paddingBottom="0dp"
-            android:stateListAnimator="@null"
-            android:text="@string/check_updates"
-            android:textAllCaps="false"
-            android:textColor="@color/minimal_button_text"
-            android:textSize="10.5sp" />
-    </LinearLayout>
-    <TextView
-        android:id="@+id/update_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
-        android:textColor="@color/minimal_muted"
-        android:textSize="8.5sp"
-        android:visibility="gone" />
-    <!-- Reproducción (0.6.29, mockup aprobado): audio MP2 por software. -->
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="4dp"
-        android:fontFamily="@font/roboto_medium"
-        android:letterSpacing="0.2"
-        android:singleLine="true"
-        android:text="@string/settings_section_system_playback"
-        android:textAllCaps="true"
-        android:textColor="#6BFFFFFF"
-        android:textSize="7sp" />
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:orientation="vertical"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+
         <TextView
+            android:id="@+id/update_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:includeFontPadding="false"
-            android:text="@string/software_mp2_title"
-            android:textColor="@color/settings_row_title"
-            android:textSize="11.5sp" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/software_mp2_detail"
             android:textColor="@color/settings_row_detail"
-            android:textSize="8.5sp" />
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:orientation="horizontal">
-            <Button
-                android:id="@+id/software_mp2_on"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:layout_marginEnd="20dp"
-                android:background="@drawable/segment_option"
-                android:focusable="true"
-                android:gravity="center_vertical|start"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="10dp"
-                android:stateListAnimator="@null"
-                android:text="@string/software_mp2_on"
-                android:textAllCaps="false"
-                android:textColor="@color/segment_option_text"
-                android:textSize="11sp" />
-            <Button
-                android:id="@+id/software_mp2_off"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:background="@drawable/segment_option"
-                android:focusable="true"
-                android:gravity="center_vertical|start"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="10dp"
-                android:stateListAnimator="@null"
-                android:text="@string/software_mp2_off"
-                android:textAllCaps="false"
-                android:textColor="@color/segment_option_text"
-                android:textSize="11sp" />
-        </LinearLayout>
-        <TextView
-            android:id="@+id/software_mp2_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="@color/minimal_muted"
-            android:textSize="8.5sp" />
-    </LinearLayout>
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:orientation="vertical"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp">
+            android:textSize="9sp"
+            android:visibility="gone" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="17dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/roboto_medium"
             android:includeFontPadding="false"
-            android:text="@string/video_tunneling_title"
-            android:textColor="@color/settings_row_title"
-            android:textSize="11.5sp" />
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/video_tunneling_detail"
-            android:textColor="@color/settings_row_detail"
-            android:textSize="8.5sp" />
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:orientation="horizontal">
-            <Button
-                android:id="@+id/video_tunneling_on"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:layout_marginEnd="20dp"
-                android:background="@drawable/segment_option"
-                android:focusable="true"
-                android:gravity="center_vertical|start"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="10dp"
-                android:stateListAnimator="@null"
-                android:text="@string/video_tunneling_on"
-                android:textAllCaps="false"
-                android:textColor="@color/segment_option_text"
-                android:textSize="11sp" />
-            <Button
-                android:id="@+id/video_tunneling_off"
-                android:layout_width="wrap_content"
-                android:layout_height="26dp"
-                android:background="@drawable/segment_option"
-                android:focusable="true"
-                android:gravity="center_vertical|start"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="10dp"
-                android:stateListAnimator="@null"
-                android:text="@string/video_tunneling_off"
-                android:textAllCaps="false"
-                android:textColor="@color/segment_option_text"
-                android:textSize="11sp" />
-        </LinearLayout>
-        <TextView
-            android:id="@+id/video_tunneling_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="@color/minimal_muted"
-            android:textSize="8.5sp" />
-    </LinearLayout>
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="4dp"
-        android:fontFamily="@font/roboto_medium"
             android:letterSpacing="0.2"
-        android:singleLine="true"
-        android:ellipsize="end"
-        android:text="@string/settings_section_service"
-        android:textAllCaps="true"
-        android:textColor="#6BFFFFFF"
-        android:textSize="7sp" />
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/settings_section_card"
-        android:orientation="vertical"
-        android:paddingStart="0dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="0dp"
-        android:paddingBottom="6dp">
+            android:singleLine="true"
+            android:text="@string/settings_section_system_playback"
+            android:textAllCaps="true"
+            android:textColor="#6BFFFFFF"
+            android:textSize="7.5sp" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
+            android:layout_marginTop="9dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/software_mp2_title"
+                android:textColor="#DBFFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="390dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/software_mp2_detail"
+                android:textColor="@color/settings_row_detail"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/software_mp2_status"
+                android:layout_width="390dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/settings_row_detail"
+                android:textSize="9sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/software_mp2_on"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/segment_option"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:duplicateParentState="true"
+                        android:includeFontPadding="false"
+                        android:singleLine="true"
+                        android:text="@string/software_mp2_on"
+                        android:textColor="@color/settings_choice_title"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/software_mp2_on_use"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/roboto_medium"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.16"
+                        android:singleLine="true"
+                        android:text="@string/source_selector_screens_in_use"
+                        android:textAllCaps="true"
+                        android:textColor="@color/cyan"
+                        android:textSize="6.2sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/software_mp2_off"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:background="@drawable/segment_option"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:duplicateParentState="true"
+                        android:includeFontPadding="false"
+                        android:singleLine="true"
+                        android:text="@string/software_mp2_off"
+                        android:textColor="@color/settings_choice_title"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/software_mp2_off_use"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/roboto_medium"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.16"
+                        android:singleLine="true"
+                        android:text="@string/source_selector_screens_in_use"
+                        android:textAllCaps="true"
+                        android:textColor="@color/cyan"
+                        android:textSize="6.2sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/video_tunneling_title"
+                android:textColor="#DBFFFFFF"
+                android:textSize="13sp" />
+
+            <TextView
+                android:layout_width="390dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/video_tunneling_detail"
+                android:textColor="@color/settings_row_detail"
+                android:textSize="9sp" />
+
+            <TextView
+                android:id="@+id/video_tunneling_status"
+                android:layout_width="390dp"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2dp"
+                android:textColor="@color/settings_row_detail"
+                android:textSize="9sp" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:baselineAligned="false"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:id="@+id/video_tunneling_on"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/segment_option"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:duplicateParentState="true"
+                        android:includeFontPadding="false"
+                        android:singleLine="true"
+                        android:text="@string/video_tunneling_on"
+                        android:textColor="@color/settings_choice_title"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/video_tunneling_on_use"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/roboto_medium"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.16"
+                        android:singleLine="true"
+                        android:text="@string/source_selector_screens_in_use"
+                        android:textAllCaps="true"
+                        android:textColor="@color/cyan"
+                        android:textSize="6.2sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/video_tunneling_off"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:background="@drawable/segment_option"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:duplicateParentState="true"
+                        android:includeFontPadding="false"
+                        android:singleLine="true"
+                        android:text="@string/video_tunneling_off"
+                        android:textColor="@color/settings_choice_title"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/video_tunneling_off_use"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:fontFamily="@font/roboto_medium"
+                        android:includeFontPadding="false"
+                        android:letterSpacing="0.16"
+                        android:singleLine="true"
+                        android:text="@string/source_selector_screens_in_use"
+                        android:textAllCaps="true"
+                        android:textColor="@color/cyan"
+                        android:textSize="6.2sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Columna derecha: estado del servicio y aplicación -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="35dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.2"
+            android:singleLine="true"
+            android:text="@string/settings_section_service"
+            android:textAllCaps="true"
+            android:textColor="#6BFFFFFF"
+            android:textSize="7.5sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:baselineAligned="false"
             android:orientation="horizontal">
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:orientation="vertical">
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:text="@string/settings_status_catalog"
-                    android:textColor="@color/minimal_muted"
-                    android:textSize="8.5sp" />
+                    android:textColor="#6BFFFFFF"
+                    android:textSize="7.5sp" />
+
                 <TextView
                     android:id="@+id/status_catalog"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:textColor="@color/white"
-                    android:textSize="11sp" />
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#DBFFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/status_catalog_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#6BFFFFFF"
+                    android:textSize="7.5sp" />
             </LinearLayout>
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:text="@string/settings_status_epg"
-                    android:textColor="@color/minimal_muted"
-                    android:textSize="8.5sp" />
+                    android:textColor="#6BFFFFFF"
+                    android:textSize="7.5sp" />
+
                 <TextView
                     android:id="@+id/status_epg"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:textColor="@color/white"
-                    android:textSize="11sp" />
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#DBFFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/status_epg_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#6BFFFFFF"
+                    android:textSize="7.5sp" />
             </LinearLayout>
+
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:ellipsize="end"
                     android:text="@string/settings_status_highfly"
-                    android:textColor="@color/minimal_muted"
-                    android:textSize="8.5sp" />
+                    android:textColor="#6BFFFFFF"
+                    android:textSize="7.5sp" />
+
                 <TextView
                     android:id="@+id/status_highfly"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
-                    android:textColor="@color/white"
-                    android:textSize="11sp" />
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#DBFFFFFF"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/status_highfly_time"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:singleLine="true"
+                    android:textColor="#6BFFFFFF"
+                    android:textSize="7.5sp" />
             </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:orientation="horizontal"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="23dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.2"
+            android:singleLine="true"
+            android:text="@string/settings_info_app_label"
+            android:textAllCaps="true"
+            android:textColor="#6BFFFFFF"
+            android:textSize="7.5sp" />
+
         <TextView
             android:id="@+id/info_app"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textColor="@color/minimal_muted"
-            android:textSize="8.5sp" />
+            android:layout_marginTop="8dp"
+            android:includeFontPadding="false"
+            android:textColor="@color/settings_row_detail"
+            android:textSize="9sp" />
+
         <TextView
             android:id="@+id/info_device"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:textColor="@color/minimal_muted"
-            android:textSize="8.5sp" />
+            android:layout_marginTop="2dp"
+            android:includeFontPadding="false"
+            android:textColor="@color/settings_row_detail"
+            android:textSize="9sp" />
     </LinearLayout>
 </LinearLayout>
