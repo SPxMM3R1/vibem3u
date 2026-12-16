@@ -133,10 +133,11 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   software, `Shader`, `Date`, `StaticLayout` ni `ellipsize` por cuadro; al cambiar contenido,
   `invalidateScene()`. Cada fila visible va en su propia `RenderNode` (`rowNode`/`rowKey`): todo
   dato nuevo que cambie lo que dibuja `drawRow` entra en `rowKey` (incluido el foco: fila y
-  `focusMillis`). Sin cajas, rieles, puntos ni subrayados: foco = t?tulo blanco en negrita y n?mero
-  de 10 sp; al aire = horario cian ?HH:mm ? HH:mm?; `drawLiftedFocus` pinta solo texto y la escena
-  omite el programa con foco. Medir con `dumpsys gfxinfo <pkg> framestats` sobre una APK release
-  (el recuento de cuadros tarde del emulador var?a mucho entre corridas).
+  `focusMillis`); mover el foco solo regraba filas con `rowKey` cambiado. Sin cajas, rieles,
+  puntos ni subrayados: foco = título blanco en negrita y número de 10 sp; al aire = horario cian
+  `HH:mm – HH:mm`; `drawLiftedFocus` pinta solo texto y la escena omite el programa con foco.
+  Medir con `dumpsys gfxinfo <pkg> framestats` sobre una APK release (el recuento de cuadros
+  tarde del emulador varía mucho entre corridas).
 - OSD: datos técnicos en dos filas (VIDEO y AUDIO); Opciones › Información de la señal lee
   `signalVideoSummary`/`signalCodecSummary`. No agregar trabajo por cuadro a la UI.
   `OsdScrimView` ubica la sombra del reloj sumando las posiciones de sus contenedores.
@@ -162,10 +163,10 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   :local-catalog:test :local-catalog:installDist` (lo mismo que el CI). `local-catalog` compila
   una lista explícita de clases de la app: una clase nueva que use un resolutor se agrega ahí.
   Lógica pura → JUnit en `app/src/test/java/cl/streambox/tv/`.
-- Emulador obligatorio antes de publicar: AVD `VibeTV` del SDK en `%LOCALAPPDATA%/Android/Sdk`
-  (`emulator -avd VibeTV -no-snapshot-save`); abrir un canal con `adb shell am start -n
-  cl.streambox.tv/.MainActivity --es cl.streambox.tv.extra.OPEN_CHANNEL_IDENTITY tvg:<id>`;
-  logs `VibeM3U-Startup`, `VibeM3U-Quality`, `VibeM3U-Playback`. Cerrar el emulador al terminar.
+- Emulador obligatorio antes de publicar: AVD `VibeTV` del SDK, siempre oculto (`emulator -avd
+  VibeTV -no-snapshot-save -no-window`); abrir un canal con `adb shell am start -n
+  cl.streambox.tv/.MainActivity --es cl.streambox.tv.extra.OPEN_CHANNEL_IDENTITY tvg:<id>`; logs
+  `VibeM3U-Startup`, `VibeM3U-Quality`, `VibeM3U-Playback`. Cerrarlo al terminar.
 - Versión: solo sube el último número (0.6.78 → 0.6.79; tras .99, la serie siguiente con .00);
   otro salto lo decide el usuario. `versionCode` +1 en `app/build.gradle.kts`.
 - El último número va siempre con dos dígitos (0.7.01, nunca 0.7.1). 0.7.0–0.7.8 salieron mal; 0.7.9 es la puente que acepta 0.7.01; la siguiente versión es **0.7.01**.

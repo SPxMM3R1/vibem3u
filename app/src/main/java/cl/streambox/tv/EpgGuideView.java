@@ -438,7 +438,15 @@ public final class EpgGuideView extends View implements GuideSurface {
                 sceneRecorded = true;
                 sceneKey = key;
             }
-            // La escena omite el programa con foco; drawLiftedFocus lo pinta encima, en negrita.
+            // Mover el foco no rehace la escena: solo se regraban las filas cuyo rowKey cambió
+            // (la enfocada y la anterior) y la escena recrea sus nodos hijos ya actualizados.
+            // El detalle y el programa con foco se pintan encima en drawLiftedFocus.
+            for (int index = 0; index <= visibleRows; index++) {
+                int row = firstVisibleRow + index;
+                if (row >= source.rowCount()) break;
+                rowNode(row, width, rowHeight, rowPitch, left, right, gridLeft, gridWidth,
+                        windowStart, windowEnd);
+            }
             canvas.drawRenderNode(sceneNode);
         } else if (animatingOpen && canvas.isHardwareAccelerated()) {
             drawOpeningScene(canvas, width, height, left, right, axisBaseline, rowsTop, rowHeight,
@@ -694,9 +702,9 @@ public final class EpgGuideView extends View implements GuideSurface {
     }
 
     /**
-     * Clave de la escena cacheada: no depende del foco (el detalle y el bloque con foco se
-     * dibujan en vivo); cambia con la ventana, el filtro, el día del foco, el minuto o el
-     * contenido marcado con {@link #invalidateScene()}.
+     * Clave de la escena cacheada: no depende del foco (las filas se actualizan por su rowKey y
+     * el detalle y el programa con foco se dibujan en vivo); cambia con la ventana, el filtro,
+     * el día del foco, el minuto o el contenido marcado con {@link #invalidateScene()}.
      */
     private long sceneKey(long windowStart, int visibleRows) {
         long key = 1125899906842597L;
@@ -707,8 +715,6 @@ public final class EpgGuideView extends View implements GuideSurface {
         key = 31 * key + source.rowCount();
         key = 31 * key + source.selectedFilter();
         key = 31 * key + source.playingRow();
-        key = 31 * key + navigator.getRow();
-        key = 31 * key + navigator.getFocusMillis();
         key = 31 * key + nowMillis / 60_000L;
         key = 31 * key + (source.filtersFocused() ? 1 : 0);
         key = 31 * key + sceneRevision;

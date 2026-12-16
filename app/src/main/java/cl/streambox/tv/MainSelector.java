@@ -1230,13 +1230,10 @@ abstract class MainSelector extends MainGuide {
         return video != null && video.height > 0 ? SelectorLabels.scanLabel(video.height, playingInterlaced()) : "";
     }
 
-    /** Etiqueta con recuadro al final de la línea: « INTERLACED » o « PROGRESSIVE ». */
+    /** Etiqueta de escaneo como texto corrido, sin recuadro ni píldora (diseño implícito 0.7.06). */
     void appendScanChip(android.text.SpannableStringBuilder line, boolean interlaced) {
         line.append("  ");
-        int start = line.length();
         line.append(getString(interlaced ? R.string.source_selector_interlaced : R.string.source_selector_progressive));
-        line.setSpan(new SelectorViews.ScanChipSpan(dp(1.2f), dp(5), dp(2.5f), 0.55f), start, line.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     /** Título de una calidad de la señal que suena («1080p»). */
@@ -1981,18 +1978,14 @@ abstract class MainSelector extends MainGuide {
 
     /** Línea divisoria entre proveedores; con más de tres versiones, su tramo claro es la posición. */
     View versionDivider(boolean scrolls) {
+        // Diseño implícito: sin línea divisoria entre columnas; las columnas se separan con aire.
         FrameLayout track = new FrameLayout(this);
         View line = new View(this);
-        line.setBackgroundColor(0x29FFFFFF);
         track.addView(line, new FrameLayout.LayoutParams(Math.max(1, dp(1)),
                 FrameLayout.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL));
         versionThumb = null;
         if (scrolls) {
             versionThumb = new View(this);
-            android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-            shape.setCornerRadius(dp(1));
-            shape.setColor(0xCCFFFFFF);
-            versionThumb.setBackground(shape);
             versionThumb.setVisibility(View.INVISIBLE);
             track.addView(versionThumb, new FrameLayout.LayoutParams(dp(2), dp(10),
                     Gravity.TOP | Gravity.CENTER_HORIZONTAL));
@@ -2107,7 +2100,7 @@ abstract class MainSelector extends MainGuide {
         View.OnFocusChangeListener style = (view, focused) -> {
             int color = focused ? 0xFFFFFFFF : inUse ? 0xFF00B8D9 : 0x66FFFFFF;
             shape.setStroke(focused || inUse ? dp(1.5f) : Math.max(1, dp(0.75f)), color);
-            shape.setColor(inUse ? 0x1F5BE9A0 : 0x00000000);
+            shape.setColor(inUse ? 0x1F00B8D9 : 0x00000000);
             label.setTextColor(focused ? 0xFFFFFFFF : inUse ? 0xFF00B8D9 : 0x8CFFFFFF);
             label.setTypeface(null, focused || inUse ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
             // Si un borde cruza el número, solo se ve con foco o en uso, sobre un fondo oscuro.

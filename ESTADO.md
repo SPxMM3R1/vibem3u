@@ -5,24 +5,21 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
+- **0.7.06** (324): diseño implícito: Guía sin cajas, rieles ni puntos; horario cian para lo que está al aire con formato `HH:mm – HH:mm` y foco solo con letras blancas en negrita; incluye #151 (`trash-backup`). APK `VibeM3U-v0.7.06.apk` (3.059.664 bytes, SHA-256 `be3ba5dbc105ecae65a4bea3d39f9a060bf325568b5c404deda97db3f1cd5a30`).
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
 - **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
-- **0.7.02** (320): sin recuperación al volver de otra app, vigía de apertura 10 s (#137); catálogo por ETag (#139).
-- **0.7.01** (319): dos dígitos; SVG de familia como PNG (#127); RWND en vivo (#86).
-- **0.7.6** (315): «Promover a principal» (#104).
 - Reciente que conviene conocer: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos
-  listos y Guía `RenderNode` por fila (0.6.85); manda el logo del layout sobre el `tvg-logo` y
-  los wordmarks oscuros van en blanco (0.6.84); Vavoo frío rápido (id live2 e índice por
-  versión en disco) y zapeo que pinta el cuadro antes de guardar la fuente, con logos a la GPU
-  en segundo plano (0.6.82–0.6.83); HBO Family/Pop/Xtreme a proporción oficial (#75/#77/#79);
-  Roboto 3 en toda la app (`@font/roboto`, `AppFonts`), nunca `sans-serif*`; cierres (#110)
-  saneados, con envío a GitHub ~20 s tras el primer canal si la TV está vinculada y sin
-  repetir firma en 7 días.
+  listos y Guía `RenderNode` por fila (0.6.85); logos del layout sobre el `tvg-logo` (0.6.84);
+  Vavoo frío rápido y zapeo que pinta el cuadro antes de guardar la fuente (0.6.82–0.6.83);
+  HBO Family/Pop/Xtreme a proporción oficial; Roboto 3 en toda la app (`AppFonts`); cierres
+  (#110) con envío a GitHub ~20 s tras el primer canal.
 
 ## En `main` sin publicar
 
-- «Quitar este respaldo» (#151, `trash-backup`).
+- Guía: mover el foco ya no rehace la escena (solo se regraban las filas con `rowKey` cambiado). Verificado en emulador oculto.
+- Selector: etiqueta de escaneo sin píldora, sin línea divisoria entre columnas y sin verde viejo.
+- `DesignContractTest`: guardia de diseño (sin puntos, subrayados, cajas ni verdes viejos).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -62,7 +59,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   vuelve el `Live`. Verificar en TV/emulador.
 - Vuelta de otra app (#137) y catálogo ETag (#139), 0.7.02.
 - Una lista publicada vacía (solo `#EXTM3U`) vacía la caché; la TV deja de mostrar la Lista 2 vieja.
-- Gu?a impl?cita y dise?o sin cajas, rieles, puntos ni subrayados (0.7.06): verificar en la Hisense.
+- Guía implícita y diseño sin cajas, rieles, puntos ni subrayados (0.7.06): verificar en la Hisense.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 

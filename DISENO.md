@@ -10,7 +10,7 @@ Referencias aprobadas en `docs/diseno/`:
 | --- | --- | --- |
 | Selector «Fuentes y calidades» | escenario: `selector-escenario.jpg` (mockup «F2») · `selector-escenario-app.jpg` (app) · anteriores: `selector-respaldos.jpg`, `selector-calidad-app.jpg`, `selector-versiones-app.jpg` | implementado (0.5.95); escenario abajo desde la 0.6.22; señales directas como barras «Pulso» desde la 0.6.48 (`selector-pulso.jpg` mockup · `selector-pulso-app.jpg` app) |
 | Selector con proveedores (canales con TvVoo) | `selector-proveedores.jpg`, `selector-proveedores-versiones.jpg` (mockups «B3») · `selector-proveedores-app.jpg`, `selector-proveedores-pistas-app.jpg` (app) | implementado (0.6.60) |
-| Gu?a | `guia-implicita.jpg` (mockup aprobado) ? `guia-implicita-app.jpg` (app) ? anteriores: `guia-*.jpg` | implementado (0.7.06): texto alineado al eje, sin cajas, rieles ni puntos |
+| Guía | `guia-implicita.jpg` (mockup aprobado) · `guia-implicita-app.jpg` (app) · anteriores: `guia-*.jpg` | implementado (0.7.06): texto alineado al eje, sin cajas, rieles ni puntos |
 | Opciones | `opciones-*.jpg` (mockup) · `opciones-*-app.jpg` (app); pestaña Proveedores: `opciones-canales-app.jpg`, `opciones-proveedores-app.jpg` | implementado (0.5.96); Proveedores en la 0.6.02 |
 | OSD | `osd.jpg` (app) | implementado (0.5.96) |
 | Escenas (salir, actualización, papelera, Premium, GitHub, token vencido) | `*-app.jpg` | implementado (0.5.98) |
@@ -45,14 +45,14 @@ Colores de texto: blancos con transparencia (`minimal_muted` = #9EFFFFFF para lo
 | Estado | Cómo se ve |
 | --- | --- |
 | Normal | texto blanco al 55–62 % |
-| Foco | texto **blanco 100 % en negrita**, sin subrayado ni l?nea (la pesta?a activa del encabezado conserva su l?nea fina) |
+| Foco | texto **blanco 100 % en negrita**, sin subrayado ni línea (la pestaña activa del encabezado conserva su línea fina) |
 | En uso / elegido / en vivo | el dato o su etiqueta ?EN USO? en **cian** `#00B8D9`, sin puntos |
 | Sin señal / no disponible | texto al 25 % |
 | Peligro (Papelera) | rosa `#FF9A9A`, sin fondo |
-| Ahora / activo / interruptor encendido | cian `#00B8D9` (horario al aire de la Gu?a, barra de avance, interruptor) |
+| Ahora / activo / interruptor encendido | cian `#00B8D9` (horario al aire de la Guía, barra de avance, interruptor) |
 | Recordatorio | anillo cian (borde de 1,5 dp, sin relleno) junto al título |
 
-El foco nunca es un fondo de color, un velo, un recuadro ni una l?nea. Sin puntos verdes ni subrayados en el contenido.
+El foco nunca es un fondo de color, un velo, un recuadro ni una línea. Sin puntos verdes ni subrayados en el contenido.
 
 ## Movimiento
 
@@ -64,7 +64,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - **Entrar**: sube (OSD 22 dp, filas 14 dp) con resorte en 620 ms mientras se funde en 350 ms;
   escalonado 55 ms por elemento (Guía: 45 ms por fila).
 - **Salir**: baja 8 dp y se funde en 220 ms.
-- **Foco**: solo cambia el texto a blanco en negrita (el n?mero del canal enfocado crece de 9 a 10 sp); sin marcos, bloques levantados, sombras ni l?neas viajeras. En el Pulso la barra marcada se ensancha y se pone blanca.
+- **Foco**: solo cambia el texto a blanco en negrita (el número del canal enfocado crece de 9 a 10 sp); sin marcos, bloques levantados, sombras ni líneas viajeras. En el Pulso la barra marcada se ensancha y se pone blanca.
 - **Borde**: si ◀ ▶ ▲ ▼ no tiene a dónde ir, lo marcado rebota 5 dp hacia ese lado (320 ms).
 - **Cambio de canal**: velo negro en 140 ms que se abre en 450 ms con el primer cuadro.
 - El video nunca se anima (`SurfaceView`). Solo alfa, traslación y escala (GPU). Con las
@@ -127,11 +127,11 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   sin punto de estado. Mientras no hay datos, el bloque no reserva espacio: el reloj y la fecha
   quedan abajo, a la altura de la fila de audio, y suben animados al aparecer las dos filas
   (0.6.80).
-- **Gu?a** (0.7.06, ?impl?cita?): sin bloques, rieles, puntos ni subrayados. Cada t?tulo y su
+- **Guía** (0.7.06, «implícita»): sin bloques, rieles, puntos ni subrayados. Cada título y su
   horario empiezan donde empieza su tramo en el eje (2 dp de entrada, 11 dp de margen derecho);
-  la duraci?n se lee en el horario y en el ancho. Todos los horarios usan `HH:mm ? HH:mm`; los que
-  est?n al aire van en **cian** y el resto en blanco tenue. T?tulos: futuro 55 %, pasado 40 % y al
-  aire 86 %; **foco** = t?tulo blanco en negrita (el horario sigue cian si est? al aire) y n?mero
+  la duración se lee en el horario y en el ancho. Todos los horarios usan `HH:mm – HH:mm`; los que
+  están al aire van en **cian** y el resto en blanco tenue. Títulos: futuro 55 %, pasado 40 % y al
+  aire 86 %; **foco** = título blanco en negrita (el horario sigue cian si está al aire) y número
   del canal de 10 sp (el resto, 9 sp). Filas cada 34 dp. Hora actual cian sobre el eje con su
   marca corta. Recordatorio con anillo cian. Referencia: `docs/diseno/guia-implicita-app.jpg`.
 
