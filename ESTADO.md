@@ -15,7 +15,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- Diseño restaurado al de 0.7.05 a pedido del usuario: vuelven la Guía con bloques, el selector, Opciones, escenas, aviso y pantalla de carga anteriores; se conserva #151. #153 ya no aplica (#155).
+- 0.7.08 (326): diseño de 0.7.05 restaurado (#155) conservando #151 y el título limpio del selector sin fuentes (#157).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
