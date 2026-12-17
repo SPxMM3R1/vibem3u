@@ -52,7 +52,6 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - Las piezas puras del selector viven en `SelectorPulseModel`, `SelectorLabels` y `SelectorViews`.
 - Opciones: una página por `res/layout/settings_page_*.xml`; pestañas desde `tabIds`/`pageIds`;
   usar `providersTab`/`updatesTab`, no constantes fijas. Los interruptores se guardan al instante.
-  Opciones y escenas según `DISENO.md`.
 - Contratos: `docs/osd-hilos.md` (hilos y superficies del OSD), `docs/contrato-resolutores.md`,
   `docs/receta-resolutores-v1.md`, `docs/contrato-tvvoo-m3u.md`. El contrato
   `app/src/test/resources/contracts/layout-provider-rows.json` es copia exacta del de Lista M3U.
@@ -133,10 +132,8 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   `RenderNode`, apertura animando solo `setTranslationY` de nodos grabados. Nada de `Bitmap` por
   software, `Shader`, `Date`, `StaticLayout` ni `ellipsize` por cuadro; al cambiar contenido,
   `invalidateScene()`. Cada fila visible va en su propia `RenderNode` (`rowNode`/`rowKey`): todo
-  dato nuevo que cambie lo que dibuja `drawRow` entra en `rowKey` (incluido el foco: fila y
-  `focusMillis`); mover el foco solo regraba filas con `rowKey` cambiado. Sin cajas, rieles,
-  puntos ni subrayados: foco = título blanco en negrita y número de 10 sp; al aire = horario cian
-  `HH:mm – HH:mm`; `drawLiftedFocus` pinta solo texto y la escena omite el programa con foco.
+  dato nuevo que cambie lo que dibuja `drawRow` entra en `rowKey`. La escena se dibuja sin el
+  hueco del bloque con foco (ahí van fondo y bloque sin texto); el bloque lo pinta `drawLiftedFocus`.
   Medir con `dumpsys gfxinfo <pkg> framestats` sobre una APK release (el recuento de cuadros
   tarde del emulador varía mucho entre corridas).
 - OSD: datos técnicos en dos filas (VIDEO y AUDIO); Opciones › Información de la señal lee

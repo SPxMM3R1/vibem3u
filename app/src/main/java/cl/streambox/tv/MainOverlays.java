@@ -464,10 +464,15 @@ abstract class MainOverlays extends MainPlayback {
     void bindOsdChannel(int displayNumber, Channel channel) {
         channelNumber.setText(String.format(Locale.ROOT, "%03d", displayNumber));
         channelName.setText(channel.getName());
-        // Diseño implícito: sin punto; número, canal y categoría como texto.
-        String eyebrow = String.format(Locale.ROOT, "%03d", displayNumber) + " · " + channel.getName();
-        if (!AppStrings.isBlank(channel.getGroup())) eyebrow += " · " + channel.getGroup().trim();
-        if (osdEyebrow != null) osdEyebrow.setText(eyebrow);
+        if (osdEyebrow != null) {
+            // Línea «Flotante minimalista»: el punto verde marca lo que se está viendo.
+            String eyebrow = String.format(Locale.ROOT, "%03d", displayNumber) + " · " + channel.getName();
+            if (!AppStrings.isBlank(channel.getGroup())) eyebrow += " · " + channel.getGroup().trim();
+            android.text.SpannableString text = new android.text.SpannableString("●  " + eyebrow);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xFF5BE9A0), 0, 1,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            osdEyebrow.setText(text);
+        }
     }
 
     /** Etiqueta en mayúsculas espaciadas dentro de un texto mixto (no hay span de interletrado). */
@@ -1489,22 +1494,21 @@ abstract class MainOverlays extends MainPlayback {
         String kicker = getString(kickerId);
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
         line.append(spacedCaps(kicker));
-        line.setSpan(new android.text.style.RelativeSizeSpan(6.5f / 12f), 0, line.length(), 0);
+        line.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, line.length(), 0);
         line.setSpan(new android.text.style.ForegroundColorSpan(0x8CFFFFFF), 0, line.length(), 0);
         line.append("    ").append(text);
         noticeText.setText(line);
+        android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
+        mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        int size = dpToPx(kind == NOTICE_REMINDER ? 6 : 5);
+        mark.setSize(size, size);
         if (kind == NOTICE_REMINDER) {
-            // El recordatorio conserva su anillo cian como símbolo; los demás avisos van sin punto.
-            android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
-            mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            int size = dpToPx(6);
-            mark.setSize(size, size);
             mark.setStroke(Math.max(1, dpToPx(1)), 0xFF00B8D9);
-            mark.setBounds(0, 0, size, size);
-            noticeText.setCompoundDrawablesRelative(mark, null, null, null);
         } else {
-            noticeText.setCompoundDrawablesRelative(null, null, null, null);
+            mark.setColor(kind == NOTICE_WARN ? 0xFFFFC266 : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0);
         }
+        mark.setBounds(0, 0, size, size);
+        noticeText.setCompoundDrawablesRelative(mark, null, null, null);
         mainHandler.removeCallbacks(hideNotice);
         // En la Guía el aviso sube al espacio libre entre el detalle y la grilla; abajo tapaba
         // la fila enfocada.
@@ -1543,7 +1547,9 @@ abstract class MainOverlays extends MainPlayback {
         liftZapVeilOnFirstFrame();
         mainHandler.removeCallbacks(hideOverlay);
         hideOverlay.run();
-        if (playbackErrorLogo != null) playbackErrorLogo.setVisibility(View.GONE);
+        android.graphics.drawable.Drawable logo = channelLogo == null ? null : channelLogo.getDrawable();
+        playbackErrorLogo.setImageDrawable(logo);
+        playbackErrorLogo.setVisibility(logo == null ? View.GONE : View.VISIBLE);
         String where = "";
         if (channel != null) {
             where = String.format(Locale.ROOT, "%03d",
@@ -1554,12 +1560,16 @@ abstract class MainOverlays extends MainPlayback {
         if (tried.size() > 1) {
             playbackErrorTitle.setText(R.string.playback_error_title_all);
             playbackErrorMessage.setText(R.string.playback_error_all_message);
-            StringBuilder line = new StringBuilder();
+            android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
             for (String label : tried) {
-                if (line.length() > 0) line.append(" · ");
-                line.append(label);
+                if (line.length() > 0) line.append("      ");
+                line.append(label).append("  ");
+                int dot = line.length();
+                line.append("●");
+                line.setSpan(new android.text.style.ForegroundColorSpan(0xD9FF9A9A), dot, dot + 1, 0);
+                line.setSpan(new android.text.style.RelativeSizeSpan(0.6f), dot, dot + 1, 0);
             }
-            playbackErrorTried.setText(line.toString());
+            playbackErrorTried.setText(line);
             playbackErrorTried.setVisibility(View.VISIBLE);
         } else {
             playbackErrorTitle.setText(playbackHasStarted
@@ -1579,7 +1589,7 @@ abstract class MainOverlays extends MainPlayback {
         playbackErrorIsPlaylist = true;
         mainHandler.removeCallbacks(hideOverlay);
         hideOverlay.run();
-        if (playbackErrorLogo != null) playbackErrorLogo.setVisibility(View.GONE);
+        playbackErrorLogo.setVisibility(View.GONE);
         playbackErrorEyebrow.setText(warningEyebrow(getString(R.string.playback_error_no_connection),
                 getString(R.string.playlist_error_kicker)));
         playbackErrorTitle.setText(R.string.playlist_error_title);
@@ -1606,11 +1616,11 @@ abstract class MainOverlays extends MainPlayback {
         playbackErrorRetry.requestFocus();
     }
 
-    /** «SIN SEÑAL · 001 · TVN»: estado en rosa, sin punto. */
+    /** «● SIN SEÑAL · 001 · TVN»: punto y estado en ámbar (aviso, DISENO.md). */
     CharSequence warningEyebrow(String state, String where) {
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("●  ");
         text.append(state);
-        text.setSpan(new android.text.style.ForegroundColorSpan(0xFFFF9A9A), 0, text.length(), 0);
+        text.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFC266), 0, text.length(), 0);
         if (!AppStrings.isBlank(where)) text.append(" · ").append(where);
         return text;
     }

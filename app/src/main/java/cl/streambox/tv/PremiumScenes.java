@@ -128,8 +128,8 @@ final class PremiumScenes {
                 }
                 if (server != null && SystemClock.elapsedRealtime() >= holdUntil[0]) {
                     long seconds = (left + 999L) / 1000L;
-                    setWaitingStatus(activity, status,
-                            String.format(Locale.ROOT, "%d:%02d", seconds / 60L, seconds % 60L));
+                    status.setText(activity.getString(R.string.premium_pair_waiting,
+                            String.format(Locale.ROOT, "%d:%02d", seconds / 60L, seconds % 60L)));
                 }
                 main.postDelayed(this, 1000L);
             }
@@ -142,20 +142,6 @@ final class PremiumScenes {
         SceneDialog.hideSystemBars(dialog);
         tick.run();
         return dialog;
-    }
-
-    /** «Esperando el teléfono · se cierra en 4:56» con la cuenta regresiva en cian. */
-    private static void setWaitingStatus(Activity activity, TextView status, String countdown) {
-        String text = activity.getString(R.string.premium_pair_waiting, countdown);
-        int at = text.indexOf(countdown);
-        if (at < 0) {
-            status.setText(text);
-            return;
-        }
-        android.text.SpannableString span = new android.text.SpannableString(text);
-        span.setSpan(new android.text.style.ForegroundColorSpan(activity.getColor(R.color.cyan)),
-                at, at + countdown.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        status.setText(span);
     }
 
     /** Aviso al fallar un canal porque Highfly rechazó el token. */
