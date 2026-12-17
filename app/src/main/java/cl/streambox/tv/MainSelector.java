@@ -1473,6 +1473,8 @@ abstract class MainSelector extends MainGuide {
         if (anyOption) {
             setMinimalStatus(minimalHeroMeta(), true);
         } else {
+            // Sin opciones no hay hero que mostrar: se limpia el título para que el aviso no se encime.
+            sourceSelectorTitle.setText("");
             setMinimalStatus(fallbackStatus, false);
         }
         minimalActions(actionsLine);
