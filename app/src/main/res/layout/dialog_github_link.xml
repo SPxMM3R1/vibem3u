@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Vincular GitHub (0.7.07): composición del mockup. Velo oscuro a la izquierda; bloque de
-     610 dp centrado a la izquierda con kicker, título 28 sp, mensaje, código 39 sp en light,
-     estado y Cancelar; QR blanco de 150 dp a la derecha con su dirección debajo. -->
+<!-- Vincular GitHub para la papelera desde la TV (0.5.90): QR a github.com/login/device y
+     el código de vinculación. Mismo estilo que la vinculación Premium.
+     Estilo «escena» (2026-10-03): el video sigue vivo y atenuado, el degradado negro del OSD
+     sube desde abajo y el contenido va abajo a la izquierda con los márgenes del OSD. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -9,21 +10,32 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/scene_veil_dark" />
+        android:background="#33000000" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/scene_scrim_start" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="440dp"
+        android:layout_gravity="bottom"
+        android:background="@drawable/scene_scrim" />
 
     <LinearLayout
-        android:layout_width="610dp"
+        android:layout_width="600dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|start"
-        android:layout_marginStart="32dp"
-        android:layout_marginTop="241dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="48dp"
+        android:layout_marginBottom="48dp"
         android:orientation="vertical">
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/roboto_medium"
             android:includeFontPadding="false"
+            android:fontFamily="@font/roboto_medium"
             android:letterSpacing="0.2"
             android:text="@string/github_link_kicker"
             android:textAllCaps="true"
@@ -33,70 +45,84 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="9dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:text="@string/github_link_title"
             android:textColor="@color/white"
-            android:textSize="28sp"
+            android:textSize="30sp"
             android:textStyle="bold" />
 
         <TextView
-            android:layout_width="490dp"
+            android:layout_width="500dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
-            android:includeFontPadding="false"
-            android:lineSpacingMultiplier="1.35"
+            android:layout_marginTop="9dp"
+            android:lineSpacingMultiplier="1.4"
             android:text="@string/github_link_message"
-            android:textColor="#B8FFFFFF"
+            android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
         <TextView
             android:id="@+id/github_link_code"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_height="52dp"
+            android:layout_marginTop="15dp"
+            android:background="@drawable/scene_code_cell"
             android:fontFamily="@font/roboto_light"
-            android:fontFeatureSettings="tnum"
+            android:gravity="center"
             android:includeFontPadding="false"
-            android:letterSpacing="0.08"
-            android:singleLine="true"
+            android:paddingStart="0dp"
+            android:paddingEnd="0dp"
             android:textColor="@color/white"
-            android:textSize="39sp" />
+            android:textSize="38sp"
+            android:letterSpacing="0.16" />
 
         <TextView
             android:id="@+id/github_link_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:includeFontPadding="false"
-            android:lineSpacingMultiplier="1.2"
-            android:textColor="#9EFFFFFF"
-            android:textSize="10sp" />
-
-        <Button
-            android:id="@+id/github_link_cancel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="13dp"
-            android:background="@drawable/scene_button"
             android:includeFontPadding="false"
-            android:minHeight="0dp"
-            android:minWidth="0dp"
-            android:padding="0dp"
-            android:stateListAnimator="@null"
-            android:text="@string/cancel"
-            android:textAllCaps="false"
-            android:textColor="@color/scene_button_text"
-            android:textSize="12sp" />
+            android:drawablePadding="7dp"
+            android:drawableStart="@drawable/scene_status_dot"
+            android:gravity="center_vertical"
+            android:textColor="#9EFFFFFF"
+            android:textSize="10.5sp" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/github_link_cancel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/scene_button"
+                                android:includeFontPadding="false"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="0dp"
+                android:paddingEnd="0dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="7dp"
+                android:stateListAnimator="@null"
+                android:text="@string/cancel"
+                android:textAllCaps="false"
+                android:textColor="@color/scene_button_text"
+                android:textSize="11sp" />
+
+        </LinearLayout>
+
     </LinearLayout>
 
     <LinearLayout
-        android:layout_width="150dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginEnd="36dp"
-        android:layout_marginTop="265dp"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="48dp"
+        android:layout_marginBottom="48dp"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
@@ -106,17 +132,16 @@
             android:layout_height="150dp"
             android:background="@drawable/scene_qr_background"
             android:contentDescription="@string/github_link_title"
-            android:padding="7.5dp"
+            android:padding="8dp"
             android:scaleType="fitCenter" />
 
         <TextView
             android:id="@+id/github_link_address"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="8dp"
             android:includeFontPadding="false"
-            android:singleLine="true"
-            android:textColor="#6BFFFFFF"
-            android:textSize="7.5sp" />
+            android:textColor="@color/minimal_muted"
+            android:textSize="9.5sp" />
     </LinearLayout>
 </FrameLayout>

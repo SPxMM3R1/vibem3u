@@ -74,26 +74,17 @@
     <string name="settings_tab_updates">Sistema</string>
     <string name="settings_no_current_channel">No hay un canal en reproducción.</string>
     <string name="settings_quality_title">Calidad de video</string>
-    <string name="settings_quality_section">Calidad de video · Se recuerda para este canal</string>
-    <string name="settings_quality_auto">Auto</string>
-    <string name="settings_quality_auto_detail">según la red</string>
     <string name="settings_quality_no_options">El canal todavía no informa sus calidades disponibles.</string>
     <string name="settings_subtitles_title">Subtítulos</string>
     <string name="settings_audio_title">Audio</string>
     <string name="settings_audio_detail">Idioma y pista de sonido. Se recuerda para este canal.</string>
     <string name="settings_audio_sync_title">Sincronía del audio</string>
-    <string name="settings_audio_sync_detail">Se recuerda para este canal · se ajusta en vivo sobre el video.</string>
+    <string name="settings_audio_sync_detail">Se recuerda para este canal · se ajusta en vivo sobre el video</string>
     <string name="settings_audio_sync_action">%1$s ›</string>
     <string name="audio_sync_value">◀  %1$s  ▶</string>
     <string name="audio_sync_kicker">Sincronía del audio · solo este canal</string>
     <string name="audio_sync_keys"><b>OK</b> guarda    <b>▼</b> original    <b>Atrás</b> cancela</string>
     <string name="settings_section_system_playback">Reproducción</string>
-    <string name="settings_section_update">Actualización</string>
-    <string name="settings_info_app_label">Aplicación</string>
-    <string name="settings_status_channels_value">%1$d canales</string>
-    <string name="settings_status_updated_value">Actualizada</string>
-    <string name="settings_status_links_value">%1$d enlaces</string>
-    <string name="github_row_title">GitHub</string>
     <string name="software_mp2_title">Audio MP2 por software</string>
     <string name="software_mp2_detail">Para equipos sin decodificador MP2 propio (ESPN, AMC y otros directos). Si lo desactivas en esos equipos, esos canales quedan sin sonido.</string>
     <string name="software_mp2_on">Activado</string>
@@ -175,9 +166,8 @@
     <string name="settings_reminders_no_permission_screen">Esta tele no tiene ese menú. Actívalo una vez desde un PC con: %1$s</string>
     <!-- Canales de adultos (0.6.36). -->
     <string name="adult_channels_section">Contenido adicional</string>
-    <string name="adult_channels_row_title">Canales para adultos</string>
-    <string name="adult_channels_locked_detail">Bloqueados · no aparecen en ninguna parte.</string>
-    <string name="adult_channels_unlocked_detail">Desbloqueados · visibles en esta tele.</string>
+    <string name="adult_channels_locked_detail">Bloqueados · no aparecen en ninguna parte</string>
+    <string name="adult_channels_unlocked_detail">Desbloqueados · visibles en esta tele</string>
     <string name="adult_channels_unlock">Desbloquear</string>
     <string name="adult_channels_lock">Bloquear</string>
     <string name="adult_unlock_message">Escribe tu clave. Los canales de adultos quedan visibles en esta tele hasta que los bloquees.</string>
@@ -235,7 +225,7 @@
     <string name="settings_reminders_add_hint">Para agregar uno, mantén OK sobre un programa en la Guía.</string>
     <string name="settings_reminders_permission_action">Permitir ›</string>
     <string name="settings_reminders_test_action">Enviar ›</string>
-    <string name="settings_reminders_test_description">Llega en 1 minuto.</string>
+    <string name="settings_reminders_test_description">Llega en 1 minuto</string>
     <string name="settings_secondary_list_hint">Opcional · continúa la numeración</string>
     <string name="settings_list_switch_on">Encendida</string>
     <string name="settings_list_switch_off">Apagada</string>
@@ -282,7 +272,6 @@
     <string name="premium_plan_premium">Premium</string>
     <string name="premium_plan_expires">%1$s · vence el %2$s</string>
     <string name="premium_plan_renews">%1$s · renovación automática</string>
-    <string name="premium_plan_renews_expires">%1$s · renovación automática · vence el %2$s</string>
     <string name="premium_verified_detail">Token verificado el %1$s a las %2$s · guardado cifrado en esta TV</string>
     <string name="premium_status_rejected">Token vencido o rechazado</string>
     <string name="premium_status_rejected_detail">Vincula un token vigente para volver a ver las fuentes Premium.</string>
@@ -446,7 +435,7 @@
     <string name="channel_trash_unavailable">Este canal no tiene una fila en el editor; solo se puede ocultar.</string>
     <string name="github_link_kicker">Lista M3U · GitHub</string>
     <string name="github_link_title">Vincular GitHub</string>
-    <string name="github_link_message">Escanea el código con el teléfono, entra a GitHub y escribe este código. El acceso se guarda cifrado en esta TV; si GitHub entrega tokens renovables, no hace falta repetirlo.</string>
+    <string name="github_link_message">Escanea el código con el teléfono, entra a GitHub y escribe este código. El acceso se guarda cifrado en esta TV; si GitHub entrega tokens renovables, la app los renueva automáticamente.</string>
     <string name="github_link_waiting">Esperando la autorización en GitHub…</string>
     <string name="github_link_requesting">Pidiendo un código a GitHub…</string>
     <string name="github_link_unconfigured">Esta versión no tiene configurada la vinculación con GitHub.</string>

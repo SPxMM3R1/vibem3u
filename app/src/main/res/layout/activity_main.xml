@@ -32,56 +32,52 @@
         android:background="@android:color/transparent"
         android:gravity="center">
 
-        <!-- «Conectando» (0.7.07, mockup): velo oscuro, centro con kicker cian, paso y línea
-             fina. El canal y el reloj se ven en el OSD normal, no duplicados aquí. -->
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/loading_veil" />
-
+        <!-- Carga con el estilo de la Guía: onda cyan y el paso actual en gris. El
+             logo y el nombre del canal los muestra el OSD mientras el canal arranca. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="top|center_horizontal"
-            android:layout_marginTop="239dp"
+            android:layout_gravity="center"
             android:gravity="center_horizontal"
             android:orientation="vertical">
 
+            <!-- Onda de Material 3 (sin pista recta, extremos difuminados). -->
+            <cl.streambox.tv.WavyProgressView
+                android:id="@+id/loading_progress"
+                android:layout_width="230dp"
+                android:layout_height="14dp" />
+
+            <!-- «CONECTANDO» sobre el paso (0.5.99, solo moderno). -->
             <TextView
                 android:id="@+id/loading_kicker"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
                 android:fontFamily="@font/roboto_medium"
                 android:includeFontPadding="false"
-                android:letterSpacing="0.24"
+                android:letterSpacing="0.2"
                 android:text="@string/loading_kicker"
                 android:textAllCaps="true"
-                android:textColor="@color/cyan"
+                android:textColor="#80FFFFFF"
                 android:textSize="7.5sp"
                 android:visibility="gone" />
 
             <TextView
                 android:id="@+id/loading_text"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="9dp"
                 android:ellipsize="end"
                 android:fontFamily="@font/roboto_medium"
                 android:gravity="center"
-                android:includeFontPadding="false"
                 android:letterSpacing="0.2"
-                android:maxLines="1"
-                android:maxWidth="640dp"
-                android:text="@string/loading_playlist"
                 android:textAllCaps="true"
-                android:textColor="#73FFFFFF"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:paddingHorizontal="32dp"
+                android:text="@string/loading_playlist"
+                android:textColor="#80FFFFFF"
                 android:textSize="7.5sp" />
-
-            <cl.streambox.tv.LoadingLineView
-                android:id="@+id/loading_progress"
-                android:layout_width="80dp"
-                android:layout_height="1dp"
-                android:layout_marginTop="12dp" />
         </LinearLayout>
     </FrameLayout>
 

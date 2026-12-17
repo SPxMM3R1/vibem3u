@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dise?o impl?cito (0.7.06): sin puntos; el estado va en el texto o su color. -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
-    <solid android:color="@android:color/transparent" />
-    <size android:width="0dp" android:height="0dp" />
+<!-- Punto verde «en uso / disponible» (DISENO.md). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#5BE9A0" />
+    <size android:width="4dp" android:height="4dp" />
 </shape>

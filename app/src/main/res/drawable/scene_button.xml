@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dise?o impl?cito (0.7.06): el foco es solo el texto blanco en negrita; sin l?nea debajo. -->
+<!-- Acción de las escenas (0.5.98, «Flotante minimalista», DISENO.md): texto; con foco, una
+     línea blanca fina debajo (la negrita la pone SceneDialog). -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <layer-list>
+            <item android:gravity="bottom|fill_horizontal" android:height="1.5dp">
+                <shape><solid android:color="@color/white" /></shape>
+            </item>
+        </layer-list>
+    </item>
     <item android:drawable="@android:color/transparent" />
 </selector>

@@ -15,7 +15,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- Conectando ya no duplica el OSD: durante la carga se ve el OSD normal con logo (#153).
+- Diseño restaurado al de 0.7.05 a pedido del usuario: vuelven la Guía con bloques, el selector, Opciones, escenas, aviso y pantalla de carga anteriores; se conserva #151. #153 ya no aplica (#155).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -55,7 +55,6 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   vuelve el `Live`. Verificar en TV/emulador.
 - Vuelta de otra app (#137) y catálogo ETag (#139), 0.7.02.
 - Una lista publicada vacía (solo `#EXTM3U`) vacía la caché; la TV deja de mostrar la Lista 2 vieja.
-- Rediseño implícito completo (0.7.07): Selector, Opciones, Escenas, aviso breve y Conectando en la Hisense (incluye Guía 0.7.06).
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
