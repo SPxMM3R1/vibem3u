@@ -5,8 +5,9 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
-- **0.7.07** (325): rediseño implícito completo: Selector (calidades en texto, pulso de trazos finos), Opciones (7 pestañas), Escenas (papelera, salir, actualización, mejor calidad, error, recordatorio, vinculación), aviso breve y «Conectando»; Guía sin cajas y foco solo en negrita. APK `VibeM3U-v0.7.07.apk` (3.062.519 bytes, SHA-256 `64018107ed865425ca2c3961cc977a3c62db4d69ffff2b2c40099221151af00f`): https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.07
-- **0.7.06** (324): diseño implícito de la Guía; #151 (`trash-backup`).
+- **0.7.08** (326): vuelve el diseño de 0.7.05 a pedido del usuario (#155/#156) conservando #151 y el título limpio del selector sin fuentes (#158). APK `VibeM3U-v0.7.08.apk` (3.063.384 bytes, SHA-256 `a4ff31e12f7565c50c2105944b6d90b09ef4fbf8b4d6d5107acd129d2c825983`): https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.08
+- **0.7.07** (325): rediseño implícito (reemplazado en 0.7.08).
+- **0.7.06** (324): Guía implícita (reemplazada en 0.7.08); #151 (`trash-backup`).
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
 - **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
@@ -15,7 +16,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- 0.7.08 (326): diseño de 0.7.05 restaurado (#155) conservando #151 y el título limpio del selector sin fuentes (#157).
+- Nada.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
