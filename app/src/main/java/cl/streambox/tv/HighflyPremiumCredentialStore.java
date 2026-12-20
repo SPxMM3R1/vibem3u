@@ -142,12 +142,6 @@ final class HighflyPremiumCredentialStore implements HighflyPremiumLink.Source {
         }
     }
 
-    void recordVerification(HighflyPremiumAccount account) {
-        synchronized (lock) {
-            recordVerificationLocked(account);
-        }
-    }
-
     /** Highfly rechazó el token (401/403 o cuenta inactiva): vencido o revocado. */
     void recordRejected() {
         synchronized (lock) {

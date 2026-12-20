@@ -608,8 +608,6 @@ final class PublishedPlaybackCatalog {
             safeText(value, "name", true);
         }
 
-        String identityKey() { return kind + ":" + stableId; }
-
         String appKey() {
             if (kind.equals("m3u")) return "m3u:tvg:" + stableId;
             return (provider.equals("tvvoo") ? "tvvoo:" : "highfly:") + stableId;

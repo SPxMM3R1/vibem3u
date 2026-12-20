@@ -30,10 +30,6 @@ public final class TokenExpiryPolicy {
         this.expiryMarginMillis = Math.max(0L, expiryMarginMillis);
     }
 
-    public long getMaxReuseAgeMillis() {
-        return maxReuseAgeMillis;
-    }
-
     public long getExpiryMarginMillis() {
         return expiryMarginMillis;
     }

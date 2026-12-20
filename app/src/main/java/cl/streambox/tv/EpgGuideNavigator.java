@@ -35,7 +35,6 @@ final class EpgGuideNavigator {
     }
 
     int getRow() { return row; }
-    int getRowCount() { return rowCount; }
     long getWindowStart() { return windowStart; }
     long getWindowEnd() { return windowStart + WINDOW_MILLIS; }
     long getFocusMillis() { return focusMillis; }
