@@ -16,7 +16,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- Nada.
+- #161: borra 8 métodos y constantes sin uso (solo limpieza, sin cambio visible).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
