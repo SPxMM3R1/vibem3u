@@ -169,16 +169,16 @@
         android:textColor="#C9D3D7"
         android:textSize="23sp" />
 
-    <!-- Columna derecha (0.6.80): reloj/fecha y datos técnicos en un solo bloque anclado abajo.
-         Mientras no hay datos técnicos el reloj/fecha queda abajo, a la altura donde aparecerá
-         la fila de audio; al mostrarse las dos filas sube animado a su posición. -->
+    <!-- Columna derecha (0.6.80): reloj/fecha y datos técnicos en un solo bloque anclado abajo,
+         a 35 dp del borde inferior, igual que el panel del selector. Mientras no hay datos
+         técnicos el reloj/fecha queda abajo; al mostrarse la línea sube animado a su posición. -->
     <LinearLayout
         android:id="@+id/osd_right_column"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="35dp"
         android:gravity="end"
         android:orientation="vertical">
 
@@ -211,8 +211,8 @@
                 android:textSize="7.5sp" />
         </LinearLayout>
 
-        <!-- Datos técnicos (0.6.78, mockup «B» aprobado; sin rótulos desde la 0.6.79): una fila
-             de video y otra de audio. El punto de estado ya no se muestra. -->
+        <!-- Datos técnicos: una sola línea, la misma del selector («Fuentes y calidades»),
+             mismo estilo (10 sp, #8CFFFFFF, tnum). Antes del primer cuadro el bloque se oculta. -->
         <LinearLayout
             android:id="@+id/osd_tech"
             android:layout_width="wrap_content"
@@ -222,45 +222,18 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <LinearLayout
+            <TextView
+                android:id="@+id/video_info"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/video_info"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxWidth="420dp"
-                    android:maxLines="1"
-                    android:text="—"
-                    android:textColor="@color/minimal_muted"
-                    android:textSize="9sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:id="@+id/osd_tech_audio_row"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/audio_info"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:includeFontPadding="false"
-                    android:maxWidth="420dp"
-                    android:maxLines="1"
-                    android:text="—"
-                    android:textColor="@color/minimal_muted"
-                    android:textSize="9sp" />
-            </LinearLayout>
+                android:ellipsize="end"
+                android:fontFeatureSettings="tnum"
+                android:includeFontPadding="false"
+                android:maxWidth="420dp"
+                android:maxLines="1"
+                android:text="—"
+                android:textColor="#8CFFFFFF"
+                android:textSize="10sp" />
 
             <!-- Estado del stream: se conserva para lectores y para setStatus, sin el punto. -->
             <TextView

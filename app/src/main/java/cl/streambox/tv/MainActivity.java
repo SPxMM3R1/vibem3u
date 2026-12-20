@@ -255,8 +255,6 @@ public final class MainActivity extends MainSelector {
         osdClockDate = findViewById(R.id.osd_clock_date);
         loadingProgress = findViewById(R.id.loading_progress);
         videoInfo = findViewById(R.id.video_info);
-        audioInfo = findViewById(R.id.audio_info);
-        audioInfoRow = findViewById(R.id.osd_tech_audio_row);
         osdRightColumn = findViewById(R.id.osd_right_column);
         osdTech = findViewById(R.id.osd_tech);
         statusDot = findViewById(R.id.status_dot);

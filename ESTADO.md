@@ -16,6 +16,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
+- Datos técnicos: una sola línea igual en OSD y selector (con bitrate de audio, sin idioma ni punto), a 35 dp del borde.
 - #161: borra 8 métodos y constantes sin uso (solo limpieza, sin cambio visible).
 - Zapeo rápido (privacidad): primera vista previa corta el canal anterior (negro, sin audio); verificar en TV/emulador.
 

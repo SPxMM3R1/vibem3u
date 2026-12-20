@@ -119,6 +119,7 @@ abstract class MainSelector extends MainGuide {
                 + " · " + playbackChannel.getName();
         sourceSelectorChannel.setText(minimalChannelLabel);
         sourceSelectorOverlay.setVisibility(View.VISIBLE);
+        updateDiagnosticsVisibility();
         // Animaciones B: la franja sube desde abajo con resorte.
         Motion.enter(findViewById(R.id.source_selector_panel), 0, dp(28f));
         // Moderno: «Cargando…» o «Buffer insuficiente» suben a la zona libre, sobre la franja
@@ -1162,31 +1163,12 @@ abstract class MainSelector extends MainGuide {
         knob.setLayoutParams(params);
     }
 
-    /** Línea técnica bajo las acciones: resolución, cuadros, códecs, tasa y punto verde. */
+    /** Línea técnica bajo las acciones: la misma del OSD ({@link #techLine}), sin punto. */
     TextView minimalTech() {
-        if (player == null) return null;
-        Format video = player.getVideoFormat();
-        Format audio = player.getAudioFormat();
-        PlaybackDiagnosticsWorker.Snapshot measurements = playbackBitrateMeter == null
-                ? PlaybackDiagnosticsWorker.Snapshot.EMPTY : playbackBitrateMeter.snapshot();
-        List<String> parts = new ArrayList<>();
-        if (video != null && video.width > 0 && video.height > 0) parts.add(video.width + " × " + video.height);
-        float frameRate = shownFrameRate(measurements);
-        if (frameRate > 0) parts.add(SelectorLabels.fpsText(frameRate, playingInterlaced()) + " FPS");
-        if (video != null && video.sampleMimeType != null) parts.add(codecName(video.sampleMimeType));
-        if (audio != null && audio.sampleMimeType != null) parts.add(codecName(audio.sampleMimeType));
-        long bitrate = measurements.muxedStream ? measurements.streamBitrate : measurements.videoBitrate;
-        if (bitrate > 0) parts.add(formatBitrate(bitrate));
-        if (parts.isEmpty()) return null;
-        android.text.SpannableStringBuilder text =
-                new android.text.SpannableStringBuilder(TextUtils.join(" · ", parts));
-        text.append(" · ");
-        int dot = text.length();
-        text.append("●");
-        text.setSpan(new ForegroundColorSpan(0xFF4ADE80), dot, text.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        String line = techLine();
+        if (line.isEmpty()) return null;
         TextView meta = new TextView(this);
-        meta.setText(text);
+        meta.setText(line);
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_TECH_SP);
         meta.setTextColor(0x8CFFFFFF);
         meta.setFontFeatureSettings("tnum");
@@ -1194,6 +1176,17 @@ abstract class MainSelector extends MainGuide {
         meta.setSingleLine(true);
         meta.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
         return meta;
+    }
+
+    /** Actualización en vivo de la línea técnica mientras el selector está abierto. */
+    @Override
+    void updateStageTechLine(String line) {
+        if (!isSourceSelectorVisible()) return;
+        if (stageTechView == null || stageTechView.getParent() != sourceSelectorOptions) {
+            attachStageTech();
+            return;
+        }
+        setTextIfChanged(stageTechView, line == null ? "" : line);
     }
 
     /** La línea técnica va como fila propia al final de {@link #sourceSelectorOptions}. */
@@ -1262,6 +1255,7 @@ abstract class MainSelector extends MainGuide {
     }
 
     /** Lee el SPS H.264 del video que suena (initializationData del Format): entrelazado o no. */
+    @Override
     boolean playingInterlaced() {
         Format video = player == null ? null : player.getVideoFormat();
         if (video == null) return false;
@@ -3077,5 +3071,6 @@ abstract class MainSelector extends MainGuide {
         sourceSelectorCloseFocused = false;
         if (sourceSelectorOptions != null) sourceSelectorOptions.removeAllViews();
         if (sourceSelectorOverlay != null) sourceSelectorOverlay.setVisibility(View.GONE);
+        updateDiagnosticsVisibility();
     }
 }

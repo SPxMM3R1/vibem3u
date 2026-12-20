@@ -2478,14 +2478,16 @@ abstract class MainPlayback extends MainState {
 
     void updateDiagnosticsVisibility() {
         if (playbackBitrateMeter != null) {
+            boolean osdShown = channelOverlay != null && channelOverlay.isShown();
             playbackBitrateMeter.setNotificationsEnabled(!resourcesReleased && !settingsOpen
-                    && hasWindowFocus() && channelOverlay != null && channelOverlay.isShown());
+                    && hasWindowFocus() && (osdShown || isSourceSelectorVisible()));
         }
     }
 
     void updateDiagnostics() {
+        boolean osdShown = channelOverlay != null && channelOverlay.isShown();
         if (player == null || settingsOpen || !hasWindowFocus()
-                || channelOverlay == null || !channelOverlay.isShown()) return;
+                || (!osdShown && !isSourceSelectorVisible())) return;
         // Showing the OSD must not replace a playback error with the last successful samples.
         if (player.getPlayerError() != null || loadFailed) return;
         if (!playbackDiagnosticsActive) {
@@ -2494,6 +2496,7 @@ abstract class MainPlayback extends MainState {
             // point; the first rendered frame is the first reliable playback
             // boundary for showing codec and FPS information.
             showTechPending();
+            updateStageTechLine(techLine());
             return;
         }
         Format video = player.getVideoFormat();
@@ -2517,57 +2520,61 @@ abstract class MainPlayback extends MainState {
         signalVideoSummary = resolution + " · " + fps;
         signalCodecSummary = videoCodec + " · " + audioCodec + " · " + compactBitrate(displayBitrate);
 
-        showTechRows();
-        setTextIfChanged(videoInfo, resolution + " · " + fps + " · " + videoCodec + " · "
-                + compactBitrate(displayBitrate));
+        String line = techLine(video, audio, measurements, frameRate);
+        if (osdShown) showTechRows();
+        setTextIfChanged(videoInfo, line);
+        updateStageTechLine(line);
+    }
+
+    /** Línea técnica única del OSD y del selector, desde el reproductor que suena. */
+    String techLine() {
+        if (player == null) return "";
+        Format video = player.getVideoFormat();
+        Format audio = player.getAudioFormat();
+        PlaybackDiagnosticsWorker.Snapshot measurements = playbackBitrateMeter == null
+                ? PlaybackDiagnosticsWorker.Snapshot.EMPTY : playbackBitrateMeter.snapshot();
+        return techLine(video, audio, measurements, shownFrameRate(measurements));
+    }
+
+    String techLine(Format video, Format audio,
+            PlaybackDiagnosticsWorker.Snapshot measurements, float frameRate) {
+        long measuredBitrate = measurements.muxedStream
+                ? measurements.streamBitrate : measurements.videoBitrate;
+        int declaredVideoBitrate = measurements.muxedStream
+                ? declaredStreamBitrate(video, audio)
+                : declaredBitrate(video);
+        long videoBitrate = measuredBitrate > 0 ? measuredBitrate : declaredVideoBitrate;
         long audioBitrate = measurements.audioBitrate > 0 ? measurements.audioBitrate
                 : Math.max(0, declaredBitrate(audio));
-        setTextIfChanged(audioInfo, audioLine(audio, audioBitrate));
+        return techLine(
+                video == null ? 0 : video.width,
+                video == null ? 0 : video.height,
+                frameRate,
+                playingInterlaced(),
+                video == null ? null : video.sampleMimeType,
+                audio == null ? null : audio.sampleMimeType,
+                videoBitrate,
+                audioBitrate);
     }
 
     /**
-     * «AC-3 · 5.1 · 48 kHz · 384 kbps · Español» (0.6.78). Lo que la señal no informa no se
-     * muestra (sin «—» de relleno); sin pista de audio queda «—».
+     * «1920 × 1080 · 59.9 FPS · H.264 · 4.4 Mbps · AC-3 · 384 kbps»: lo que falta se omite
+     * (sin «—», sin idioma, sin canales ni kHz, sin punto de estado).
      */
-    static String audioLine(Format audio, long bitrate) {
-        if (audio == null) return "—";
-        return audioLine(audio.sampleMimeType, audio.channelCount, audio.sampleRate, bitrate,
-                AudioTrackOptions.languageName(AudioTrackOptions.normalizeLanguage(audio.language)));
-    }
-
-    static String audioLine(String mimeType, int channelCount, int sampleRate, long bitrate,
-            String language) {
+    static String techLine(int width, int height, float frameRate, boolean interlaced,
+            String videoMimeType, String audioMimeType, long videoBitrate, long audioBitrate) {
         List<String> parts = new ArrayList<>();
-        parts.add(codecName(mimeType));
-        String channels = channelLayout(channelCount);
-        if (!channels.isEmpty()) parts.add(channels);
-        if (sampleRate > 0) {
-            double khz = sampleRate / 1000d;
-            parts.add((khz == Math.rint(khz)
-                    ? String.valueOf((long) khz)
-                    : String.format(Locale.ROOT, "%.1f", khz)) + " kHz");
-        }
-        if (bitrate > 0) parts.add(formatBitrate(bitrate));
-        if (language != null && !AppStrings.isBlank(language)) parts.add(language);
+        if (width > 0 && height > 0) parts.add(width + " × " + height);
+        if (frameRate > 0) parts.add(SelectorLabels.fpsText(frameRate, interlaced) + " FPS");
+        if (videoMimeType != null) parts.add(codecName(videoMimeType));
+        if (videoBitrate > 0) parts.add(formatBitrate(videoBitrate));
+        if (audioMimeType != null) parts.add(codecName(audioMimeType));
+        if (audioBitrate > 0) parts.add(formatBitrate(audioBitrate));
         return String.join(" · ", parts);
     }
 
-    /** 1 → Mono, 2 → Estéreo, 6 → 5.1, 8 → 7.1; otro número, «N canales». */
-    static String channelLayout(int channelCount) {
-        if (channelCount <= 0) return "";
-        return switch (channelCount) {
-            case 1 -> "Mono";
-            case 2 -> "Estéreo";
-            case 3 -> "2.1";
-            case 6 -> "5.1";
-            case 8 -> "7.1";
-            default -> channelCount + " canales";
-        };
-    }
-
-    /** Fila de video con un aviso en vez de datos (reintento, sin señal, error). */
+    /** Fila técnica con un aviso en vez de datos (reintento, sin señal, error). */
     void showTechMessage(String message) {
-        if (audioInfoRow != null) audioInfoRow.setVisibility(View.GONE);
         if (videoInfo != null) videoInfo.setText(message);
         setTechBlockVisible(true);
     }
@@ -2575,19 +2582,15 @@ abstract class MainPlayback extends MainState {
     void showTechPending() {
         signalVideoSummary = "— · —";
         signalCodecSummary = "— · — · —";
-        if (audioInfoRow != null) audioInfoRow.setVisibility(View.GONE);
         if (videoInfo != null) setTextIfChanged(videoInfo, "—");
-        if (audioInfo != null) setTextIfChanged(audioInfo, "—");
-        // Sin datos todavía el bloque no reserva espacio: el reloj/fecha queda abajo, a la
-        // altura donde aparecerá la fila de audio, y sube animado cuando llega la información.
+        // Sin datos todavía el bloque no reserva espacio: el reloj/fecha queda abajo y sube
+        // animado cuando llega la línea técnica.
         setTechBlockVisible(false);
     }
 
     void showTechRows() {
         boolean blockShown = osdTech != null && osdTech.getVisibility() == View.VISIBLE;
-        boolean audioHidden = audioInfoRow != null && audioInfoRow.getVisibility() != View.VISIBLE;
-        if (!blockShown || audioHidden) beginTechTransition();
-        if (audioInfoRow != null) audioInfoRow.setVisibility(View.VISIBLE);
+        if (!blockShown) beginTechTransition();
         if (osdTech != null) osdTech.setVisibility(View.VISIBLE);
     }
 

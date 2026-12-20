@@ -479,9 +479,6 @@ abstract class MainState extends Activity {
     TextView osdClockDate;
     View loadingProgress;
     TextView videoInfo;
-    /** Fila de audio del OSD (0.6.78): formato, canales, frecuencia, bitrate e idioma. */
-    TextView audioInfo;
-    View audioInfoRow;
     View osdRightColumn;
     View osdTech;
     /*
@@ -916,6 +913,8 @@ abstract class MainState extends Activity {
     abstract void maybeActivatePlaybackDiagnostics();
     abstract void updateDiagnostics();
     abstract void updateDiagnosticsVisibility();
+    abstract boolean playingInterlaced();
+    abstract void updateStageTechLine(String line);
     abstract void updateProgrammeInfo();
     abstract boolean isPlaybackErrorVisible();
     abstract boolean isGuideVisible();
