@@ -114,13 +114,11 @@ public final class TvVooCatalogChannel {
     public String getStableId() { return stableId; }
     public String getAlias() { return alias; }
     public String getName() { return name; }
-    public String getCountry() { return country; }
     public String getCountryKey() { return countryKey; }
     public String getGroup() { return group; }
     public String getCategory() { return category; }
     public String getLogoUrl() { return logoUrl; }
     public List<String> getGenres() { return genres; }
-    public List<String> getResolverAliases() { return resolverAliases; }
 
     /**
      * TvVoo currently publishes ids such as

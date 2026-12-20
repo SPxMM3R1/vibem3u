@@ -21,7 +21,6 @@ import java.util.Set;
 /** Cliente en memoria del índice público live2 de Vavoo y su resolución sin firma. */
 final class VavooSessionClient {
     private static final int MAX_RESOLVE_BYTES = 512 * 1024;
-    private static final int DEFAULT_RESOLUTION_BUDGET_MS = 10_000;
     /*
      * Índice público live2 y resolución sin firma /live/resolve (vía que TvVoo sumó el
      * 2026-11-19); los mismos datos se sirven desde varios dominios, que se prueban en orden.
