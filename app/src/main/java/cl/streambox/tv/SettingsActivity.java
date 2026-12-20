@@ -142,6 +142,7 @@ public final class SettingsActivity extends Activity {
     private Switch invertChannelKeys;
     private Switch normalizeVolume;
     private Switch autoReconnect;
+    private Switch autoBackup;
     private View openSourceSelectorButton;
     private boolean openSourceSelectorOnSave;
     private boolean adjustLogoSizeOnSave;
@@ -293,6 +294,7 @@ public final class SettingsActivity extends Activity {
         invertChannelKeys = findViewById(R.id.invert_channel_keys);
         normalizeVolume = findViewById(R.id.normalize_volume);
         autoReconnect = findViewById(R.id.auto_reconnect);
+        autoBackup = findViewById(R.id.auto_backup);
         openSourceSelectorButton = findViewById(R.id.open_source_selector);
         updateButton = findViewById(R.id.check_updates_button);
         updateStatus = findViewById(R.id.update_status);
@@ -355,12 +357,16 @@ public final class SettingsActivity extends Activity {
         invertChannelKeys.setChecked(prefs.getBoolean(KEY_INVERT_CHANNEL_KEYS, false));
         normalizeVolume.setChecked(prefs.getBoolean(KEY_NORMALIZE_VOLUME, false));
         autoReconnect.setChecked(prefs.getBoolean(KEY_AUTO_RECONNECT, true));
+        PlaybackPreferences playbackPreferences = new PlaybackPreferences(this);
+        autoBackup.setChecked(playbackPreferences.isAutoBackupEnabled());
         normalizeVolume.setText(twoLine(getString(R.string.normalize_volume),
                 getString(R.string.normalize_volume_description)));
         autoReconnect.setText(twoLine(getString(R.string.settings_auto_reconnect),
                 getString(R.string.settings_auto_reconnect_description)));
+        autoBackup.setText(twoLine(getString(R.string.settings_auto_backup),
+                getString(R.string.settings_auto_backup_description)));
         // Mismo aire entre título y descripción que las demás filas de Opciones (0.5.94).
-        for (TextView twoLineRow : new TextView[] {normalizeVolume, autoReconnect, subtitlesStatus, subtitlesSwitch}) {
+        for (TextView twoLineRow : new TextView[] {normalizeVolume, autoReconnect, autoBackup, subtitlesStatus, subtitlesSwitch}) {
             if (twoLineRow != null) twoLineRow.setLineSpacing(dp(3), 1f);
         }
         // Los interruptores se guardan al instante; las listas, con Guardar.
@@ -368,6 +374,8 @@ public final class SettingsActivity extends Activity {
                 persistToggle(KEY_NORMALIZE_VOLUME, checked));
         autoReconnect.setOnCheckedChangeListener((button, checked) ->
                 persistToggle(KEY_AUTO_RECONNECT, checked));
+        autoBackup.setOnCheckedChangeListener((button, checked) ->
+                playbackPreferences.setAutoBackupEnabled(checked));
         findViewById(R.id.channel_keys_standard).setOnClickListener(view ->
                 setChannelKeysInverted(false));
         findViewById(R.id.channel_keys_inverted).setOnClickListener(view ->

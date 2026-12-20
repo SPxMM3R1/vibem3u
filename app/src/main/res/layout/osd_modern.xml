@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
         android:layout_marginStart="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="46dp"
+        android:layout_marginBottom="27dp"
         android:clipChildren="false"
         android:orientation="vertical">
 
@@ -170,15 +170,16 @@
         android:textSize="23sp" />
 
     <!-- Columna derecha (0.6.80): reloj/fecha y datos técnicos en un solo bloque anclado abajo,
-         a 35 dp del borde inferior, igual que el panel del selector. Mientras no hay datos
-         técnicos el reloj/fecha queda abajo; al mostrarse la línea sube animado a su posición. -->
+         a 27 dp del borde inferior (guía Google TV, 5 % de 540 dp), igual que el panel del
+         selector. Mientras no hay datos técnicos el reloj/fecha queda abajo; al mostrarse la
+         línea sube animado a su posición. -->
     <LinearLayout
         android:id="@+id/osd_right_column"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="35dp"
+        android:layout_marginBottom="27dp"
         android:gravity="end"
         android:orientation="vertical">
 

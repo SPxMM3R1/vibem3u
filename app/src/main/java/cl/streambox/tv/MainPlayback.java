@@ -2553,22 +2553,30 @@ abstract class MainPlayback extends MainState {
                 playingInterlaced(),
                 video == null ? null : video.sampleMimeType,
                 audio == null ? null : audio.sampleMimeType,
+                audio == null ? 0 : audio.channelCount,
                 videoBitrate,
                 audioBitrate);
     }
 
     /**
-     * «1920 × 1080 · 59.9 FPS · H.264 · 4.4 Mbps · AC-3 · 384 kbps»: lo que falta se omite
-     * (sin «—», sin idioma, sin canales ni kHz, sin punto de estado).
+     * «1920 × 1080 · 59.9 FPS · H.264 · 4.4 Mbps · AC-3 5.1 · 384 kbps»: lo que falta se omite
+     * (sin «—», sin idioma ni kHz, sin punto de estado). Con 6 canales el códec de audio lleva
+     * « 5.1» y con 8 « 7.1», separados por un espacio; mono/estéreo/otros no agregan nada.
      */
     static String techLine(int width, int height, float frameRate, boolean interlaced,
-            String videoMimeType, String audioMimeType, long videoBitrate, long audioBitrate) {
+            String videoMimeType, String audioMimeType, int audioChannels,
+            long videoBitrate, long audioBitrate) {
         List<String> parts = new ArrayList<>();
         if (width > 0 && height > 0) parts.add(width + " × " + height);
         if (frameRate > 0) parts.add(SelectorLabels.fpsText(frameRate, interlaced) + " FPS");
         if (videoMimeType != null) parts.add(codecName(videoMimeType));
         if (videoBitrate > 0) parts.add(formatBitrate(videoBitrate));
-        if (audioMimeType != null) parts.add(codecName(audioMimeType));
+        if (audioMimeType != null) {
+            String audio = codecName(audioMimeType);
+            if (audioChannels == 6) audio += " 5.1";
+            else if (audioChannels == 8) audio += " 7.1";
+            parts.add(audio);
+        }
         if (audioBitrate > 0) parts.add(formatBitrate(audioBitrate));
         return String.join(" · ", parts);
     }
