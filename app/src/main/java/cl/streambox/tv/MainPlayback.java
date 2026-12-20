@@ -671,8 +671,22 @@ abstract class MainPlayback extends MainState {
         }
     }
 
-    /** Muestra el canal en el OSD sin abrirlo; el que se está viendo sigue sonando. */
+    /**
+     * Muestra el canal en el OSD sin abrirlo. La primera vez corta el canal actual
+     * (privacidad): no se ve ni se oye el anterior mientras se zapea rápido.
+     */
     void previewChannel(int requestedIndex) {
+        if (!zapPreviewPending) {
+            playbackGeneration++;
+            mainHandler.removeCallbacks(openPendingChannel);
+            pendingOpenChannel = null;
+            cancelPlaybackResolution();
+            if (player != null) {
+                player.stop();
+                player.clearMediaItems();
+            }
+            dropZapVeil();
+        }
         zapPreviewPending = true;
         channelIndex = (requestedIndex % channels.size() + channels.size()) % channels.size();
         Channel channel = channels.get(channelIndex);
@@ -863,6 +877,7 @@ abstract class MainPlayback extends MainState {
      */
     void checkPlaybackHealth() {
         if (player == null || playbackChannel == null || settingsOpen || loadFailed
+                || zapPreviewPending
                 || playbackRecoveryFailed
                 || playbackAutoRecoveryInFlight) return;
 

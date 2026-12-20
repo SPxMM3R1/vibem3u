@@ -1460,6 +1460,8 @@ abstract class MainOverlays extends MainPlayback {
     View zapVeil;
     final Runnable liftZapVeil = () -> {
         if (zapVeil == null || zapVeil.getVisibility() != View.VISIBLE) return;
+        // Zapeo rápido: el velo no se abre hasta abrir el canal elegido.
+        if (zapPreviewPending) return;
         Motion.fadeTo(zapVeil, 0f, 450L, () -> zapVeil.setVisibility(View.GONE));
     };
 
