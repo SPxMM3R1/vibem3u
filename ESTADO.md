@@ -17,6 +17,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 ## Sin publicar
 
 - #161: borra 8 métodos y constantes sin uso (solo limpieza, sin cambio visible).
+- Zapeo rápido (privacidad): primera vista previa corta el canal anterior (negro, sin audio); verificar en TV/emulador.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
