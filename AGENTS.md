@@ -156,6 +156,7 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 
 ## Pruebas y publicación
 
+- Ramas: al unir un PR se borra su rama (`opencode/*` incluidas); `backup/*` se conserva; las viejas sin PR, tag `archivo/<rama>`.
 - Pruebas: `./gradlew testDebugUnitTest testExperimentalUnitTest testReleaseUnitTest lintDebug
   lintExperimental lintRelease assembleDebug assembleExperimental assembleRelease
   :local-catalog:test :local-catalog:installDist` (lo mismo que el CI). `local-catalog` compila
