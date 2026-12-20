@@ -642,11 +642,6 @@ public final class HlsStreamValidator {
         return result;
     }
 
-    private static String firstVariant(List<String> lines) {
-        List<String> variants = variantReferences(lines);
-        return variants.isEmpty() ? null : variants.get(0);
-    }
-
     private static List<String> mediaReferences(List<String> lines) {
         java.util.ArrayList<String> references = new java.util.ArrayList<>();
         for (String line : lines) {
