@@ -1062,7 +1062,7 @@ abstract class MainSelector extends MainGuide {
         });
     }
 
-    /** «Promover a principal» y luego «Cambio automático · Ocultar en esta TV · Papelera». */
+    /** «Promover a principal» y luego «Ocultar en esta TV · Papelera». */
     void minimalActions(int line) {
         Channel channel = playbackChannel;
         if (channel == null || stageActions == null || stageRight == null) return;
@@ -1097,15 +1097,6 @@ abstract class MainSelector extends MainGuide {
         }
         List<View> items = new ArrayList<>();
         List<Runnable> clicks = new ArrayList<>();
-        if (TvVooBackup.has(channel)) {
-            boolean on = playbackPreferences == null || playbackPreferences.isAutoBackupEnabled();
-            items.add(minimalToggle(getString(R.string.source_selector_auto_backup), on));
-            Runnable toggle = () -> {
-                if (playbackPreferences != null) playbackPreferences.setAutoBackupEnabled(!playbackPreferences.isAutoBackupEnabled());
-                refreshMinimalToggle();
-            };
-            clicks.add(toggle);
-        }
         items.add(minimalOption(getString(R.string.channel_hide_title), false, false, false, TYPE_OPTION_SP));
         clicks.add(() -> hideChannelOnThisTv(channel));
         items.add(minimalOption(getString(R.string.source_selector_trash_short), false, false, true, TYPE_OPTION_SP));
@@ -1118,49 +1109,6 @@ abstract class MainSelector extends MainGuide {
             sourceActionRunnables.add(clicks.get(index));
             registerMinimalItem(items.get(index), MINIMAL_GROUP_ACTIONS, clicks.get(index), line);
         }
-    }
-
-    View minimalAutoToggleView;
-
-    View minimalToggle(String label, boolean on) {
-        View option = minimalOption(label, false, false, false, TYPE_OPTION_SP);
-        LinearLayout titleLine = (LinearLayout) ((LinearLayout) option).getChildAt(0);
-        FrameLayout track = new FrameLayout(this);
-        View knob = new View(this);
-        android.graphics.drawable.GradientDrawable knobShape = new android.graphics.drawable.GradientDrawable();
-        knobShape.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        knobShape.setColor(0xFFFFFFFF);
-        knob.setBackground(knobShape);
-        FrameLayout.LayoutParams knobParams = new FrameLayout.LayoutParams(dp(7f), dp(7f));
-        knobParams.gravity = Gravity.CENTER_VERTICAL | (on ? Gravity.END : Gravity.START);
-        knobParams.setMargins(dp(1.5f), 0, dp(1.5f), 0);
-        track.addView(knob, knobParams);
-        track.setBackground(minimalTrack(on));
-        LinearLayout.LayoutParams trackParams = new LinearLayout.LayoutParams(dp(17), dp(9.5f));
-        trackParams.setMarginEnd(dp(6));
-        titleLine.addView(track, 0, trackParams);
-        option.setTag(R.id.source_selector_scroll, track);
-        minimalAutoToggleView = option;
-        return option;
-    }
-
-    android.graphics.drawable.GradientDrawable minimalTrack(boolean on) {
-        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
-        shape.setCornerRadius(dp(6));
-        shape.setColor(on ? getColor(R.color.cyan) : 0x59FFFFFF);
-        return shape;
-    }
-
-    void refreshMinimalToggle() {
-        if (minimalAutoToggleView == null || playbackPreferences == null) return;
-        boolean on = playbackPreferences.isAutoBackupEnabled();
-        FrameLayout track = (FrameLayout) minimalAutoToggleView.getTag(R.id.source_selector_scroll);
-        if (track == null) return;
-        track.setBackground(minimalTrack(on));
-        View knob = track.getChildAt(0);
-        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) knob.getLayoutParams();
-        params.gravity = Gravity.CENTER_VERTICAL | (on ? Gravity.END : Gravity.START);
-        knob.setLayoutParams(params);
     }
 
     /** Línea técnica bajo las acciones: la misma del OSD ({@link #techLine}), sin punto. */

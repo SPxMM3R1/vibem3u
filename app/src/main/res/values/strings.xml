@@ -127,7 +127,6 @@
     <string name="source_selector_validating">Validando enlaces y calidades…</string>
     <string name="source_selector_ready">Selecciona una opción para reproducirla.</string>
     <string name="source_selector_version_standard">Estándar</string>
-    <string name="source_selector_auto_backup">Cambio automático</string>
     <string name="source_selector_promote">Promover a principal</string>
     <string name="source_selector_trash_backup">Quitar este respaldo</string>
     <string name="source_selector_trash_short">Papelera</string>
@@ -193,6 +192,8 @@
     <string name="settings_signal_none">Sin datos de la señal todavía.</string>
     <string name="settings_auto_reconnect">Reconexión automática</string>
     <string name="settings_auto_reconnect_description">Restablece la señal si se interrumpe.</string>
+    <string name="settings_auto_backup">Cambio automático de señal</string>
+    <string name="settings_auto_backup_description">Si la señal falla, pasa sola al respaldo. Vale para todos los canales.</string>
     <string name="settings_channel_buttons_title">Botones de canal</string>
     <string name="settings_channel_buttons_standard">Estándar</string>
     <string name="settings_channel_buttons_inverted">Invertidos</string>

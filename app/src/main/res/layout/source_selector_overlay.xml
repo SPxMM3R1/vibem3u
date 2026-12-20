@@ -44,7 +44,7 @@
         android:layout_gravity="bottom"
         android:layout_marginStart="32dp"
         android:layout_marginEnd="32dp"
-        android:layout_marginBottom="35dp"
+        android:layout_marginBottom="27dp"
         android:orientation="vertical">
 
         <TextView
