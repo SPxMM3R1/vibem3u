@@ -15,13 +15,13 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- Datos técnicos: una sola línea igual en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); OSD y selector a 27 dp del borde; «Cambio automático de señal» pasa del selector a Opciones › Video y audio
+- Datos técnicos: una sola línea igual en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); OSD y selector a 27 dp del borde; «Cambio automático» pasa a Opciones › Video y audio
 - #161: borra 8 métodos y constantes sin uso.
 - Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
 - Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
 
-- Rediseño aprobado (21 dic) en `docs/diseno/rediseno-24/`; se pasa a la app por partes.
+- Rediseño aprobado en `docs/diseno/rediseno-24/` (se pasa por partes).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
