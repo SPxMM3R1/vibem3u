@@ -970,6 +970,10 @@ abstract class MainState extends Activity {
     }
 
     static String shortMessage(Throwable error) {
+        return shortMessage(error, true);
+    }
+
+    static String shortMessage(Throwable error, boolean networkAvailable) {
         int responseCode = httpResponseCode(error);
         if (responseCode == 401 || responseCode == 403) {
             return "Autorización rechazada.";
@@ -978,6 +982,10 @@ abstract class MainState extends Activity {
             return ResolvedSourceRefreshPolicy.isManifest(failedRequestUri(error))
                     ? "Fuente caducada."
                     : "Segmento temporal no disponible.";
+        }
+        if (error instanceof PlaybackException) {
+            return PlaybackErrorText.forPlayback(
+                    ((PlaybackException) error).errorCode, networkAvailable);
         }
         String message = error == null ? null : error.getMessage();
         if (message == null || AppStrings.isBlank(message)) return "Error desconocido.";

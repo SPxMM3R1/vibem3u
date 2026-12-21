@@ -19,6 +19,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - Datos técnicos: una sola línea igual en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); OSD y selector a 27 dp del borde; «Cambio automático de señal» pasa del selector a Opciones › Video y audio
 - #161: borra 8 métodos y constantes sin uso (solo limpieza, sin cambio visible).
 - Zapeo rápido (privacidad): primera vista previa corta el canal anterior (negro, sin audio); verificar en TV/emulador.
+- Mensajes de error de reproducción en español (sin internet: «Sin conexión a internet.»; nunca el texto en inglés de Media3)
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
