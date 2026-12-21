@@ -149,6 +149,11 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - Sin ningún dato de la señal, «Información de la señal» es una sola línea.
 - Las opciones en línea (calidades) pasan a la línea siguiente cuando no caben; nunca se parten.
 
+## Rediseño aprobado (21 dic 2026)
+
+En curso: `docs/diseno/rediseno-24/LEEME.md` manda sobre lo anterior de este archivo en cada
+pantalla que se vaya pasando. Solo cambia lo visual, salvo lo que ahí se indica.
+
 ## Al implementar
 
 - Generar vistas desde un único bloque/generador por pantalla, como el generador del selector

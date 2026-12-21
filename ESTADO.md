@@ -6,8 +6,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 ## Versión publicada
 
 - **0.7.08** (326): vuelve el diseño de 0.7.05 a pedido del usuario (#155/#156) conservando #151 y el título limpio del selector sin fuentes (#158). APK `VibeM3U-v0.7.08.apk` (3.063.384 bytes, SHA-256 `a4ff31e12f7565c50c2105944b6d90b09ef4fbf8b4d6d5107acd129d2c825983`): https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.08
-- **0.7.07** (325): rediseño implícito (reemplazado en 0.7.08).
-- **0.7.06** (324): Guía implícita (reemplazada en 0.7.08); #151 (`trash-backup`).
+- **0.7.06–0.7.07** (324–325): rediseño implícito (reemplazado en 0.7.08); #151.
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
 - **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
@@ -16,11 +15,13 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- Datos técnicos: una sola línea igual en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); OSD y selector a 27 dp del borde; «Cambio automático de señal» pasa del selector a Opciones › Video y audio
+- Datos técnicos: una sola línea igual en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); OSD y selector a 27 dp del borde; «Cambio automático» pasa a Opciones › Video y audio
 - #161: borra 8 métodos y constantes sin uso.
 - Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
 - Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
+
+- Rediseño aprobado en `docs/diseno/rediseno-24/` (se pasa por partes).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
