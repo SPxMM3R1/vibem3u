@@ -100,6 +100,8 @@ abstract class MainState extends Activity {
     static final long RESOLUTION_HARD_TIMEOUT_MS = 25_000L;
     /** Sin primer cuadro, el arranque de Media3 se recupera a los 30 s (issue #107). */
     static final long PLAYBACK_STARTUP_TIMEOUT_MS = 30_000L;
+    /** Tope total por apertura sin primer cuadro, con respaldos y reintentos incluidos. */
+    static final long PLAYBACK_OPEN_TOTAL_TIMEOUT_MS = 90_000L;
     /** Sin fuente ni MediaItem, una apertura perdida se repara a los 10 s. */
     static final long LOST_OPEN_TIMEOUT_MS = 10_000L;
     /** Tras este tiempo en segundo plano se descartan las conexiones ociosas (issue #107). */
@@ -586,6 +588,8 @@ abstract class MainState extends Activity {
     long playbackGeneration;
     boolean playbackWatchdogScheduled;
     long playbackLoadingSinceElapsedRealtime = -1L;
+    /** Apertura del usuario en curso, para el tope total sin primer cuadro; -1 tras el primer cuadro. */
+    long playbackOpenedAtElapsedRealtime = -1L;
     boolean playbackHasStarted;
     long playbackRecoveryCooldownUntilElapsedRealtime;
     boolean playbackAutoRecoveryInFlight;

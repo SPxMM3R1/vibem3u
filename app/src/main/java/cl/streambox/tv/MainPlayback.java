@@ -347,6 +347,7 @@ abstract class MainPlayback extends MainState {
             SignalReportSender.schedule(this, signalReports);
         }
         playbackHasStarted = true;
+        playbackOpenedAtElapsedRealtime = -1L;
     }
 
     /** Lecturas de memoria y ejecutores fuera del hilo principal; solo registra. */
@@ -777,22 +778,31 @@ abstract class MainPlayback extends MainState {
         long generation = playbackGeneration;
         mainHandler.removeCallbacks(openPendingChannel);
         pendingOpenChannel = channel;
+        // La recuperación automática (respaldo o reintento) no reinicia el tope
+        // total de la apertura: solo una apertura del usuario lo fija.
+        pendingOpenIsUserInitiated = !playbackRestartingForRecovery;
         pendingOpenGeneration = generation;
         mainHandler.post(openPendingChannel);
     }
 
     Channel pendingOpenChannel;
+    boolean pendingOpenIsUserInitiated;
     long pendingOpenGeneration;
     final Runnable openPendingChannel = () -> {
         Channel channel = pendingOpenChannel;
         long generation = pendingOpenGeneration;
+        boolean userInitiatedOpen = pendingOpenIsUserInitiated;
         pendingOpenChannel = null;
+        pendingOpenIsUserInitiated = false;
         if (channel == null || exiting || resourcesReleased
                 || !isCurrentPlayback(channel, generation)) return;
         // 0.6.23: solo se recuerda Lista 1; con Lista 2 se conserva el último de Lista 1.
         if (playbackPreferences != null
                 && listOneIdentities.contains(PlaybackPreferences.channelIdentity(channel))) {
             playbackPreferences.rememberChannel(channel, channelIndex);
+        }
+        if (userInitiatedOpen) {
+            playbackOpenedAtElapsedRealtime = SystemClock.elapsedRealtime();
         }
         resolveAndPlay(channel, generation);
     };
@@ -877,11 +887,29 @@ abstract class MainPlayback extends MainState {
      */
     void checkPlaybackHealth() {
         if (player == null || playbackChannel == null || settingsOpen || loadFailed
-                || zapPreviewPending
-                || playbackRecoveryFailed
-                || playbackAutoRecoveryInFlight) return;
+                || zapPreviewPending) return;
 
         long nowMs = SystemClock.elapsedRealtime();
+        // Tope total por apertura: vence aunque haya una recuperación automática
+        // en curso, que es justo el caso que encadenaba respaldos por minutos.
+        if (!playbackRecoveryFailed && OpenDeadlinePolicy.isExpired(
+                playbackOpenedAtElapsedRealtime, nowMs, playbackHasStarted,
+                waitingForNetwork, PLAYBACK_OPEN_TOTAL_TIMEOUT_MS)) {
+            Log.i(PLAYBACK_HEALTH_TAG, "apertura sin imagen tras "
+                    + (nowMs - playbackOpenedAtElapsedRealtime)
+                    + " ms fuente=" + playbackSourceSlot());
+            playbackRecoveryToken++;
+            cancelPlaybackResolution();
+            player.stop();
+            if (lastPlaybackDiagnosticCode <= 0) {
+                lastPlaybackDiagnosticCode = PlaybackDiagnosticCode.forWatchdog("arranque sin imagen");
+            }
+            showPlaybackFailure();
+            playbackOpenedAtElapsedRealtime = -1L;
+            return;
+        }
+        if (playbackRecoveryFailed || playbackAutoRecoveryInFlight) return;
+
         if (nowMs < playbackRecoveryCooldownUntilElapsedRealtime) return;
         int state = player.getPlaybackState();
         boolean renderedFrame = hasRenderedVideoFrame();
@@ -2361,6 +2389,7 @@ abstract class MainPlayback extends MainState {
             earlyStallPolicy.reset();
             playbackRecoveryFailed = false;
             playbackAutoRecoveryInFlight = false;
+            playbackOpenedAtElapsedRealtime = SystemClock.elapsedRealtime();
             requestFullPlaybackRecovery("reanudación tras error", true, true);
             return;
         }
