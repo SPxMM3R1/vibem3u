@@ -98,15 +98,19 @@
             android:textSize="28sp"
             android:textStyle="bold" />
 
+        <!-- Detalle del programa (OK dos veces): la 1.ª línea va a 24 dp de la del título
+             (marginTop 7 dp con includeFontPadding=false); con el detalle abierto el avance
+             baja a 12 dp, también a 24 dp de la última línea (MainOverlays). -->
         <TextView
             android:id="@+id/osd_description"
             android:layout_width="450dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             android:ellipsize="end"
+            android:includeFontPadding="false"
             android:lineSpacingMultiplier="1.3"
             android:maxLines="4"
-            android:textColor="@color/minimal_muted"
+            android:textColor="#B8FFFFFF"
             android:textSize="11sp"
             android:visibility="gone" />
 

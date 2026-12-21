@@ -536,6 +536,7 @@ abstract class MainOverlays extends MainPlayback {
                     : channel.getGroup());
             programmeTime.setVisibility(View.GONE);
             if (osdDescription != null) osdDescription.setVisibility(View.GONE);
+            setOsdProgressTopMargin(false);
             if (osdNext != null) osdNext.setVisibility(View.GONE);
             liveProgress.setIndeterminate(true);
             updateProgrammeDetail();
@@ -561,14 +562,16 @@ abstract class MainOverlays extends MainPlayback {
         programmeTime.setVisibility(View.VISIBLE);
 
         String description = programme.getDescription();
+        boolean descriptionVisible = false;
         if (osdDescription != null) {
             // Moderno (0.5.60): la descripción solo va en el detalle, que se abre con OK.
             osdDescription.setText(description);
             boolean blank = AppStrings.isBlank(description);
             if (blank) osdDescriptionOpen = false;
-            osdDescription.setVisibility(!blank && osdDescriptionOpen
-                    ? View.VISIBLE : View.GONE);
+            descriptionVisible = !blank && osdDescriptionOpen;
+            osdDescription.setVisibility(descriptionVisible ? View.VISIBLE : View.GONE);
         }
+        setOsdProgressTopMargin(descriptionVisible);
 
         long duration = programme.getStopMillis() - programme.getStartMillis();
         int progress = duration <= 0 ? 0 : (int) Math.max(0, Math.min(1000,
@@ -582,6 +585,26 @@ abstract class MainOverlays extends MainPlayback {
             else bindOsdNext(channel, programme, timeFormat);
         }
         updateProgrammeDetail();
+    }
+
+    /** marginTop de la fila del avance en el OSD cerrado (osd_modern.xml), ritmo de 24 dp. */
+    static final int OSD_PROGRESS_MARGIN_TOP_DP = 8;
+
+    /** Con el detalle abierto: el avance queda a 24 dp de la última línea de la descripción. */
+    static final int OSD_PROGRESS_MARGIN_TOP_WITH_DESCRIPTION_DP = 12;
+
+    /** Solo con la descripción visible el avance baja de 8 a 12 dp; cerrado queda como en el XML. */
+    void setOsdProgressTopMargin(boolean descriptionVisible) {
+        if (programmeTime == null || !(programmeTime.getParent() instanceof View)) return;
+        View row = (View) programmeTime.getParent();
+        ViewGroup.LayoutParams params = row.getLayoutParams();
+        if (!(params instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+        int topMargin = dpToPx(descriptionVisible
+                ? OSD_PROGRESS_MARGIN_TOP_WITH_DESCRIPTION_DP : OSD_PROGRESS_MARGIN_TOP_DP);
+        if (margins.topMargin == topMargin) return;
+        margins.topMargin = topMargin;
+        row.setLayoutParams(margins);
     }
 
     /** «Después · 22:15 Programa», con la campana cyan si tiene recordatorio. */
