@@ -547,8 +547,17 @@ abstract class MainOverlays extends MainPlayback {
         String timeRange = timeFormat.format(new Date(programme.getStartMillis()))
                 + " – "
                 + timeFormat.format(new Date(programme.getStopMillis()));
-        programmeTime.setText(timeRange + "  ·  " + getString(
-                R.string.guide_remaining, EpgGuideView.formatDuration(programme.getStopMillis() - now)));
+        String quedan = spacedCaps(getString(R.string.guide_remaining,
+                EpgGuideView.formatDuration(programme.getStopMillis() - now)));
+        // «QUEDAN 8 MIN» en cian (lo que estás viendo) y luego el horario tenue, sin «·».
+        SpannableString timeText = new SpannableString(quedan + "   " + timeRange);
+        timeText.setSpan(new android.text.style.ForegroundColorSpan(0xFF00B8D9),
+                0, quedan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        timeText.setSpan(new android.text.style.RelativeSizeSpan(0.75f),
+                0, quedan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        timeText.setSpan(new android.text.style.TypefaceSpan(AppFonts.medium(this)),
+                0, quedan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        programmeTime.setText(timeText);
         programmeTime.setVisibility(View.VISIBLE);
 
         String description = programme.getDescription();
@@ -610,7 +619,7 @@ abstract class MainOverlays extends MainPlayback {
         // Moderno: «DESPUÉS · 03:30» como etiqueta (mayúsculas espaciadas, tenue y más chica).
         prefix = spacedCaps(prefix) + "   ";
         android.text.SpannableString text = new android.text.SpannableString(prefix + next.getTitle());
-        text.setSpan(new android.text.style.ForegroundColorSpan(0xD9FFFFFF),
+        text.setSpan(new android.text.style.ForegroundColorSpan(0xDBFFFFFF),
                 prefix.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         text.setSpan(new android.text.style.RelativeSizeSpan(0.82f), 0, prefix.length(),
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
