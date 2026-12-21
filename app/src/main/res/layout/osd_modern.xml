@@ -13,7 +13,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
         android:layout_marginStart="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="27dp"
+        android:layout_marginBottom="24dp"
         android:clipChildren="false"
         android:orientation="vertical">
 
@@ -90,11 +90,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="5dp"
+            android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:maxLines="1"
             android:text="@string/live_content"
             android:textColor="@color/white"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
         <TextView
@@ -112,7 +113,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="11dp"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -131,7 +132,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textColor="#9EFFFFFF"
-                android:textSize="9sp"
+                android:textSize="10sp"
                 android:visibility="gone" />
         </LinearLayout>
 
@@ -139,14 +140,14 @@
             android:id="@+id/osd_next"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="11dp"
             android:drawablePadding="4dp"
             android:ellipsize="end"
             android:gravity="center_vertical"
             android:includeFontPadding="false"
             android:maxLines="1"
-            android:textColor="@color/minimal_muted"
-            android:textSize="10sp"
+            android:textColor="#DBFFFFFF"
+            android:textSize="11sp"
             android:visibility="gone" />
     </LinearLayout>
 
@@ -170,8 +171,8 @@
         android:textSize="23sp" />
 
     <!-- Columna derecha (0.6.80): reloj/fecha y datos técnicos en un solo bloque anclado abajo,
-         a 27 dp del borde inferior (guía Google TV, 5 % de 540 dp), igual que el panel del
-         selector. Mientras no hay datos técnicos el reloj/fecha queda abajo; al mostrarse la
+         a 24 dp del borde inferior, con el mismo ritmo de 24 dp que la columna izquierda.
+         Mientras no hay datos técnicos el reloj/fecha queda abajo; al mostrarse la
          línea sube animado a su posición. -->
     <LinearLayout
         android:id="@+id/osd_right_column"
@@ -179,7 +180,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
         android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="27dp"
+        android:layout_marginBottom="24dp"
         android:gravity="end"
         android:orientation="vertical">
 
@@ -197,13 +198,13 @@
                 android:fontFamily="@font/roboto_light"
                 android:includeFontPadding="false"
                 android:textColor="@color/white"
-                android:textSize="32sp" />
+                android:textSize="38sp" />
 
             <TextView
                 android:id="@+id/osd_clock_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="8dp"
                 android:fontFamily="@font/roboto_medium"
                 android:includeFontPadding="false"
                 android:letterSpacing="0.2"
@@ -213,12 +214,12 @@
         </LinearLayout>
 
         <!-- Datos técnicos: una sola línea, la misma del selector («Fuentes y calidades»),
-             mismo estilo (10 sp, #8CFFFFFF, tnum). Antes del primer cuadro el bloque se oculta. -->
+             mismo estilo (10 sp, #9EFFFFFF, tnum). Antes del primer cuadro el bloque se oculta. -->
         <LinearLayout
             android:id="@+id/osd_tech"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="13dp"
             android:gravity="end"
             android:orientation="vertical"
             android:visibility="gone">
@@ -233,7 +234,7 @@
                 android:maxWidth="420dp"
                 android:maxLines="1"
                 android:text="—"
-                android:textColor="#8CFFFFFF"
+                android:textColor="#9EFFFFFF"
                 android:textSize="10sp" />
 
             <!-- Estado del stream: se conserva para lectores y para setStatus, sin el punto. -->

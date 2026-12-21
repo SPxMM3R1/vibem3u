@@ -49,7 +49,7 @@ Colores de texto: blancos con transparencia (`minimal_muted` = #9EFFFFFF para lo
 | En uso / elegido / en vivo | **punto verde** `#5BE9A0` (≈7–8 dp) después del texto (o antes, en etiquetas) |
 | Sin señal / no disponible | texto al 25 % |
 | Peligro (Papelera) | rosa `#FF9A9A`, sin fondo |
-| Ahora / activo / interruptor encendido | cian `#00B8D9` (línea de «ahora» de la Guía, barra de avance, interruptor) |
+| Ahora / activo / interruptor encendido | cian `#00B8D9` (línea de «ahora» de la Guía, barra de avance y «QUEDAN N MIN» del OSD, interruptor) |
 | Recordatorio | anillo cian (borde de 1,5 dp, sin relleno) junto al título |
 
 El foco nunca es un fondo de color, un velo ni un recuadro.
