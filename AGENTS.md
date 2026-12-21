@@ -100,8 +100,9 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
 - Recuperación: 3 intentos (2/5/10 s); un corte en los primeros 15 s reconecta la misma señal y
   la segunda vez pasa al respaldo (`EarlyStallPolicy`). El vigía mira el progreso del
   decodificador (`getVideoDecoderCounters`), válido también en modo túnel.
-- Topes duros: la resolución tiene 25 s y el arranque de Media3 30 s sin primer cuadro; al vencer
-  se registra «resolución colgada»/«arranque sin imagen» y se sigue por reintentos/respaldo.
+- Topes duros: la resolución tiene 25 s, el arranque de Media3 30 s sin primer cuadro y la
+  apertura completa 90 s en total; al vencer se registra «resolución colgada»/«arranque sin
+  imagen» y se sigue por reintentos/respaldo.
   `playbackExecutor` es elástico (2→6) con techo de 4 hilos de respaldo (total 10); saturado
   registra «hilos de reproducción saturados» y falla normal. Las esperas de `HttpResourceCache`
   y `ChannelLogoCache` usan `task.get` con tiempo. Tras ≥30 s en segundo plano, al volver se
