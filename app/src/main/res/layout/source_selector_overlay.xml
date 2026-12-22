@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Fuentes y calidades. Moderno (0.5.95, minimalista; escenario abajo desde la 0.6.22, mockup
      «F2»): texto flotante en una franja inferior, como el OSD, sobre el velo de dos degradados
-     de pantalla completa #020509 (source_selector_shade, se pinta en applyMinimalSelectorShade;
+     de pantalla completa #000000 (source_selector_shade, se pinta en applyMinimalSelectorShade;
      rediseño aprobado, paso 1: posiciones, textos y velo), sin paneles ni bordes. Los degradados
      antiguos quedan ocultos. El clásico reacomoda este mismo layout en un panel centrado
      (applyClassicChrome), con los mismos IDs. Las líneas base se miden desde el borde inferior:

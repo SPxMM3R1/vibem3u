@@ -1592,7 +1592,7 @@ abstract class MainOverlays extends MainPlayback {
      * a 24 dp del borde inferior, sobre la sombra de `notice_overlay.xml`. Con la Guía
      * visible va en la línea de «Todos ▾»:
      * línea base a 36 dp del borde superior, alineado a la derecha a 36 dp del borde derecho,
-     * con la sombra suave #020509 centrada en el aviso. Se rearma en cada aviso, así al volver
+     * con la sombra suave #000000 centrada en el aviso. Se rearma en cada aviso, así al volver
      * a mostrar uno fuera de la Guía no queda nada de esta posición.
      */
     private void applyNoticeLayout(boolean inGuide) {

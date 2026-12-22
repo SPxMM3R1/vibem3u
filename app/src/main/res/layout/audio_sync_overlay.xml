@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sincronía del audio sobre el video (0.6.31, mockup aprobado «Aplicalo»): se abre desde
      Opciones › Sincronía del audio, solo con el video y una sombra abajo, como el ajuste del logo.
-     Rediseño «ventanas chicas»: una sola sombra ovalada suave #020509 (OvalShadeView) y el
+     Rediseño «ventanas chicas»: una sola sombra ovalada suave #000000 (OvalShadeView) y el
      valor, el rótulo y la ayuda dibujados sobre sus líneas base (AudioSyncAdjustView). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"

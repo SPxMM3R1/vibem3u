@@ -16,7 +16,8 @@ cada tecla quedan como en `main`, salvo estos cambios pedidos expresamente:
 
 ## Lenguaje común
 
-- Velo de una capa `#020509` que deja ver el video donde no hay texto; sin paneles ni cajas.
+- Velo de una capa `#000000` (negro puro, no el `#020509` de las imágenes y scripts: en la tele
+  mini-LED el azul encendía las zonas de luz) que deja ver el video donde no hay texto; sin paneles ni cajas.
 - Márgenes 32 dp a la izquierda y 36 dp a la derecha. Todo se apoya a **24 dp** del borde
   inferior, con líneas cada 24 dp.
 - Foco = amarillo `#FFD54A` y más peso, **sin subrayado ni borde**. Ámbar `#FFC266` solo para

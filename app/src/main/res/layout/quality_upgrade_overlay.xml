@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Aviso «Mejor calidad disponible»: no detiene el video ni lo atenúa. Rediseño
-     «Mejor calidad» (mockup 24-calidad): sin panel, una sombra ovalada suave #020509 a la
+     «Mejor calidad» (mockup 24-calidad): sin panel, una sombra ovalada suave #000000 a la
      derecha (OvalShadeView) y el bloque de 320 dp a 36 dp del borde derecho.
      Las alturas son líneas base desde arriba: rótulo a 204 dp (7,5 sp, arriba a 197 dp),
      título a 235 dp (22 sp: margen 8,5 dp), primera línea del mensaje 24 dp bajo el título
@@ -23,7 +23,7 @@
         app:shadeRadiusX="284dp"
         app:shadeRadiusY="174dp"
         app:shadeBlur="56dp"
-        app:shadeColor="#FA020509" />
+        app:shadeColor="#FA000000" />
 
     <LinearLayout
         android:layout_width="320dp"

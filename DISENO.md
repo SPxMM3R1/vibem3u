@@ -28,7 +28,7 @@ mockups.
    único detrás del texto es **una sola capa** de oscurecimiento difuminado.
 2. **Una capa, no varias.** Un degradado negro (y, donde hay mucho texto, un desenfoque suave
    con máscara) que nace del lado donde está el contenido y se abre hacia el video:
-   - selector: dos degradados de pantalla completa `#020509`, horizontal y vertical
+   - selector: dos degradados de pantalla completa `#000000`, horizontal y vertical
      (`applyMinimalSelectorShade`, rediseño aprobado);
    - Guía: desde abajo (grilla) y desde la izquierda (detalle);
    - Opciones: desde la izquierda (columna de texto).
@@ -93,7 +93,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   Guía ya no lleva «GUÍA», hora ni pestañas**; arriba solo la categoría elegida («Todos ▾») en
   amarillo `#FFD54A`, y a 12 dp de la flecha «Arriba para cambiar de categoría» en blanco al
   45 % salvo con el foco en el filtro (`rediseno-24/25-guia-final.jpg`).
-- **Selector «Fuentes y calidades»**: franja abajo sobre dos degradados `#020509`
+- **Selector «Fuentes y calidades»**: franja abajo sobre dos degradados `#000000`
   (`applyMinimalSelectorShade`; pasos 1-3, `07-navegacion-selector`). Bases desde abajo: subtítulos/marcas/técnica 24 dp; valores 37; acciones 48; encabezados 61; grande
   85; etiqueta 121. A 32 dp de la izquierda y 36 de la derecha. Arriba: etiqueta (7,5 sp al
   62 %, sin punto), calidad grande (29 sp) con «Mbps · fps» (12 sp al 62 %) y, si se sabe,
@@ -137,10 +137,10 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - **OSD y detalle** (rediseño): líneas base a 24, 48 y 72 dp del borde inferior en las dos
   columnas; márgenes 32 y 36 dp. A la derecha, hora, fecha y una sola línea técnica (sin datos no
   reserva espacio y la hora baja). El logo termina a 10 dp de la etiqueta «036 · ESPN 2 · …», que
-  no lleva punto. Velo `#020509` en `OsdScrimView`, más abierto arriba con el detalle.
+  no lleva punto. Velo `#000000` en `OsdScrimView`, más abierto arriba con el detalle.
 - **Guía** (rediseño aprobado, `rediseno-24/25-guia-final.jpg`): sin bloques ni bordes; 8 filas a 24 dp del borde inferior, foco = título en negrita blanca y solo lo que se está viendo lleva «QUEDAN N MIN» en cian. Los logos de dos filas (ESPN 8 «THE OCHO», ESPN Premium, HBO Family/Pop/Xtreme) van completos y centrados en la fila. Ahí el tamaño es la superficie del mockup, sin la corrección por tinta del OSD.
   Recordatorio = relojito del color del título; el número va en blanco en la fila con foco o en curso.
-  Velo `#020509`; los avisos van en la línea del encabezado, a la derecha.
+  Velo `#000000`; los avisos van en la línea del encabezado, a la derecha.
 
 ## Opciones (0.6.02, opción A aprobada)
 
@@ -154,7 +154,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - Las opciones en línea (calidades) pasan a la línea siguiente cuando no caben; nunca se parten.
 - Interfaz: `RemoteControlView` dibuja el control y rotula sus botones; `RemoteShortcutsEditor`
   aprende el botón nuevo (OK, luego el botón; Atrás cancela). CH y ▶‖, solo en Hisense.
-- Rediseño: velo `SettingsScrimView` en `#020509`;
+- Rediseño: velo `SettingsScrimView` en `#000000`;
   pestañas sin «OPCIONES» ni hora, a 42 dp, la actual amarilla SemiBold con ancho fijo; foco de
   fila = título amarillo en negrita, sin línea ni escala. Encabezado a 93 dp, título 28 sp a
   123 dp, rótulos a 165 dp; columna de 430 dp y señal a x = 489 dp. Interruptores con el estado
@@ -164,7 +164,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 
 En curso: `docs/diseno/rediseno-24/LEEME.md` manda sobre lo anterior de este archivo en cada
 pantalla que se vaya pasando. Solo cambia lo visual, salvo lo que ahí se indica. Todas las
-ventanas comparten el velo `#020509`, el foco amarillo
+ventanas comparten el velo `#000000` (negro puro: el azulado de los mockups enciende las zonas de luz), el foco amarillo
 SemiBold sin subrayado y las líneas base a 24 dp del borde inferior.
 
 ## Al implementar

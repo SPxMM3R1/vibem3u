@@ -1226,7 +1226,7 @@ abstract class MainSelector extends MainGuide {
 
     /**
      * Velo del selector (rediseño aprobado, paso 1): dos degradados de pantalla completa en
-     * `#020509` —horizontal (0→72 %, .35→42 %, .65→10 %, 1→0) y vertical (0→38 %, .30→28 %,
+     * `#000000` —horizontal (0→72 %, .35→42 %, .65→10 %, 1→0) y vertical (0→38 %, .30→28 %,
      * .50→58 %, .62→86 %, .72→100 %, 1→100 %)—, el mismo dibujo del mockup. Va en una sola
      * vista sin fondo propio; el video asoma donde el velo se abre.
      */
@@ -1236,13 +1236,13 @@ abstract class MainSelector extends MainGuide {
         android.graphics.drawable.GradientDrawable horizontal =
                 new android.graphics.drawable.GradientDrawable();
         horizontal.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT);
-        horizontal.setColors(new int[]{0xB8020509, 0x6B020509, 0x1A020509, 0x00020509},
+        horizontal.setColors(new int[]{0xB8000000, 0x6B000000, 0x1A000000, 0x00000000},
                 new float[]{0f, 0.35f, 0.65f, 1f});
         android.graphics.drawable.GradientDrawable vertical =
                 new android.graphics.drawable.GradientDrawable();
         vertical.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
-        vertical.setColors(new int[]{0x61020509, 0x47020509, 0x94020509, 0xDB020509,
-                0xFF020509, 0xFF020509},
+        vertical.setColors(new int[]{0x61000000, 0x47000000, 0x94000000, 0xDB000000,
+                0xFF000000, 0xFF000000},
                 new float[]{0f, 0.30f, 0.50f, 0.62f, 0.72f, 1f});
         shade.setBackground(new android.graphics.drawable.LayerDrawable(
                 new android.graphics.drawable.Drawable[]{horizontal, vertical}));

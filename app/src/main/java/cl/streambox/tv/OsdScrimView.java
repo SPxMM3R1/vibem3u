@@ -12,11 +12,10 @@ import android.view.View;
  * Velo del OSD del rediseño: dos degradados de pantalla completa (de izquierda a derecha y de
  * arriba abajo) que oscurecen donde va el texto y dejan ver el video. Paradas de
  * {@code docs/diseno/rediseno-24/codigo/osd_24.py} y {@code detalle_24.py}. El color es
- * el negro azulado {@code #020509} del mockup, a pedido del usuario (antes era negro puro para no
- * encender las zonas de luz de las teles mini-LED).
+ * negro puro, no el azulado del mockup: el azul encendía las zonas de luz de la tele mini-LED.
  */
 public final class OsdScrimView extends View {
-    private static final int VEIL = 0x020509;
+    private static final int VEIL = 0x000000;
     private static final float[] OSD_X = {0f, .36f, .68f, 1f};
     private static final float[] OSD_X_ALPHA = {.88f, .64f, .14f, 0f};
     private static final float[] OSD_Y = {0f, .34f, .58f, .84f, 1f};
