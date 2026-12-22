@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sincronía del audio sobre el video (0.6.31, mockup aprobado «Aplicalo»): se abre desde
      Opciones › Sincronía del audio, solo con el video y una sombra abajo, como el ajuste del logo.
-     Rediseño «ventanas chicas»: una sola sombra ovalada suave #020509 (AudioSyncShadeView) y
-     todo apoyado en líneas base desde el borde inferior, con 32 dp a la izquierda. El contenedor
-     termina a 18 dp (base 24 dp del valor de 24 sp, con su bajada descontada); las flechas y la
-     columna de la ayuda suben ese resto con su margen inferior para compartir la misma base.
-     El valor va en su propia vista: si se ensancha («0 ms» → «+1.250 ms»), la ayuda se corre
-     a la derecha en vez de montarse. Separaciones horizontales del script ventanas_24.py. -->
+     Rediseño «ventanas chicas»: una sola sombra ovalada suave #020509 (AudioSyncShadeView) y el
+     valor, el rótulo y la ayuda dibujados sobre sus líneas base (AudioSyncAdjustView). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/audio_sync_overlay"
     android:layout_width="match_parent"
@@ -18,125 +14,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <LinearLayout
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|start"
-        android:layout_marginStart="32dp"
-        android:layout_marginBottom="18dp"
-        android:baselineAligned="false"
-        android:gravity="bottom"
-        android:orientation="horizontal">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:layout_marginEnd="7dp"
-            android:includeFontPadding="false"
-            android:text="@string/audio_sync_left"
-            android:textColor="#99FFFFFF"
-            android:textSize="8.5sp" />
-
-        <TextView
-            android:id="@+id/audio_sync_value"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="7dp"
-            android:fontFamily="@font/roboto_light"
-            android:includeFontPadding="false"
-            android:textColor="#FFD54A"
-            android:textSize="24sp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:text="@string/audio_sync_right"
-            android:textColor="#99FFFFFF"
-            android:textSize="8.5sp" />
-
-        <!-- Rótulo→ayuda: 16 dp entre líneas base (6 dp con la bajada y la subida contadas);
-             rótulo a 40 dp del borde, ayuda a 24 dp, alineados a la izquierda. -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="22dp"
-            android:layout_marginBottom="4dp"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/roboto_medium"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.2"
-                android:text="@string/audio_sync_kicker"
-                android:textAllCaps="true"
-                android:textColor="#9EFFFFFF"
-                android:textSize="7.5sp" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/roboto_semibold"
-                    android:includeFontPadding="false"
-                    android:text="@string/audio_sync_help_ok"
-                    android:textColor="#EBFFFFFF"
-                    android:textSize="9sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:includeFontPadding="false"
-                    android:text="@string/audio_sync_help_save"
-                    android:textColor="#A8FFFFFF"
-                    android:textSize="9sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:includeFontPadding="false"
-                    android:text="@string/audio_sync_help_down"
-                    android:textColor="#EBFFFFFF"
-                    android:textSize="8.5sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:includeFontPadding="false"
-                    android:text="@string/audio_sync_help_original"
-                    android:textColor="#A8FFFFFF"
-                    android:textSize="9sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
-                    android:fontFamily="@font/roboto_semibold"
-                    android:includeFontPadding="false"
-                    android:text="@string/audio_sync_help_back"
-                    android:textColor="#EBFFFFFF"
-                    android:textSize="9sp" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="4dp"
-                    android:includeFontPadding="false"
-                    android:text="@string/audio_sync_help_cancel"
-                    android:textColor="#A8FFFFFF"
-                    android:textSize="9sp" />
-            </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
+    <cl.streambox.tv.AudioSyncAdjustView
+        android:id="@+id/audio_sync_value"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </FrameLayout>

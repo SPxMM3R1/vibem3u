@@ -1302,9 +1302,7 @@ abstract class MainOverlays extends MainPlayback {
 
     void applyAudioSyncAdjust() {
         AudioSyncOffset.setMs(audioSyncAdjustMs); // se escucha al instante
-        // Solo el valor: las flechas van en sus propias vistas (audio_sync_overlay) y la
-        // ayuda se corre a la derecha si el valor se ensancha, sin montarse.
-        audioSyncValueView.setText(AudioSyncOffset.label(audioSyncAdjustMs));
+        audioSyncValueView.setValue(AudioSyncOffset.label(audioSyncAdjustMs));
     }
 
     /** ◀ ▶ de a 20 ms, ▼ vuelve al original (0 ms), OK guarda. Otra tecla cancela. */

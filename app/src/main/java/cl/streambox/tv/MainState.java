@@ -458,7 +458,7 @@ abstract class MainState extends Activity {
     int audioSyncOriginalMs;
     int audioSyncAdjustMs;
     View audioSyncOverlay;
-    TextView audioSyncValueView;
+    AudioSyncAdjustView audioSyncValueView;
     String logoSizeKey;
     float logoSizeOriginal = 1f;
     float logoSizeScale = 1f;
