@@ -64,6 +64,9 @@ import androidx.media3.ui.PlayerView;
 
 import okhttp3.OkHttpClient;
 
+import org.json.JSONException;
+
+import java.io.IOException;
 import java.net.URI;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -121,6 +124,7 @@ abstract class MainGuide extends MainOverlays {
         guideView.setVisibility(View.VISIBLE);
         // RWND en vivo (#86): al abrir la Guía se consultan sus bloques si vencieron (sin bloquear).
         requestRewindNowPlaying();
+        startGuideClock();
         // Animaciones B (2026-11-14): las filas suben escalonadas y el detalle entra de lado.
         if (guideView instanceof EpgGuideView) ((EpgGuideView) guideView).playOpenAnimation();
     }
@@ -319,7 +323,95 @@ abstract class MainGuide extends MainOverlays {
         return belowUri == null ? null : guideBelowLogos.get(belowUri.toString());
     }
 
+    /** Con la Guía abierta: la hora avanza sola en cada minuto y el clima se renueva si venció. */
+    final Runnable guideClockTicker = this::startGuideClock;
+
+    void startGuideClock() {
+        mainHandler.removeCallbacks(guideClockTicker);
+        if (!isGuideVisible() || exiting || resourcesReleased) return;
+        long now = System.currentTimeMillis();
+        showGuideWeather(now);
+        requestGuideWeather(now);
+        guideSurface.refresh(now);
+        mainHandler.postDelayed(guideClockTicker, 60_000L - now % 60_000L + 50L);
+    }
+
+    void showGuideWeather(long now) {
+        if (!(guideView instanceof EpgGuideView)) return;
+        GuideWeather weather = guideWeather;
+        ((EpgGuideView) guideView).setWeather(
+                weather != null && weather.showable(now) ? weather : null);
+    }
+
+    /** Ciudad (una vez al día) y clima (cada media hora) en segundo plano; un fallo solo lo oculta. */
+    void requestGuideWeather(long now) {
+        GuideWeather known = guideWeather;
+        if (guideWeatherLoading || (known != null && !known.needsRefresh(now))) return;
+        long elapsed = SystemClock.elapsedRealtime();
+        if (guideWeatherRetryAtElapsed > elapsed) return;
+        guideWeatherLoading = true;
+        try {
+            networkExecutor.execute(() -> {
+                GuideWeather loaded = null;
+                try {
+                    loaded = loadGuideWeather(System.currentTimeMillis());
+                } catch (IOException | JSONException | RuntimeException failed) {
+                    Log.i("VibeM3U-Guide", "Clima no disponible: " + failed.getClass().getSimpleName());
+                }
+                GuideWeather result = loaded;
+                mainHandler.post(() -> {
+                    guideWeatherLoading = false;
+                    if (result == null) {
+                        guideWeatherRetryAtElapsed = SystemClock.elapsedRealtime() + GuideWeather.RETRY_MS;
+                        return;
+                    }
+                    guideWeather = result;
+                    if (isGuideVisible()) showGuideWeather(System.currentTimeMillis());
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException closing) {
+            guideWeatherLoading = false;
+        }
+    }
+
+    private GuideWeather loadGuideWeather(long now) throws IOException, JSONException {
+        SharedPreferences saved = getSharedPreferences("guide_weather", MODE_PRIVATE);
+        String placeJson = saved.getString("place", null);
+        long age = now - saved.getLong("place_at", 0L);
+        if (placeJson == null || age < 0L || age >= GuideWeather.PLACE_TTL_MS) {
+            try {
+                String fresh = fetchGuideWeatherText(GuideWeather.PLACE_URL);
+                GuideWeather.parsePlace(fresh);
+                placeJson = fresh;
+                saved.edit().putString("place", fresh).putLong("place_at", now).apply();
+            } catch (IOException | JSONException failed) {
+                // Mejor la ciudad de ayer que ninguna.
+                if (placeJson == null) throw failed;
+            }
+        }
+        GuideWeather.Place place = GuideWeather.parsePlace(placeJson);
+        return GuideWeather.parseForecast(
+                fetchGuideWeatherText(GuideWeather.forecastUrl(place)), place.city, now);
+    }
+
+    private static String fetchGuideWeatherText(String url) throws IOException {
+        OkHttpClient client = SharedHttpClient.get().newBuilder()
+                .callTimeout(15_000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .build();
+        okhttp3.Request request = new okhttp3.Request.Builder()
+                .url(url)
+                .header("User-Agent", PLAYER_USER_AGENT)
+                .header("Accept", "application/json")
+                .build();
+        try (okhttp3.Response response = client.newCall(request).execute()) {
+            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
+            // Acotado: las dos respuestas miden menos de 1 KB.
+            return response.peekBody(64L * 1024L).string();
+        }
+    }
+
     void closeGuide() {
+        mainHandler.removeCallbacks(guideClockTicker);
         // Sin RWND sonando, cerrada la Guía ya no se consulta su playlist en vivo (#86).
         if (!RewindNowPlaying.isRewind(playbackChannel)) {
             cancelRewindNowPlayingQuery();
