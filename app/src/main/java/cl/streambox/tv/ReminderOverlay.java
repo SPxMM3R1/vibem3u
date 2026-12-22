@@ -58,7 +58,7 @@ final class ReminderOverlay {
         kickerView.setText(kicker(app, channelName));
         // Relojito dibujado de 9 dp (trazo 1 dp), con 7 dp de aire hasta el rótulo.
         int clockSize = Math.round(9 * density);
-        MainOverlays.GuideNoticeMark clock = new MainOverlays.GuideNoticeMark(clockSize, true, 0);
+        NoticeMark clock = new NoticeMark(clockSize, true, 0);
         clock.setBounds(0, 0, clockSize, clockSize);
         kickerView.setCompoundDrawablesRelative(clock, null, null, null);
         kickerView.setCompoundDrawablePadding(Math.round(7 * density));

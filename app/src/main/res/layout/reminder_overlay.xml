@@ -3,7 +3,7 @@
      22-recordatorio): columna de 280 dp a 36 dp del borde derecho, sobre una sola sombra
      ovalada sin panel. Las alturas son líneas base desde el borde superior: rótulo a
      49 dp, título a 75 dp y «Ver» a 101 dp. El relojito de 9 dp lo dibuja ReminderOverlay
-     (GuideNoticeMark) a la izquierda del rótulo, sin tocar permisos ni toques. -->
+     (NoticeMark) a la izquierda del rótulo, sin tocar permisos ni toques. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
