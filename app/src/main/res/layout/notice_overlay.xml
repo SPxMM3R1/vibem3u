@@ -12,12 +12,23 @@
 
     <!-- Sombra: círculo de 170 dp que se desvanece dentro de su caja, estirado a lo ancho. -->
     <View
+        android:id="@+id/notice_shade_view"
         android:layout_width="340dp"
         android:layout_height="170dp"
         android:layout_gravity="bottom|center_horizontal"
         android:background="@drawable/notice_shade"
         android:scaleX="3.2"
         android:transformPivotY="170dp" />
+
+    <!-- Sombra del aviso dentro de la Guía (MainOverlays la ubica y estira según el aviso;
+         fuera de la Guía queda gone y manda la de arriba). -->
+    <View
+        android:id="@+id/notice_guide_shade"
+        android:layout_width="96dp"
+        android:layout_height="96dp"
+        android:layout_gravity="top|right"
+        android:background="@drawable/guide_notice_shade"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/notice_text"

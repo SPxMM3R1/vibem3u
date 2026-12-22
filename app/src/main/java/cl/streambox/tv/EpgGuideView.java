@@ -62,7 +62,15 @@ public final class EpgGuideView extends View implements GuideSurface {
     /** Amarillo del rediseño aprobado: categoría elegida y su flecha en el encabezado. */
     private static final int YELLOW = 0xFFFFD54A;
     private static final int WHITE = 0xFFFFFFFF;
-    private static final int BASE = 0xFF000000;
+    /** Negro azulado de los velos del rediseño (antes negro puro). */
+    private static final int VEIL = 0x020509;
+    // Paradas del velo de fondo, de `docs/diseno/rediseno-24/codigo/guia_final.py`.
+    private static final float[] VEIL_Y = {0f, .11f, .24f, .37f, .43f, .47f, .54f, .64f, 1f};
+    private static final float[] VEIL_Y_ALPHA = {.94f, .88f, .76f, .66f, .84f, .93f, .96f, 1f, 1f};
+    private static final float[] VEIL_X = {0f, .26f, .52f, .74f, 1f};
+    private static final float[] VEIL_X_ALPHA = {.90f, .76f, .38f, .04f, 0f};
+    // Pie: solo los últimos 24 dp, para fundir la última fila con el fondo.
+    private static final float[] FOOTER_ALPHA = {0f, .94f, 1f};
     // Blancos con alfa: normal, apagado, etiquetas.
     private static final int TEXT_ON_AIR = 0xDBFFFFFF;
     private static final int TEXT_FUTURE = 0x8CFFFFFF;
@@ -848,15 +856,18 @@ public final class EpgGuideView extends View implements GuideSurface {
         shadeWidth = width;
         shadeHeight = height;
         backgroundVertical = new LinearGradient(0f, 0f, 0f, height,
-                new int[] {0xE6000000, 0xD1000000, 0xB3000000, 0xE8000000, 0xFA000000, 0xFC000000},
-                new float[] {0f, 0.12f, 0.30f, 0.46f, 0.58f, 1f}, Shader.TileMode.CLAMP);
+                veil(VEIL_Y_ALPHA), VEIL_Y, Shader.TileMode.CLAMP);
         backgroundHorizontal = new LinearGradient(0f, 0f, width, 0f,
-                new int[] {0xB8000000, 0x73000000, 0x00000000},
-                new float[] {0f, 0.45f, 0.72f}, Shader.TileMode.CLAMP);
+                veil(VEIL_X_ALPHA), VEIL_X, Shader.TileMode.CLAMP);
         float footerTop = height - dp(24);
         footerShade = new LinearGradient(0f, footerTop, 0f, height,
-                new int[] {BASE & 0x00FFFFFF, 0xF5000000, 0xF5000000}, new float[] {0f, 0.7f, 1f},
-                Shader.TileMode.CLAMP);
+                veil(FOOTER_ALPHA), new float[] {0f, .62f, 1f}, Shader.TileMode.CLAMP);
+    }
+
+    private static int[] veil(float[] alphas) {
+        int[] colors = new int[alphas.length];
+        for (int i = 0; i < alphas.length; i++) colors[i] = (Math.round(alphas[i] * 255f) << 24) | VEIL;
+        return colors;
     }
 
     private void drawHeader(Canvas canvas, float left, float right) {

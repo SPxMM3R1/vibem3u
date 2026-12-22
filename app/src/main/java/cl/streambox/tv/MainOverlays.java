@@ -3,8 +3,11 @@ package cl.streambox.tv;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Dialog;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
@@ -1525,30 +1528,51 @@ abstract class MainOverlays extends MainPlayback {
             Toast.makeText(this, text, longDuration ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
             return;
         }
+        boolean inGuide = isGuideVisible();
         String kicker = getString(kickerId);
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
-        line.append(spacedCaps(kicker));
-        line.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, line.length(), 0);
-        line.setSpan(new android.text.style.ForegroundColorSpan(0x8CFFFFFF), 0, line.length(), 0);
-        line.append("    ").append(text);
-        noticeText.setText(line);
-        android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
-        mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        int size = dpToPx(kind == NOTICE_REMINDER ? 6 : 5);
-        mark.setSize(size, size);
-        if (kind == NOTICE_REMINDER) {
-            mark.setStroke(Math.max(1, dpToPx(1)), 0xFF00B8D9);
+        if (inGuide) {
+            // En la Guía: etiqueta 7,5 sp Medium con interletrado 0,2 al 55 % (como el OSD),
+            // aire de 9 dp y mensaje 11 sp al 92 %; va en la línea de «Todos ▾».
+            String label = kicker.toUpperCase(Locale.forLanguageTag("es-CL"));
+            line.append(label).append(' ').append(text);
+            OsdLabelSpan.apply(this, line, label.length(), 0.2f, 0x8CFFFFFF, 9f);
+            line.setSpan(new android.text.style.ForegroundColorSpan(0xEBFFFFFF),
+                    label.length() + 1, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         } else {
-            mark.setColor(kind == NOTICE_WARN ? 0xFFFFC266 : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0);
+            line.append(spacedCaps(kicker));
+            line.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, line.length(), 0);
+            line.setSpan(new android.text.style.ForegroundColorSpan(0x8CFFFFFF), 0, line.length(), 0);
+            line.append("    ").append(text);
         }
-        mark.setBounds(0, 0, size, size);
-        noticeText.setCompoundDrawablesRelative(mark, null, null, null);
+        noticeText.setText(line);
+        if (inGuide) {
+            // Marca de 9 dp: relojito blanco si es recordatorio; si no, punto del color de hoy
+            // centrado en ese mismo espacio. Con 4 dp de aire la etiqueta empieza a los 13 dp.
+            int markSize = dpToPx(9);
+            int dotColor = kind == NOTICE_WARN ? 0xFFFFC266
+                    : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0;
+            GuideNoticeMark mark = new GuideNoticeMark(markSize, kind == NOTICE_REMINDER, dotColor);
+            mark.setBounds(0, 0, markSize, markSize);
+            noticeText.setCompoundDrawablesRelative(mark, null, null, null);
+            noticeText.setCompoundDrawablePadding(dpToPx(4));
+        } else {
+            android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
+            mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            int size = dpToPx(kind == NOTICE_REMINDER ? 6 : 5);
+            mark.setSize(size, size);
+            if (kind == NOTICE_REMINDER) {
+                mark.setStroke(Math.max(1, dpToPx(1)), 0xFF00B8D9);
+            } else {
+                mark.setColor(kind == NOTICE_WARN ? 0xFFFFC266 : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0);
+            }
+            mark.setBounds(0, 0, size, size);
+            noticeText.setCompoundDrawablesRelative(mark, null, null, null);
+            noticeText.setCompoundDrawablePadding(dpToPx(8));
+        }
         mainHandler.removeCallbacks(hideNotice);
-        // En la Guía el aviso sube al espacio libre entre el detalle y la grilla; abajo tapaba
-        // la fila enfocada.
-        View root = findViewById(R.id.root);
-        noticeOverlay.setTranslationY(isGuideVisible() && root != null
-                ? -(root.getHeight() - dpToPx(272)) : 0f);
+        // Con la Guía visible el aviso va arriba a la derecha; fuera, donde siempre.
+        applyNoticeLayout(inGuide);
         noticeOverlay.animate().cancel();
         boolean noticeAppearing = noticeOverlay.getVisibility() != View.VISIBLE || noticeOverlay.getAlpha() < 1f;
         noticeOverlay.setVisibility(View.VISIBLE);
@@ -1561,6 +1585,151 @@ abstract class MainOverlays extends MainPlayback {
         noticeOverlay.animate().alpha(1f).setDuration(Motion.FADE_IN_MS)
                 .setInterpolator(Motion.EASE_OUT).start();
         mainHandler.postDelayed(hideNotice, longDuration ? 4_000L : 2_600L);
+    }
+
+    View noticeShade;
+    View guideNoticeShade;
+
+    /**
+     * Posición del aviso según el modo. Fuera de la Guía queda como en `notice_overlay.xml`
+     * (abajo al centro, sombra de siempre). Con la Guía visible va en la línea de «Todos ▾»:
+     * línea base a 36 dp del borde superior, alineado a la derecha a 36 dp del borde derecho,
+     * con la sombra suave #020509 centrada en el aviso. Se rearma en cada aviso, así al volver
+     * a mostrar uno fuera de la Guía no queda nada de esta posición.
+     */
+    private void applyNoticeLayout(boolean inGuide) {
+        if (noticeOverlay == null || noticeText == null) return;
+        if (noticeShade == null) noticeShade = noticeOverlay.findViewById(R.id.notice_shade_view);
+        if (guideNoticeShade == null) {
+            guideNoticeShade = noticeOverlay.findViewById(R.id.notice_guide_shade);
+        }
+        noticeOverlay.setTranslationY(0f);
+        if (!inGuide) {
+            FrameLayout.LayoutParams overlayParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(170));
+            overlayParams.gravity = Gravity.BOTTOM;
+            noticeOverlay.setLayoutParams(overlayParams);
+            FrameLayout.LayoutParams textParams = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            textParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            textParams.bottomMargin = dpToPx(40);
+            noticeText.setLayoutParams(textParams);
+            if (noticeShade != null) noticeShade.setVisibility(View.VISIBLE);
+            if (guideNoticeShade != null) guideNoticeShade.setVisibility(View.GONE);
+            return;
+        }
+
+        FrameLayout.LayoutParams overlayParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(80));
+        overlayParams.gravity = Gravity.TOP;
+        noticeOverlay.setLayoutParams(overlayParams);
+
+        // Línea base a 36 dp del borde superior: el texto empieza a 36 dp menos su ascenso.
+        int topMargin = dpToPx(36) + noticeText.getPaint().getFontMetricsInt().ascent;
+        FrameLayout.LayoutParams textParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        textParams.gravity = Gravity.TOP | Gravity.RIGHT;
+        textParams.topMargin = topMargin;
+        textParams.rightMargin = dpToPx(36);
+        noticeText.setLayoutParams(textParams);
+
+        if (guideNoticeShade != null) {
+            // Ancho del aviso ya armado (marca, etiqueta y mensaje) para centrar la sombra.
+            int rootWidth = noticeOverlay.getWidth() > 0 ? noticeOverlay.getWidth()
+                    : getResources().getDisplayMetrics().widthPixels;
+            noticeText.measure(View.MeasureSpec.makeMeasureSpec(
+                    Math.max(dpToPx(1), rootWidth - dpToPx(36)), View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            int noticeWidth = noticeText.getMeasuredWidth();
+            int shadeSize = dpToPx(96);
+            guideNoticeShade.setPivotX(shadeSize / 2f);
+            guideNoticeShade.setPivotY(shadeSize / 2f);
+            // Óvalo: radio vertical 48 dp y horizontal = medio aviso + 60 dp.
+            guideNoticeShade.setScaleX(shadeSize > 0
+                    ? (noticeWidth + dpToPx(120)) / (float) shadeSize : 1f);
+            guideNoticeShade.setScaleY(1f);
+            FrameLayout.LayoutParams shadeParams = new FrameLayout.LayoutParams(shadeSize, shadeSize);
+            shadeParams.gravity = Gravity.TOP | Gravity.RIGHT;
+            shadeParams.rightMargin = dpToPx(36) + noticeWidth / 2 - dpToPx(48);
+            // Centrada 4 dp sobre la línea base del aviso.
+            shadeParams.topMargin = dpToPx(32) - dpToPx(48);
+            guideNoticeShade.setLayoutParams(shadeParams);
+            guideNoticeShade.setVisibility(View.VISIBLE);
+        }
+        if (noticeShade != null) noticeShade.setVisibility(View.GONE);
+    }
+
+    /**
+     * Marca del aviso dentro de la Guía, en una caja de 9 dp: relojito blanco (alfa 235) de
+     * 4,5 dp de radio y trazo de 1 dp —agujas a las 12 y a las 3-4— o punto de 2,5 dp de
+     * radio centrado en la misma caja. La TextView centra el dibujo sobre la línea, así el
+     * centro queda ~3,9 dp sobre la línea base.
+     */
+    private static final class GuideNoticeMark extends Drawable {
+        private final int sizePx;
+        private final boolean clock;
+        private final int dotColor;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int alpha = 255;
+        private android.graphics.ColorFilter colorFilter;
+
+        GuideNoticeMark(int sizePx, boolean clock, int dotColor) {
+            this.sizePx = sizePx;
+            this.clock = clock;
+            this.dotColor = dotColor;
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            android.graphics.Rect bounds = getBounds();
+            float cx = bounds.centerX();
+            float cy = bounds.centerY();
+            float radius = bounds.width() / 2f;
+            paint.reset();
+            paint.setAntiAlias(true);
+            paint.setAlpha(alpha);
+            paint.setColorFilter(colorFilter);
+            if (clock) {
+                // Trazo de 1 dp: la caja mide 9 dp.
+                float stroke = bounds.width() / 9f;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(stroke);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setColor(0xEBFFFFFF);
+                canvas.drawCircle(cx, cy, radius - stroke / 2f, paint);
+                canvas.drawLine(cx, cy, cx, cy - radius * 0.55f, paint);
+                canvas.drawLine(cx, cy, cx + radius * 0.45f, cy + radius * 0.15f, paint);
+            } else {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setColor(dotColor);
+                canvas.drawCircle(cx, cy, bounds.width() * (2.5f / 9f), paint);
+            }
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return sizePx;
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return sizePx;
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            this.alpha = alpha;
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+            this.colorFilter = colorFilter;
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
     }
 
     boolean isPlaybackErrorVisible() {

@@ -32,8 +32,14 @@ final class OsdLabelSpan extends MetricAffectingSpan {
 
     /** Aplica la etiqueta a {@code [0, end)}; el carácter {@code end} pasa a ser el aire. */
     static void apply(Context context, Spannable text, int end, float tracking, int color) {
+        apply(context, text, end, tracking, color, GAP_DP);
+    }
+
+    /** Como {@link #apply(Context, Spannable, int, float, int)} con otro aire tras la etiqueta. */
+    static void apply(Context context, Spannable text, int end, float tracking, int color,
+                      float gapDp) {
         float sizePx = SIZE_SP * context.getResources().getDisplayMetrics().scaledDensity;
-        float gapPx = GAP_DP * context.getResources().getDisplayMetrics().density;
+        float gapPx = gapDp * context.getResources().getDisplayMetrics().density;
         text.setSpan(new OsdLabelSpan(context, sizePx, tracking, color), 0, end,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         // La última letra ya deja su interletrado.
