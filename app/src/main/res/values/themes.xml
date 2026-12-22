@@ -43,6 +43,31 @@
         <item name="android:windowExitAnimation">@android:anim/fade_out</item>
     </style>
 
+    <!-- Acción de ventana chica del rediseño (salir, papelera y la escena genérica):
+         solo texto 11 sp a la izquierda, sin fondo ni subrayado. Con foco va amarilla y
+         SemiBold (SceneDialog reserva ese ancho); sin foco, Regular blanca al 66 %. -->
+    <style name="Widget.VibeM3U.Scene24Button" parent="android:Widget.Material.Button">
+        <item name="android:background">@drawable/scene24_button</item>
+        <item name="android:fontFamily">@font/roboto</item>
+        <item name="android:gravity">center_vertical|start</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:paddingTop">0dp</item>
+        <item name="android:paddingBottom">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/scene24_button_text</item>
+        <item name="android:textSize">11sp</item>
+    </style>
+
+    <style name="Widget.VibeM3U.Scene24ButtonDanger" parent="Widget.VibeM3U.Scene24Button">
+        <item name="android:background">@drawable/scene24_button_danger</item>
+        <item name="android:textColor">@color/scene24_button_danger_text</item>
+    </style>
+
     <!-- Barra de avance fina (0.6.78): ver drawable/line_progress.xml. -->
     <style name="Widget.VibeM3U.LineProgress" parent="android:Widget.Material.ProgressBar.Horizontal">
         <item name="android:progressDrawable">@drawable/line_progress</item>

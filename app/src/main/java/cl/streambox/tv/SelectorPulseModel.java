@@ -24,6 +24,47 @@ final class SelectorPulseModel {
         return position == 0 ? "P" : String.format(java.util.Locale.ROOT, "%02d", position);
     }
 
+    // Barras finas (rediseño aprobado, paso 2; mockup `07-navegacion-selector`): una por
+    // versión, 9 dp de inicio a inicio, la más alta 18,5 dp. 1 px del mockup = 0,5 dp.
+    static final float PULSE_PITCH_DP = 9f;
+    static final float PULSE_BAR_WIDTH_DP = 1.5f;
+    static final float PULSE_NO_SIGNAL_WIDTH_DP = 1f;
+    static final float PULSE_NO_SIGNAL_HEIGHT_DP = 3f;
+    static final float PULSE_UNMEASURED_HEIGHT_DP = 5f;
+    static final float PULSE_MAX_HEIGHT_DP = 18.5f;
+
+    /**
+     * Alto (dp) de una barra de TvVoo según su resolución medida: TvVoo no entrega bitrate,
+     * así que el alto es la calidad. Sin dato, 5 dp; no disponible, como «sin señal» (3 dp);
+     * mientras responde («Probando…»), 5 dp.
+     */
+    static float tvvooBarHeightDp(int height, boolean available, boolean pending) {
+        if (pending) return PULSE_UNMEASURED_HEIGHT_DP;
+        if (!available) return PULSE_NO_SIGNAL_HEIGHT_DP;
+        if (height >= 1080) return PULSE_MAX_HEIGHT_DP;
+        if (height >= 720) return 13f;
+        if (height >= 480) return 9f;
+        return height > 0 ? 6f : PULSE_UNMEASURED_HEIGHT_DP;
+    }
+
+    /** Marca de una versión de TvVoo: el código del país en mayúsculas («UK», «DE»), o nada. */
+    static String pulseCountryMark(String groupCode) {
+        if (groupCode == null) return "";
+        String code = groupCode.trim();
+        return code.isEmpty() ? "" : code.toUpperCase(java.util.Locale.ROOT);
+    }
+
+    /**
+     * La marca bajo la barra solo va en la que está en uso y en la que tiene el foco. Si ambas
+     * marcas quedan vecinas (9 dp entre centros, se pisarían), se muestra solo la del foco.
+     * {@code focusedPosition} es -1 cuando el foco está en otra columna.
+     */
+    static boolean pulseMarkVisible(int position, int inUsePosition, int focusedPosition) {
+        if (position == focusedPosition) return true;
+        if (position != inUsePosition) return false;
+        return focusedPosition < 0 || Math.abs(inUsePosition - focusedPosition) > 1;
+    }
+
     static PublishedDirectBackups.Quality pulseProbeQuality(HlsStreamValidator.PulseProbe probe) {
         return new PublishedDirectBackups.Quality(
                 probe.height,
@@ -64,17 +105,40 @@ final class SelectorPulseModel {
         final View bar;
         final TextView tag;
         final android.graphics.drawable.GradientDrawable shape;
+        /** TvVoo (paso 2): la misma pieza de barras, sin medición de bitrate. */
+        final boolean tvvoo;
+        /** Texto de la marca bajo la barra («P», «07», «UK»); vacío si no hay marca. */
+        final String mark;
+        /** Candidata de TvVoo (su calidad medida y disponibilidad); null en directas. */
+        final ResolvedPlaybackCandidate candidate;
+        /** TvVoo aún sin responder («Probando…»). */
+        final boolean pending;
+        /** Alto medido de la versión de TvVoo (líneas); 0 si no se sabe. */
+        int tvvooHeight;
+        /** Scroller horizontal de su columna, para dejar la barra con foco a la vista. */
+        android.widget.HorizontalScrollView scroller;
         PublishedDirectBackups.Quality quality;
         boolean focused;
 
         PulseBar(int position, String variant, boolean inUse, View bar, TextView tag,
                 android.graphics.drawable.GradientDrawable shape) {
+            this(position, variant, inUse, bar, tag, shape, false,
+                    pulseNumber(position), null, false);
+        }
+
+        PulseBar(int position, String variant, boolean inUse, View bar, TextView tag,
+                android.graphics.drawable.GradientDrawable shape,
+                boolean tvvoo, String mark, ResolvedPlaybackCandidate candidate, boolean pending) {
             this.position = position;
             this.variant = variant;
             this.inUse = inUse;
             this.bar = bar;
             this.tag = tag;
             this.shape = shape;
+            this.tvvoo = tvvoo;
+            this.mark = mark == null ? "" : mark;
+            this.candidate = candidate;
+            this.pending = pending;
         }
     }
 }

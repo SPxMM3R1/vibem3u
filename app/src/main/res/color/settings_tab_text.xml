@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pestañas de Opciones (0.5.96): la activa y la enfocada en blanco; el resto tenues. -->
+<!-- Pestañas de Opciones (rediseño): la actual en amarillo, también con el foco encima;
+     con foco, blanca; el resto al 50 %. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_selected="true" android:color="@color/white" />
+    <item android:state_selected="true" android:color="#FFD54A" />
     <item android:state_focused="true" android:color="@color/white" />
     <item android:color="#80FFFFFF" />
 </selector>

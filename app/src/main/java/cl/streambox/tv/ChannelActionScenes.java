@@ -30,8 +30,8 @@ final class ChannelActionScenes {
         primary.setText(R.string.channel_trash_confirm);
         secondary.setText(R.string.cancel);
         // Acción peligrosa en rosa (DISENO.md); el foco sigue partiendo en Cancelar.
-        primary.setBackgroundResource(R.drawable.scene_button_danger);
-        primary.setTextColor(activity.getColorStateList(R.color.scene_button_danger_text));
+        primary.setBackgroundResource(R.drawable.scene24_button_danger);
+        primary.setTextColor(activity.getColorStateList(R.color.scene24_button_danger_text));
         primary.setOnClickListener(view -> {
             dialog.dismiss();
             onConfirm.run();
@@ -72,7 +72,7 @@ final class ChannelActionScenes {
         String trashAllDetail = backups == 1
                 ? activity.getString(R.string.channel_trash_all_detail_one, channelName)
                 : activity.getString(R.string.channel_trash_all_detail, channelName, backups);
-        // Invisible y no ausente: la escena crece desde abajo y los botones no deben saltar.
+        // El detalle va fuera del flujo (dialog_scene): aparece bajo las acciones sin moverlas.
         detail.setVisibility(View.INVISIBLE);
         showDetailOnFocus(promote, detail, promoteDetail);
         showDetailOnFocus(trashAll, detail, trashAllDetail);
@@ -139,8 +139,8 @@ final class ChannelActionScenes {
         primary.setText(R.string.channel_trash_backup_confirm);
         secondary.setText(R.string.cancel);
         // Acción destructiva en rosa (DISENO.md); el foco sigue partiendo en Cancelar.
-        primary.setBackgroundResource(R.drawable.scene_button_danger);
-        primary.setTextColor(activity.getColorStateList(R.color.scene_button_danger_text));
+        primary.setBackgroundResource(R.drawable.scene24_button_danger);
+        primary.setTextColor(activity.getColorStateList(R.color.scene24_button_danger_text));
         primary.setOnClickListener(view -> {
             dialog.dismiss();
             onConfirm.run();
