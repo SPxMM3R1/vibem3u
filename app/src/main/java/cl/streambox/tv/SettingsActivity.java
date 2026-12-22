@@ -146,7 +146,7 @@ public final class SettingsActivity extends Activity {
     private View openSourceSelectorButton;
     private boolean openSourceSelectorOnSave;
     private boolean adjustLogoSizeOnSave;
-    private Button updateButton;
+    private View updateButton;
     private TextView updateStatus;
     private TextView reminderStatus;
     private AppUpdater appUpdater;
@@ -299,7 +299,7 @@ public final class SettingsActivity extends Activity {
         autoReconnect = findViewById(R.id.auto_reconnect);
         autoBackup = findViewById(R.id.auto_backup);
         openSourceSelectorButton = findViewById(R.id.open_source_selector);
-        updateButton = findViewById(R.id.check_updates_button);
+        updateButton = findViewById(R.id.check_updates_row);
         updateStatus = findViewById(R.id.update_status);
         reminderStatus = findViewById(R.id.reminder_status);
         findViewById(R.id.reminder_permission_button).setOnClickListener(v -> openOverlayPermission());
@@ -942,12 +942,32 @@ public final class SettingsActivity extends Activity {
         });
     }
 
+    /**
+     * Opción elegible de Sistema (rediseño): ancho fijo medido en negrita, para que el foco
+     * (negrita) no mueva a la opción vecina, igual que las opciones de calidad.
+     */
+    private void fixOptionWidth(Button button) {
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setTypeface(android.graphics.Typeface.create(
+                AppFonts.regular(this), 700, false));
+        paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f,
+                getResources().getDisplayMetrics()));
+        int width = (int) Math.ceil(paint.measureText(button.getText().toString()));
+        ViewGroup.LayoutParams params = button.getLayoutParams();
+        if (params != null) {
+            params.width = Math.max(width, 1);
+            button.setLayoutParams(params);
+        }
+    }
+
     /** Sistema › Audio MP2 por software (0.6.29, mockup aprobado). */
     private void bindSoftwareMp2() {
         Button on = findViewById(R.id.software_mp2_on);
         Button off = findViewById(R.id.software_mp2_off);
         TextView status = findViewById(R.id.software_mp2_status);
         if (on == null || off == null) return;
+        fixOptionWidth(on);
+        fixOptionWidth(off);
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_SOFTWARE_MP2, true);
@@ -976,6 +996,8 @@ public final class SettingsActivity extends Activity {
         Button off = findViewById(R.id.video_tunneling_off);
         TextView status = findViewById(R.id.video_tunneling_status);
         if (on == null || off == null) return;
+        fixOptionWidth(on);
+        fixOptionWidth(off);
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_VIDEO_TUNNELING, false);
@@ -1260,6 +1282,12 @@ public final class SettingsActivity extends Activity {
                 View providersSide = findViewById(R.id.providers_side_column);
                 if (providersSide != null) {
                     providersSide.setVisibility(tabPages[index].getId() == R.id.tab_page_providers
+                            ? View.VISIBLE : View.GONE);
+                }
+                // Columna de Sistema (rediseño): estado del servicio, solo informativa.
+                View systemSide = findViewById(R.id.system_side_column);
+                if (systemSide != null) {
+                    systemSide.setVisibility(tabPages[index].getId() == R.id.tab_page_updates
                             ? View.VISIBLE : View.GONE);
                 }
             }
