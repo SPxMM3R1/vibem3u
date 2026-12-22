@@ -273,7 +273,7 @@ abstract class MainGuide extends MainOverlays {
                     // Sin red se conserva el logo en caché.
                 }
             }
-            if (revalidateBelow && belowReady && belowUri != null) {
+            if (revalidateBelow && belowUri != null) {
                 try {
                     ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
                             belowUri, width, height);

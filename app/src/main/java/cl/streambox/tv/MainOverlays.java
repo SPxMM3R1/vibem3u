@@ -841,6 +841,17 @@ abstract class MainOverlays extends MainPlayback {
             }
 
             if (cached != null && !shouldRevalidate) return;
+            // El texto de abajo se revisa igual que la fila: si no, seguiría el archivo viejo.
+            android.graphics.Bitmap freshBelow = below == null
+                    ? null : refreshBelowLogo(logoUri, targetWidthPx, targetHeightPx);
+            if (freshBelow != null) {
+                osdReadyLogos.put(belowKey, freshBelow);
+                android.graphics.Bitmap row = osdReadyLogos.get(displayKey);
+                if (row != null) {
+                    mainHandler.post(() -> showChannelLogo(
+                            row, expectedIndex, expectedIdentity, requestGeneration));
+                }
+            }
             try {
                 ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
                         logoUri,
@@ -890,6 +901,20 @@ abstract class MainOverlays extends MainPlayback {
                     ? channelLogoCache.loadCached(belowUri, targetWidthPx, targetHeightPx)
                     : channelLogoCache.load(belowUri, targetWidthPx, targetHeightPx);
             return LogoFit.canvasForDisplay(loaded);
+        } catch (Exception ignored) {
+            return null;
+        }
+    }
+
+    /** El texto aparte ya actualizado, o null si no cambió o no hay red. */
+    android.graphics.Bitmap refreshBelowLogo(URI logoUri, int targetWidthPx, int targetHeightPx) {
+        URI belowUri = LogoFit.belowUri(logoUri);
+        if (belowUri == null) return null;
+        try {
+            ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
+                    belowUri, targetWidthPx, targetHeightPx);
+            return refreshed.isChanged()
+                    ? LogoFit.canvasForDisplay(refreshed.getBitmap()) : null;
         } catch (Exception ignored) {
             return null;
         }

@@ -853,12 +853,14 @@ public final class EpgGuideView extends View implements GuideSurface {
         textPaint.setTextSize(sp(10.5f));
         textPaint.setColor(YELLOW);
         canvas.drawText(category, left, baseline, textPaint);
-        float chevronCenterX = left + textPaint.measureText(category) + dp(8);
-        float chevronCenterY = baseline - dp(4);
+        // En píxeles enteros y con puntas rectas, como el mockup: 15×9 px a 1080p.
+        float chevronX = (float) Math.floor(left + textPaint.measureText(category) + dp(8));
+        float chevronCenterX = chevronX + 0.5f;
+        float chevronCenterY = (float) Math.floor(baseline - dp(4)) + 0.5f;
         fillPaint.setStyle(Paint.Style.STROKE);
-        fillPaint.setStrokeWidth(dp(1.5f));
-        fillPaint.setStrokeCap(Paint.Cap.ROUND);
-        fillPaint.setStrokeJoin(Paint.Join.ROUND);
+        fillPaint.setStrokeWidth(dp(1.75f));
+        fillPaint.setStrokeCap(Paint.Cap.BUTT);
+        fillPaint.setStrokeJoin(Paint.Join.BEVEL);
         fillPaint.setColor(YELLOW);
         android.graphics.Path chevron = new android.graphics.Path();
         chevron.moveTo(chevronCenterX - dp(3), chevronCenterY - dp(1.5f));
@@ -873,7 +875,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             textPaint.setTextSize(sp(9));
             textPaint.setColor(0x73FFFFFF);
             canvas.drawText(getContext().getString(R.string.guide_filter_hint),
-                    chevronCenterX + dp(12), baseline, textPaint);
+                    chevronX + dp(12), baseline, textPaint);
         }
         textPaint.setTypeface(regular);
     }
