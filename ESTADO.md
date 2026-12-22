@@ -15,6 +15,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 ## Sin publicar
 
 - Datos técnicos: una sola línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» pasa a Opciones › Video y audio
+- Atajos del control configurables: base sin pantalla; por defecto, igual que hoy.
 - #161: borra 8 métodos y constantes sin uso.
 - Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).

@@ -263,6 +263,8 @@ abstract class MainState extends Activity {
     boolean zapPreviewPending;
     /** Atajo 0.6.32: tres OK separados en menos de 700 ms vuelven al primer canal visible. */
     final RapidOkSequence rapidOkSequence = new RapidOkSequence();
+    /** Atajos configurables del control: se cargan al abrir y se releen al volver de Opciones. */
+    RemoteShortcuts remoteShortcuts = RemoteShortcuts.defaults();
     final Runnable commitZap = () -> {
         if (!this.zapPreviewPending) return;
         this.zapPreviewPending = false;

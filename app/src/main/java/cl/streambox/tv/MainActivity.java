@@ -104,6 +104,7 @@ public final class MainActivity extends MainSelector {
         playbackPreferences = new PlaybackPreferences(this);
         // 0.6.66: enciende «Cambio automático» una vez (migración; no vuelve a correr).
         playbackPreferences.migrateAutoBackupOnce();
+        reloadRemoteShortcuts();
         channelVisibility = new ChannelVisibility(this);
         channelPromotions = new ChannelPromotions(this);
         removedBackups = new RemovedBackups(this);
@@ -1189,8 +1190,14 @@ public final class MainActivity extends MainSelector {
                 return true;
             }
         }
+        // Tramo del video directo (Guía, selector, avisos, ajustes en vivo y pantalla de
+        // error ya salieron arriba): aquí mandan los atajos configurables. Las teclas del
+        // sistema GUIDE, MENU, SETTINGS e INFO quedan como siempre, más abajo.
         if (isChannelNavigationKey(keyCode)) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            RemoteShortcuts.Action action = remoteShortcuts.actionFor(
+                    RemoteShortcuts.buttonForKey(keyCode));
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && action == RemoteShortcuts.Action.ZAP) {
                 // Android TV remotes emit repeated ACTION_DOWN events while
                 // a channel key is held. Holding Channel +/− (and the D-pad
                 // aliases) scrolls through channels continuously; only the
@@ -1202,7 +1209,7 @@ public final class MainActivity extends MainSelector {
             return true;
         }
 
-        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_GUIDE) {
+        if (keyCode == KeyEvent.KEYCODE_GUIDE) {
             if (event.getAction() == KeyEvent.ACTION_DOWN
                     && event.getRepeatCount() == 0) {
                 openGuide();
@@ -1210,10 +1217,18 @@ public final class MainActivity extends MainSelector {
             return true;
         }
 
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    && event.getRepeatCount() == 0) {
+                performRemoteShortcut(remoteShortcuts.actionFor(RemoteShortcuts.Button.LEFT));
+            }
+            return true;
+        }
+
         if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
             if (event.getAction() == KeyEvent.ACTION_DOWN
                     && event.getRepeatCount() == 0) {
-                openPlaybackSourceSelector();
+                performRemoteShortcut(remoteShortcuts.actionFor(RemoteShortcuts.Button.RIGHT));
             }
             return true;
         }
@@ -1227,6 +1242,24 @@ public final class MainActivity extends MainSelector {
             return true;
         }
 
+        if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+            RemoteShortcuts.Action action = remoteShortcuts.actionFor(
+                    RemoteShortcuts.Button.PLAY_PAUSE);
+            if (action == RemoteShortcuts.Action.NONE) {
+                // Sin asignar: como hoy, reanuda la reproducción al bajar.
+                if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                    startPlaybackFromInput();
+                    return true;
+                }
+            } else {
+                if (event.getAction() == KeyEvent.ACTION_DOWN
+                        && event.getRepeatCount() == 0) {
+                    performRemoteShortcut(action);
+                }
+                return true;
+            }
+        }
+
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             if (keyCode == KeyEvent.KEYCODE_BACK && event.getRepeatCount() == 0) {
                 handleBackAction();
@@ -1236,12 +1269,30 @@ public final class MainActivity extends MainSelector {
                 openSettings();
                 return true;
             }
-            if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER) && event.getRepeatCount() >= 1) {
-                openSettings();
+            if (okKey && event.getRepeatCount() >= 1) {
+                // OK mantenido: el atajo OK_HOLD (Opciones por omisión, como hoy) se
+                // ejecuta una sola vez, en la primera repetición.
+                if (event.getRepeatCount() == 1) {
+                    performRemoteShortcut(remoteShortcuts.actionFor(
+                            RemoteShortcuts.Button.OK_HOLD));
+                }
                 return true;
             }
             if (event.getRepeatCount() == 0) {
-                if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_INFO) {
+                if (keyCode == KeyEvent.KEYCODE_INFO) {
+                    if (loadFailed) {
+                        refreshPlaylists(getPlaylistSources());
+                    } else if (isProgrammeDetailVisible()) {
+                        mainHandler.removeCallbacks(hideProgrammeDetailWithOverlay);
+                        hideProgrammeDetail.run();
+                        showOverlay(false);
+                    } else {
+                        startPlaybackFromInput();
+                        showProgrammeDetail();
+                    }
+                    return true;
+                }
+                if (okKey) {
                     if (loadFailed) {
                         refreshPlaylists(getPlaylistSources());
                     } else if (isProgrammeDetailVisible()) {
@@ -1249,25 +1300,48 @@ public final class MainActivity extends MainSelector {
                         mainHandler.removeCallbacks(hideProgrammeDetailWithOverlay);
                         hideProgrammeDetail.run();
                         showOverlay(false);
-                    } else if (keyCode == KeyEvent.KEYCODE_INFO
-                            || channelOverlay.getVisibility() == View.VISIBLE) {
-                        // Segundo OK (o INFO): detalle del programa sobre el OSD.
-                        startPlaybackFromInput();
-                        showProgrammeDetail();
                     } else {
-                        startPlaybackFromInput();
-                        showOverlay(false);
+                        // Sin esperar al primer OK: si el OSD ya está visible es el
+                        // segundo OK (OK_DOUBLE); si no, es OK a secas.
+                        RemoteShortcuts.Button button = channelOverlay.getVisibility() == View.VISIBLE
+                                ? RemoteShortcuts.Button.OK_DOUBLE : RemoteShortcuts.Button.OK;
+                        performRemoteShortcut(remoteShortcuts.actionFor(button));
                     }
                     return true;
                 }
             }
-            if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY
-                    || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+            if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY) {
                 startPlaybackFromInput();
                 return true;
             }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    /** Ejecuta la acción de un atajo en el video directo; {@code ZAP} va por los pares. */
+    void performRemoteShortcut(RemoteShortcuts.Action action) {
+        if (action == null) return;
+        switch (action) {
+            case INFO:
+                startPlaybackFromInput();
+                showOverlay(false);
+                break;
+            case DETAIL:
+                startPlaybackFromInput();
+                showProgrammeDetail();
+                break;
+            case SETTINGS:
+                openSettings();
+                break;
+            case GUIDE:
+                openGuide();
+                break;
+            case SOURCES:
+                openPlaybackSourceSelector();
+                break;
+            default:
+                break;
+        }
     }
 
 
@@ -1725,6 +1799,8 @@ public final class MainActivity extends MainSelector {
         if (appUpdater != null && appUpdater.onActivityResult(requestCode)) return;
         if (requestCode == SETTINGS_REQUEST) {
             settingsOpen = false;
+            // Los atajos pudieron cambiar en Opciones › Interfaz: se leen de nuevo.
+            reloadRemoteShortcuts();
             if (loadingPanel != null) {
                 loadingPanel.setAlpha(blackScreenDimmed ? BLACK_SCREEN_ALPHA : 1f);
             }
@@ -1841,6 +1917,12 @@ public final class MainActivity extends MainSelector {
                     .append(resolverPreferences.highflyManifestUrl());
         }
         return snapshot.toString();
+    }
+
+    void reloadRemoteShortcuts() {
+        if (playbackPreferences != null) {
+            remoteShortcuts = playbackPreferences.getRemoteShortcuts();
+        }
     }
 
     boolean isChannelNavigationInverted() {

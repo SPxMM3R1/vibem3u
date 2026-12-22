@@ -68,6 +68,24 @@ final class PlaybackPreferences {
         preferences.edit().putBoolean(KEY_AUTO_BACKUP, enabled).apply();
     }
 
+    private static final String KEY_REMOTE_SHORTCUTS = "remote_shortcuts";
+
+    /** Atajos configurables del control; un valor guardado dañado se lee como el default. */
+    RemoteShortcuts getRemoteShortcuts() {
+        try {
+            return RemoteShortcuts.fromSavedValue(
+                    preferences.getString(KEY_REMOTE_SHORTCUTS, ""));
+        } catch (ClassCastException corrupted) {
+            return RemoteShortcuts.defaults();
+        }
+    }
+
+    void rememberRemoteShortcuts(RemoteShortcuts shortcuts) {
+        String value = shortcuts == null
+                ? RemoteShortcuts.defaults().encode() : shortcuts.encode();
+        preferences.edit().putString(KEY_REMOTE_SHORTCUTS, value).apply();
+    }
+
     /** Enciende «Cambio automático» una sola vez (0.6.66, 2026-11-14). Ver KEY_AUTO_BACKUP_RESET_0666. */
     void migrateAutoBackupOnce() {
         if (preferences.getBoolean(KEY_AUTO_BACKUP_RESET_0666, false)) return;
