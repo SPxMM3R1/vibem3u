@@ -24,13 +24,45 @@
         android:background="@color/black"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/clock"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="20dp"
+        android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
+        android:background="@drawable/clock_background"
+        android:includeFontPadding="false"
+        android:textColor="@color/clock_day"
+        android:textSize="13sp"
+        android:visibility="gone" />
+
+    <!-- Detalle del programa: MainActivity elige el layout según el estilo. -->
+    <ViewStub
+        android:id="@+id/programme_detail_stub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|center_horizontal"
+        android:inflatedId="@+id/programme_detail_overlay" />
+
+    <!-- OSD con el lenguaje de la Guía: pantalla completa, degradado abajo a la izquierda,
+         logo con tamaño óptico, título grande, descripción, avance y «Después». Los datos
+         técnicos van chicos abajo a la derecha. -->
+    <!-- El contenido (osd_modern) lo infla MainActivity. -->
+    <FrameLayout
+        android:id="@+id/channel_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone" />
+
     <!-- Carga (rediseño «Conectando»): posiciones fijas desde arriba, sin depender del alto
          del texto. Onda de 230 × 14 dp centrada, con su centro a 251 dp (arriba a 244 dp);
          rótulo con la base a 275 dp (7,5 sp: arriba a 268 dp, 10 dp bajo la onda) y paso
-         actual con la base a 294 dp (11 sp: arriba a 283,5 dp). La sombra ovalada va solo
+         actual con la base a 294 dp (11 sp: arriba a 284 dp). La sombra ovalada va solo
          con el aviso de señal inestable sobre el video (MainOverlays); sin video no hay
          sombra. El 70 % sobre negro, la animación y el corrimiento con el selector abierto
-         quedan como antes (son del panel completo). -->
+         quedan como antes (son del panel completo). Va sobre el OSD: así el velo de este no
+         la apaga. -->
     <FrameLayout
         android:id="@+id/loading_panel"
         android:layout_width="match_parent"
@@ -80,7 +112,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="top"
-            android:layout_marginTop="283.5dp"
+            android:layout_marginTop="284dp"
             android:ellipsize="end"
             android:fontFamily="@font/roboto"
             android:gravity="center"
@@ -91,37 +123,6 @@
             android:textColor="#DBFFFFFF"
             android:textSize="11sp" />
     </FrameLayout>
-
-    <TextView
-        android:id="@+id/clock"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="20dp"
-        android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:background="@drawable/clock_background"
-        android:includeFontPadding="false"
-        android:textColor="@color/clock_day"
-        android:textSize="13sp"
-        android:visibility="gone" />
-
-    <!-- Detalle del programa: MainActivity elige el layout según el estilo. -->
-    <ViewStub
-        android:id="@+id/programme_detail_stub"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:inflatedId="@+id/programme_detail_overlay" />
-
-    <!-- OSD con el lenguaje de la Guía: pantalla completa, degradado abajo a la izquierda,
-         logo con tamaño óptico, título grande, descripción, avance y «Después». Los datos
-         técnicos van chicos abajo a la derecha. -->
-    <!-- El contenido (osd_modern) lo infla MainActivity. -->
-    <FrameLayout
-        android:id="@+id/channel_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:visibility="gone" />
 
     <!-- Guía completa (D-pad izquierda): pantalla completa; dibuja su propio fondo y deja
          asomar el video a la derecha del hero. -->
