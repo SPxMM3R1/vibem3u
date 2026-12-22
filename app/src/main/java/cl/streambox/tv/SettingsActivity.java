@@ -876,10 +876,15 @@ public final class SettingsActivity extends Activity {
         }
         float size = 28f;
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        android.graphics.Paint.FontMetricsInt full = view.getPaint().getFontMetricsInt();
         while (size > 17f && view.getPaint().measureText(programme) > available) {
             size -= 1f;
             view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         }
+        // Con letra más chica la línea base y todo lo de abajo quedan donde los deja la de 28 sp.
+        android.graphics.Paint.FontMetricsInt fitted = view.getPaint().getFontMetricsInt();
+        view.setPaddingRelative(view.getPaddingStart(), fitted.ascent - full.ascent,
+                view.getPaddingEnd(), full.descent - fitted.descent);
     }
 
     /** Fila «Audio» (0.6.11, mockup aprobado): solo en el moderno y con más de una pista. */
@@ -1279,7 +1284,9 @@ public final class SettingsActivity extends Activity {
      */
     private void placeTabs() {
         if (tabs == null) return;
-        float gap = 19f * getResources().getDisplayMetrics().density;
+        // El mockup redondea hacia arriba el avance de cada letra: 0,0125 dp por pestaña dejan
+        // las siete en su mismo píxel, sea cual sea la elegida.
+        float gap = 19.0125f * getResources().getDisplayMetrics().density;
         float expected = 0f;
         int actual = 0;
         for (int index = 0; index < tabs.length; index++) {
