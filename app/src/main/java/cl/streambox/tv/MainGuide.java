@@ -182,9 +182,7 @@ abstract class MainGuide extends MainOverlays {
                 || "https".equalsIgnoreCase(logoUri.getScheme()))) return null;
         String key = logoUri.toString();
         android.graphics.Bitmap bitmap = guideLogos.get(key);
-        LogoFit.Below belowSpec = LogoFit.below(logoUri);
-        URI belowUri = belowSpec == null
-                ? null : LogoFit.belowUri(logoUri);
+        URI belowUri = LogoFit.below(logoUri) == null ? null : LogoFit.belowUri(logoUri);
         String belowKey = belowUri == null ? null : belowUri.toString();
         boolean rowReady = bitmap != null;
         boolean belowReady = belowKey == null || guideBelowLogos.get(belowKey) != null;
@@ -361,12 +359,6 @@ abstract class MainGuide extends MainOverlays {
         @Override public android.graphics.Bitmap logoBelow(int row) {
             Channel channel = guideChannel(row);
             return channel == null ? null : guideBelow(channel);
-        }
-
-        @Override public LogoFit.Below logoBelowSpec(int row) {
-            Channel channel = guideChannel(row);
-            if (channel == null) return null;
-            return LogoFit.below(channel.getLogoUri());
         }
 
         @Override public List<EpgProgramme> programmes(int row, long fromMillis, long toMillis) {
