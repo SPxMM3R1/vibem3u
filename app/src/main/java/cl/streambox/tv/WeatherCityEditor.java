@@ -141,7 +141,7 @@ final class WeatherCityEditor {
                 List<WeatherCity> found = null;
                 try {
                     found = WeatherCity.parseResults(
-                            MainGuide.fetchGuideWeatherText(WeatherCity.searchUrl(name)), country);
+                            WeatherCity.fetch(WeatherCity.searchUrl(name)), country);
                 } catch (IOException | JSONException | RuntimeException failed) {
                     // Se informa en pantalla.
                 }

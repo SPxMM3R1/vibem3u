@@ -7,11 +7,14 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+
+import okhttp3.OkHttpClient;
 
 /**
  * Ciudad del clima de la Guía: automática (según la conexión) o una escrita en Opciones ›
@@ -40,6 +43,23 @@ final class WeatherCity {
                     + URLEncoder.encode(name, "UTF-8");
         } catch (UnsupportedEncodingException impossible) {
             throw new IllegalStateException(impossible);
+        }
+    }
+
+    /** Consulta de los servicios del clima; llamar fuera del hilo principal. */
+    static String fetch(String url) throws IOException {
+        OkHttpClient client = SharedHttpClient.get().newBuilder()
+                .callTimeout(15_000L, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .build();
+        okhttp3.Request request = new okhttp3.Request.Builder()
+                .url(url)
+                .header("User-Agent", AppUserAgent.VALUE)
+                .header("Accept", "application/json")
+                .build();
+        try (okhttp3.Response response = client.newCall(request).execute()) {
+            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
+            // Acotado; la búsqueda puede traer cientos de códigos postales por ciudad.
+            return response.peekBody(512L * 1024L).string();
         }
     }
 

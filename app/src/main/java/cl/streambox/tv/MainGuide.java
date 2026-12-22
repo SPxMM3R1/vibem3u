@@ -62,7 +62,6 @@ import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
 import androidx.media3.ui.PlayerView;
 
-import okhttp3.OkHttpClient;
 
 import org.json.JSONException;
 
@@ -391,7 +390,7 @@ abstract class MainGuide extends MainOverlays {
         WeatherCity chosen = WeatherCity.fromJson(city);
         GuideWeather.Place place = chosen == null ? detectGuidePlace(now) : chosen.place;
         return GuideWeather.parseForecast(
-                fetchGuideWeatherText(GuideWeather.forecastUrl(place)), place.city, now);
+                WeatherCity.fetch(GuideWeather.forecastUrl(place)), place.city, now);
     }
 
     private GuideWeather.Place detectGuidePlace(long now) throws IOException, JSONException {
@@ -400,7 +399,7 @@ abstract class MainGuide extends MainOverlays {
         long age = now - saved.getLong(WeatherCity.KEY_PLACE_AT, 0L);
         if (placeJson == null || age < 0L || age >= GuideWeather.PLACE_TTL_MS) {
             try {
-                String fresh = fetchGuideWeatherText(GuideWeather.PLACE_URL);
+                String fresh = WeatherCity.fetch(GuideWeather.PLACE_URL);
                 GuideWeather.parsePlace(fresh);
                 placeJson = fresh;
                 saved.edit().putString(WeatherCity.KEY_PLACE, fresh)
@@ -411,22 +410,6 @@ abstract class MainGuide extends MainOverlays {
             }
         }
         return GuideWeather.parsePlace(placeJson);
-    }
-
-    static String fetchGuideWeatherText(String url) throws IOException {
-        OkHttpClient client = SharedHttpClient.get().newBuilder()
-                .callTimeout(15_000L, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .build();
-        okhttp3.Request request = new okhttp3.Request.Builder()
-                .url(url)
-                .header("User-Agent", PLAYER_USER_AGENT)
-                .header("Accept", "application/json")
-                .build();
-        try (okhttp3.Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-            // Acotado: las respuestas miden pocos KB.
-            return response.peekBody(64L * 1024L).string();
-        }
     }
 
     void closeGuide() {
