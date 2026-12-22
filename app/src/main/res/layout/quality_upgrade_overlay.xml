@@ -4,8 +4,8 @@
      derecha (OvalShadeView) y el bloque de 320 dp a 36 dp del borde derecho.
      Las alturas son líneas base desde arriba: rótulo a 204 dp (7,5 sp, arriba a 197 dp),
      título a 235 dp (22 sp: margen 8,5 dp), primera línea del mensaje 24 dp bajo el título
-     (margen 8 dp; líneas cada 16,5 dp y, con el texto del mockup, la última a 292 dp),
-     acciones a 28 dp de la última línea (margen 15 dp) y línea de tiempo de 110 × 1 dp a
+     (margen 8,5 dp; líneas cada 16,5 dp y, con el texto del mockup, la última a 292 dp),
+     acciones a 28 dp de la última línea (margen 15,5 dp) y línea de tiempo de 110 × 1 dp a
      336 dp (margen 13,5 dp). Con otro largo de texto se conservan las distancias entre
      bloques y la primera línea arriba. La cuenta de 12 s sigue igual. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -56,24 +56,24 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <!-- Título→mensaje: 24 dp hasta la primera línea (8 dp); líneas cada 16,5 dp
+        <!-- Título→mensaje: 24 dp hasta la primera línea (8,5 dp); líneas cada 16,5 dp
              (4 dp de aire, como las ventanas chicas). -->
         <TextView
             android:id="@+id/quality_upgrade_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="8.5dp"
             android:includeFontPadding="false"
             android:lineSpacingExtra="4dp"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
         <!-- Mensaje→acciones: 28 dp entre la última línea y la base de las acciones
-             (15 dp); línea de tiempo a 336 dp (13,5 dp). -->
+             (15,5 dp); línea de tiempo a 336 dp (13,5 dp). -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
+            android:layout_marginTop="15.5dp"
             android:orientation="horizontal">
 
             <Button
