@@ -130,8 +130,9 @@ abstract class MainSelector extends MainGuide {
             loadingPanel.setTranslationY(-height / 2f);
         }
         sourceSelectorFixedHint = resolver instanceof TvVooStreamResolver;
-        minimalFocusActions = false;
-        minimalFocusOpening = true;
+        selectorBlocks = null;
+        selectorBlocksRestore = null;
+        selectorBlocksOpening = true;
         if (resolver != null && SelectorLabels.supportsSourceSelector(resolver)) {
             startSourceSelectorQuery(playbackChannel, versionsChannel, resolver);
             // Moderno (0.5.92): mientras consulta ya están las filas que tendrá al final
@@ -158,29 +159,46 @@ abstract class MainSelector extends MainGuide {
 
     // ------------------------------------------------------------------------------------
     // Selector moderno minimalista (0.5.95; escenario abajo desde la 0.6.22): texto flotante
-    // sobre un difuminado, sin paneles ni tarjetas. Líneas lógicas: la escala, la señal o
-    // versión en línea y las acciones. ◀ ▶ recorre la línea, ▲ ▼ salta a la opción más
-    // cercana de la línea de arriba o de abajo, OK aplica.
+    // sobre un difuminado, sin paneles ni tarjetas. Paso 3: ◀ ▶ viaja entre bloques y da la
+    // vuelta; OK entra o ejecuta; Atrás sale del bloque y otro Atrás cierra; ▲ ▼ rebota.
     // sourceCandidateViews conserva el orden de playbackOptions y después las acciones.
 
-    static final int MINIMAL_GROUP_OPTIONS = 0;
-    static final int MINIMAL_GROUP_ACTIONS = 1;
-    /** Por índice de sourceCandidateViews: grupo lógico y línea visual. */
-    final List<Integer> minimalItemGroup = new ArrayList<>();
-    final List<Integer> minimalItemLine = new ArrayList<>();
-    int minimalLineCount;
+    // Paso 3 (mockup `07-navegacion-selector`): el movimiento va por bloques (`SelectorBlocks`,
+    // clase pura). Por índice de sourceCandidateViews: bloque, id estable, si está en uso y
+    // tipo de vista (segmento de texto, opción de texto o barra), para repintar todo desde el
+    // modelo al cambiar el foco en vez de que cada vista se pinte sola.
+    static final int SELECTOR_ITEM_SEGMENT = 1;
+    static final int SELECTOR_ITEM_OPTION = 2;
+    static final int SELECTOR_ITEM_BAR = 3;
+    final List<SelectorBlocks.Block> selectorItemBlocks = new ArrayList<>();
+    final List<String> selectorItemIds = new ArrayList<>();
+    final List<Boolean> selectorItemInUse = new ArrayList<>();
+    final List<Integer> selectorItemKinds = new ArrayList<>();
+    /** Encabezados guardados para marcar el bloque actual (amarillo, SemiBold). */
+    TextView calidadLabelView;
+    TextView ladderLabelView;
+    TextView inlineLabelView;
+    SelectorBlocks.Block inlineLabelBlock = SelectorBlocks.Block.OPTIONS;
+    /** Bloques del render actual y su restauración tras un redibujo en la misma apertura. */
+    SelectorBlocks selectorBlocks;
+    SelectorBlocks.Snapshot selectorBlocksRestore;
+    boolean selectorBlocksOpening;
 
 
     void beginMinimalSelector() {
+        selectorBlocksRestore = !selectorBlocksOpening && selectorBlocks != null
+                ? selectorBlocks.snapshot() : null;
+        selectorItemBlocks.clear();
+        selectorItemIds.clear();
+        selectorItemInUse.clear();
+        selectorItemKinds.clear();
+        calidadLabelView = null;
+        ladderLabelView = null;
+        inlineLabelView = null;
+        inlineLabelBlock = SelectorBlocks.Block.OPTIONS;
         sourceSelectorOptions.removeAllViews();
         sourceCandidateViews.clear();
         sourceActionRunnables.clear();
-        minimalItemGroup.clear();
-        minimalItemLine.clear();
-        minimalLineCount = 0;
-        screensMode = false;
-        screensQualities.clear();
-        screensSignals.clear();
         sourceSelectorCloseFocused = false;
         resetProviderStage();
         pulsePlayingVariant = "";
@@ -197,7 +215,8 @@ abstract class MainSelector extends MainGuide {
     // a 48; encabezados de bloque a 61; calidad grande a 85; etiqueta superior a 121. Son
     // líneas base, no bordes: cada margen descuenta la bajada de la letra (descent ≈ 0,244 ×
     // tamaño, redondeado). Contenido a 32 dp de la izquierda y a 36 del borde derecho (ver
-    // source_selector_overlay.xml). Las teclas/foco siguen como hoy (paso 3).
+    // source_selector_overlay.xml). El paso 3 trae el movimiento por bloques: encabezado del
+    // bloque actual amarillo SemiBold, foco blanco 100 % dentro del bloque y cian solo ahí.
     // La calidad grande (29 sp), su meta (12 sp) y el barrido (6,5 sp) van en el layout.
     static final float TYPE_OPTION_SP = 12f;     // valores de Calidad y versiones en línea
     static final float TYPE_ACTION_SP = 11f;     // «Ocultar en esta TV» y «Papelera»
@@ -222,8 +241,14 @@ abstract class MainSelector extends MainGuide {
         return label;
     }
 
-    /** Una opción de texto en línea: título (con su detalle tenue); en uso, en cian. */
-    View minimalOption(CharSequence title, boolean inUse, boolean off, boolean danger, float titleSp) {
+    /**
+     * Una opción de texto en línea: título (con su detalle tenue); en uso, en cian. Una acción
+     * ({@code action}) con foco va amarilla en Medium (paso 3): su ancho se reserva ya en
+     * Medium para que el cambio de grosor no mueva a la vecina. Sin línea de foco ni agrandado:
+     * el modelo repinta todo al cambiar el foco ({@link #refreshSelectorVisuals}).
+     */
+    View minimalOption(CharSequence title, boolean inUse, boolean off, boolean danger,
+                       float titleSp, boolean action) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setFocusable(true);
@@ -234,28 +259,33 @@ abstract class MainSelector extends MainGuide {
         TextView titleView = new TextView(this);
         titleView.setText(title);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, titleSp);
+        titleView.setTypeface(AppFonts.regular(this));
         titleView.setIncludeFontPadding(false);
         titleView.setSingleLine(true);
         int restColor = danger ? 0xFFFF9A9A : inUse ? SELECTOR_IN_USE : 0x9EFFFFFF;
         titleView.setTextColor(restColor);
         titleView.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
-        titleLine.addView(titleView);
-        // WRAP_CONTENT: con MATCH_PARENT la línea de foco tomaba el ancho del contenedor.
+        int titleWidth = action
+                ? measureTextPx(titleView, AppFonts.medium(this), title)
+                : LinearLayout.LayoutParams.WRAP_CONTENT;
+        titleLine.addView(titleView, new LinearLayout.LayoutParams(
+                titleWidth > 0 ? titleWidth : LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         box.addView(titleLine, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        View underline = minimalUnderline();
-        box.addView(underline, minimalUnderlineParams());
         if (off) box.setAlpha(0.4f);
-        box.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
-            titleView.setTextColor(focused ? (danger ? 0xFFFFB4B4 : 0xFFFFFFFF) : restColor);
-            titleView.setTypeface(null, focused
-                    ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-            // Animaciones B: la línea viaja desde la opción anterior y la opción (texto y línea
-            // juntos) crece.
-            Motion.focusLine(underline, focused);
-            Motion.focusScale(box, focused, Motion.FOCUS_SCALE);
-        });
+        box.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) ->
+                refreshSelectorVisuals());
         return box;
+    }
+
+    /** Ancho (px) de un texto con otro grosor, sin dibujarlo: reserva el ancho del foco. */
+    int measureTextPx(TextView view, android.graphics.Typeface typeface, CharSequence text) {
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        paint.setTypeface(typeface);
+        paint.setTextSize(view.getTextSize());
+        paint.setLetterSpacing(view.getLetterSpacing());
+        return (int) Math.ceil(paint.measureText(text == null ? "" : text.toString()));
     }
 
     /**
@@ -273,6 +303,7 @@ abstract class MainSelector extends MainGuide {
         TextView titleView = new TextView(this);
         titleView.setText(title);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_OPTION_SP);
+        titleView.setTypeface(AppFonts.regular(this));
         titleView.setIncludeFontPadding(false);
         titleView.setSingleLine(true);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
@@ -281,8 +312,13 @@ abstract class MainSelector extends MainGuide {
         int restSubColor = inUse ? 0xCC00B8D9 : 0x6BFFFFFF;
         titleView.setTextColor(restColor);
         titleView.setShadowLayer(dp(3), 0, dp(1), 0x73000000);
+        // Con foco el valor va en SemiBold (paso 3): el ancho se reserva ya en SemiBold para
+        // que el cambio de grosor no mueva a las vecinas ni las líneas base.
+        int reservedWidth = measureTextPx(titleView, AppFonts.semiBold(this), title);
+        if (width > 0) reservedWidth = Math.min(reservedWidth, Math.max(1, width - dp(9)));
         text.addView(titleView, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                reservedWidth > 0 ? reservedWidth : LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
         TextView subtitleView = new TextView(this);
         subtitleView.setText(subtitle == null ? "" : subtitle);
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_DETAIL_SP);
@@ -300,19 +336,11 @@ abstract class MainSelector extends MainGuide {
         // + este margen + subida del subtítulo (6 dp).
         subParams.topMargin = dp(4);
         text.addView(subtitleView, subParams);
-        View underline = minimalUnderline();
-        text.addView(underline, minimalUnderlineParams());
         box.addView(text, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         if (off) box.setAlpha(0.4f);
-        box.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
-            titleView.setTextColor(focused ? 0xFFFFFFFF : restColor);
-            titleView.setTypeface(null, focused
-                    ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
-            subtitleView.setTextColor(focused ? 0xA6FFFFFF : restSubColor);
-            Motion.focusLine(underline, focused);
-            Motion.focusScale(text, focused, Motion.FOCUS_SCALE);
-        });
+        box.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) ->
+                refreshSelectorVisuals());
         return box;
     }
 
@@ -332,6 +360,8 @@ abstract class MainSelector extends MainGuide {
     static final float PULSE_MARK_DESCENT_DP = 1.5f;
     static final int PULSE_COLOR_REST = 0x42FFFFFF;       // blanco 26 %
     static final int PULSE_COLOR_NONE = 0x24FFFFFF;       // blanco 14 % (sin señal / probando)
+    static final int PULSE_COLOR_IN_USE_OTHER = 0xB3FFFFFF; // blanco 70 % (en uso, foco en otro bloque)
+    static final int SELECTOR_FOCUS_YELLOW = 0xFFFFD54A;  // bloque actual / acción con foco (paso 3)
 
     /** Calidad diaria (backups.json) de cada señal directa, por su variantId. */
     final Map<String, PublishedDirectBackups.Quality> pulseQuality = new HashMap<>();
@@ -381,7 +411,7 @@ abstract class MainSelector extends MainGuide {
             for (SelectorPulseModel.PulseBar item : pulseBars) {
                 if (!item.variant.equals(pulsePlayingVariant)) continue;
                 item.quality = pulseQualityOf(item.variant);
-                if (item.focused) showFocusedBarHero(item);
+                if (isVisuallyFocusedBar(item)) showFocusedBarHero(item);
             }
             refreshPulseBars();
             mainHandler.postDelayed(this, 1_000L);
@@ -480,18 +510,30 @@ abstract class MainSelector extends MainGuide {
     }
 
     /**
-     * Alto, ancho, color y marca de una columna de barras finas. Con foco, blanco 100 %; en
-     * uso, cian; el resto, blanco 26 %. Sin señal (y «Probando…» en TvVoo), blanco 14 % aunque
-     * tenga el foco, como en el mockup. La marca va del color de su barra y nunca ensancha la
-     * caja de 9 dp: si las marcas de la en uso y del foco se pisarían, va solo la del foco
+     * Alto, ancho, color y marca de una columna de barras finas. Paso 3: con foco visual
+     * (dentro de su bloque), blanco 100 % —también sin señal o en prueba, que sin foco siguen
+     * al 14 %—; en uso, cian solo si el foco está entre bloques o dentro de esta columna, y
+     * blanco 70 % si el foco está dentro de otro bloque (`inuse_cyan` del mockup); el resto,
+     * blanco 26 %. La marca va del color de su barra y nunca ensancha la caja de 9 dp: si las
+     * marcas de la en uso y del foco se pisarían, va solo la del foco
      * (`SelectorPulseModel.pulseMarkVisible`).
      */
     void refreshPulseColumn(List<SelectorPulseModel.PulseBar> items) {
+        SelectorBlocks.Block columnBlock = !items.isEmpty() && items.get(0).tvvoo
+                ? SelectorBlocks.Block.TVVOO : SelectorBlocks.Block.SIGNALS;
+        boolean focusedHere = selectorBlocks != null
+                && selectorBlocks.mode() == SelectorBlocks.Mode.INSIDE
+                && selectorBlocks.isCurrent(columnBlock);
+        String focusedId = focusedHere ? selectorBlocks.focusedItem() : null;
+        boolean inUseCyan = selectorBlocks == null
+                || selectorBlocks.mode() == SelectorBlocks.Mode.BETWEEN
+                || selectorBlocks.isCurrent(columnBlock);
         int focusedPosition = -1;
         int inUsePosition = -1;
         int maxKbps = 1;
         for (SelectorPulseModel.PulseBar item : items) {
-            if (item.focused) focusedPosition = item.position;
+            if (focusedId != null && focusedId.equals(item.variant)) focusedPosition = item.position;
+            else if (selectorBlocks == null && item.focused) focusedPosition = item.position;
             if (item.inUse) inUsePosition = item.position;
             if (!item.tvvoo && item.quality != null && item.quality.ok) {
                 maxKbps = Math.max(maxKbps, item.quality.kbps);
@@ -534,9 +576,12 @@ abstract class MainSelector extends MainGuide {
                     widthDp = SelectorPulseModel.PULSE_BAR_WIDTH_DP;
                 }
             }
-            color = dimNone ? PULSE_COLOR_NONE
-                    : item.focused ? 0xFFFFFFFF
-                    : item.inUse ? SELECTOR_IN_USE : PULSE_COLOR_REST;
+            boolean visuallyFocused = focusedId != null && focusedId.equals(item.variant)
+                    || selectorBlocks == null && item.focused;
+            color = visuallyFocused ? 0xFFFFFFFF
+                    : dimNone ? PULSE_COLOR_NONE
+                    : item.inUse ? (inUseCyan ? SELECTOR_IN_USE : PULSE_COLOR_IN_USE_OTHER)
+                    : PULSE_COLOR_REST;
             ViewGroup.LayoutParams params = item.bar.getLayoutParams();
             int width = dp(widthDp);
             if (params != null && (params.width != width || params.height != height)) {
@@ -572,13 +617,18 @@ abstract class MainSelector extends MainGuide {
                 + PULSE_BASE_TO_MARK_DP + PULSE_MARK_DESCENT_DP);
     }
 
-    /** Ancho total del contenido de barras: 4 dp para que la primera marca no se corte. */
+    /** Ancho total del contenido de barras, sin relleno a la izquierda (paso 3). */
     int pulseContentWidth(int bars) {
         if (bars <= 0) return dp(6);
-        return dp(4) + bars * dp(SelectorPulseModel.PULSE_PITCH_DP) + dp(2);
+        return bars * dp(SelectorPulseModel.PULSE_PITCH_DP) + dp(2);
     }
 
-    /** Fila de barras con base común; las marcas pueden salir de su caja sin correr a nadie. */
+    /**
+     * Fila de barras con base común; las marcas pueden salir de su caja sin correr a nadie.
+     * Sin relleno a la izquierda: la primera barra empieza exactamente en el borde izquierdo
+     * de su encabezado, y su marca puede salir hacia la izquierda sin cortarse (nadie recorta
+     * a los hijos en esta cadena).
+     */
     LinearLayout newPulseRow() {
         LinearLayout row = new LinearLayout(this);
         row.setBaselineAligned(false);
@@ -586,7 +636,7 @@ abstract class MainSelector extends MainGuide {
         row.setGravity(Gravity.BOTTOM);
         row.setClipChildren(false);
         row.setClipToPadding(false);
-        row.setPaddingRelative(dp(4), 0, dp(2), 0);
+        row.setPaddingRelative(0, 0, dp(2), 0);
         return row;
     }
 
@@ -598,6 +648,7 @@ abstract class MainSelector extends MainGuide {
         scroller.setFillViewport(false);
         scroller.setFocusable(false);
         scroller.setClipToPadding(false);
+        scroller.setClipChildren(false);
         row.setClipChildren(false);
         scroller.addView(row, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -724,7 +775,17 @@ abstract class MainSelector extends MainGuide {
         return false;
     }
 
+    /** La barra lleva el foco visual (dentro de su bloque), no solo el foco de Android. */
+    boolean isVisuallyFocusedBar(SelectorPulseModel.PulseBar item) {
+        return item != null && selectorBlocks != null && selectorBlocks.isFocused(
+                item.tvvoo ? SelectorBlocks.Block.TVVOO : SelectorBlocks.Block.SIGNALS,
+                item.variant);
+    }
+
     void onPulseBarFocused(SelectorPulseModel.PulseBar item) {
+        // Entre bloques el foco de Android queda aparcado en una barra sin pintarla: el grande
+        // sigue mostrando lo que suena y no se pide ninguna medición.
+        if (!isVisuallyFocusedBar(item)) return;
         showFocusedBarHero(item);
         if (item.tvvoo) {
             focusedVersion = item.position;
@@ -740,6 +801,11 @@ abstract class MainSelector extends MainGuide {
             focusedVersion = -1;
             refreshVersionHeader();
         }
+        // Dentro de un bloque de barras, quien recibe el foco pinta el grande; no restaurar
+        // al soltar la anterior (parpadearía entre una barra y otra).
+        if (selectorBlocks != null && selectorBlocks.mode() == SelectorBlocks.Mode.INSIDE
+                && (selectorBlocks.isCurrent(SelectorBlocks.Block.SIGNALS)
+                || selectorBlocks.isCurrent(SelectorBlocks.Block.TVVOO))) return;
         if (!anyPulseBarFocused()) restorePlayingHero();
     }
 
@@ -814,7 +880,7 @@ abstract class MainSelector extends MainGuide {
                         if (!item.variant.equals(variant)) continue;
                         item.quality = pulseQualityOf(variant);
                         refreshPulseBars();
-                        if (item.focused) {
+                        if (isVisuallyFocusedBar(item)) {
                             showFocusedBarHero(item);
                             requestPulseMeasurement(item);
                         }
@@ -872,7 +938,7 @@ abstract class MainSelector extends MainGuide {
                     if (!bar.variant.equals(variant)) continue;
                     bar.quality = pulseQualityOf(variant);
                     refreshPulseBars();
-                    if (bar.focused) showFocusedBarHero(bar);
+                    if (isVisuallyFocusedBar(bar)) showFocusedBarHero(bar);
                 }
             });
         }));
@@ -988,7 +1054,7 @@ abstract class MainSelector extends MainGuide {
         box.addView(tag, tagParams);
         box.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
             item.focused = focused;
-            if (item.tvvoo) refreshTvvooBars(); else refreshPulseBars();
+            refreshSelectorVisuals();
             if (focused) onPulseBarFocused(item); else onPulseBarUnfocused(item);
         });
         return box;
@@ -1077,20 +1143,6 @@ abstract class MainSelector extends MainGuide {
         return text;
     }
 
-    View minimalUnderline() {
-        View underline = new View(this);
-        underline.setBackgroundColor(0xFFFFFFFF);
-        underline.setVisibility(View.INVISIBLE);
-        return underline;
-    }
-
-    LinearLayout.LayoutParams minimalUnderlineParams() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1.5f));
-        params.topMargin = dp(4);
-        return params;
-    }
-
     int dp(float value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
@@ -1119,8 +1171,12 @@ abstract class MainSelector extends MainGuide {
                 new android.graphics.drawable.Drawable[]{horizontal, vertical}));
     }
 
-    /** Foco, clic y línea lógica (para ▲ ▼ y ◀ ▶) de una opción del selector. */
-    void registerMinimalItem(View item, int group, Runnable click, int line) {
+    /**
+     * Foco, clic y metadatos de bloque de una opción del selector (paso 3): bloque, id estable
+     * (el {@code variantId} de la candidata o la clave de la calidad), si está en uso y tipo.
+     */
+    void registerMinimalItem(View item, SelectorBlocks.Block block, String itemId,
+                             boolean inUse, int kind, Runnable click) {
         final int viewIndex = sourceCandidateViews.size();
         final View.OnFocusChangeListener visual =
                 (View.OnFocusChangeListener) item.getTag(R.id.source_selector_options);
@@ -1129,14 +1185,14 @@ abstract class MainSelector extends MainGuide {
             if (focused) {
                 sourceCandidateFocusIndex = viewIndex;
                 sourceSelectorCloseFocused = false;
-                minimalFocusActions = group == MINIMAL_GROUP_ACTIONS;
             }
         });
         item.setOnClickListener(view -> click.run());
         sourceCandidateViews.add(item);
-        minimalItemGroup.add(group);
-        minimalItemLine.add(line);
-        minimalLineCount = Math.max(minimalLineCount, line + 1);
+        selectorItemBlocks.add(block);
+        selectorItemIds.add(itemId);
+        selectorItemInUse.add(inUse);
+        selectorItemKinds.add(kind);
     }
 
     int sourceSelectorPanelWidth() {
@@ -1170,7 +1226,8 @@ abstract class MainSelector extends MainGuide {
      */
     void minimalStage(String inlineLabel, String ladderHeader) {
         if (!AppStrings.isBlank(ladderHeader)) {
-            sourceSelectorOptions.addView(minimalSectionLabel(ladderHeader), screensLabelParams());
+            ladderLabelView = minimalSectionLabel(ladderHeader);
+            sourceSelectorOptions.addView(ladderLabelView, screensLabelParams());
         }
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -1197,19 +1254,23 @@ abstract class MainSelector extends MainGuide {
         sourceSelectorOptions.addView(top, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        // Arriba, no centrado: la línea de foco cuelga bajo cada opción y no debe cortarse.
+        // Arriba, no centrado. Sin recorte a los hijos: la marca de la primera barra puede
+        // salir hacia la izquierda (paso 3).
         stageBottom = new LinearLayout(this);
         stageBottom.setOrientation(LinearLayout.HORIZONTAL);
         stageBottom.setGravity(Gravity.TOP);
+        stageBottom.setClipChildren(false);
         stageInline = new LinearLayout(this);
         stageInline.setOrientation(LinearLayout.HORIZONTAL);
         stageInline.setGravity(Gravity.TOP);
+        stageInline.setClipChildren(false);
         if (!AppStrings.isBlank(inlineLabel)) {
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             labelParams.setMarginEnd(dp(17));
             labelParams.topMargin = dp(2.5f);
-            stageInline.addView(minimalSectionLabel(inlineLabel), labelParams);
+            inlineLabelView = minimalSectionLabel(inlineLabel);
+            stageInline.addView(inlineLabelView, labelParams);
         }
         stageBottom.addView(stageInline, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -1238,21 +1299,6 @@ abstract class MainSelector extends MainGuide {
     }
 
     /**
-     * Con el foco en las acciones, los repintados lo mantienen allí.
-     */
-    boolean minimalFocusActions;
-    /**
-     * Al abrir, el foco empieza en la señal (0.6.58, pedido del usuario: «el foco al principio esté
-     * en la calidad de señal»; antes, en las acciones) y sigue allí hasta que se aprieta una flecha.
-     */
-    boolean minimalFocusOpening;
-
-    /** Primera acción («Cambio automático» u «Ocultar en esta TV»), o -1 si no hay. */
-    int firstMinimalAction() {
-        return minimalFocusActions ? minimalItemGroup.indexOf(MINIMAL_GROUP_ACTIONS) : -1;
-    }
-
-    /**
      * Respaldo directo que el usuario eligió a mano y que está sonando, o null. Si la falla lo
      * pasó sola a respaldo, la preferencia de fuente no calza y el botón no aparece.
      */
@@ -1269,33 +1315,16 @@ abstract class MainSelector extends MainGuide {
         return TvVooBackup.directResolutionChannel(channel, directBackupIndex);
     }
 
-    /** Mantiene el color de la opción al perder el foco (atención en cian). */
-    void tintMinimalOption(View option, int color) {
-        LinearLayout box = (LinearLayout) option;
-        LinearLayout titleLine = (LinearLayout) box.getChildAt(0);
-        TextView titleView = (TextView) titleLine.getChildAt(0);
-        View underline = box.getChildAt(1);
-        titleView.setTextColor(color);
-        option.setTag(R.id.source_selector_options, (View.OnFocusChangeListener) (view, focused) -> {
-            titleView.setTextColor(focused ? 0xFFFFFFFF : color);
-            titleView.setTypeface(null, focused ? android.graphics.Typeface.BOLD
-                    : android.graphics.Typeface.NORMAL);
-            Motion.focusLine(underline, focused);
-            Motion.focusScale(option, focused, Motion.FOCUS_SCALE);
-        });
-    }
-
-    /** «Promover a principal» y luego «Ocultar en esta TV · Papelera». */
+    /** «Promover a principal» y luego «Ocultar en esta TV · Papelera»: un bloque por acción. */
     void minimalActions(int line) {
         Channel channel = playbackChannel;
         if (channel == null || stageActions == null || stageRight == null) return;
         Channel manualBackup = manualDirectBackup(channel);
         if (manualBackup != null) {
             View promote = minimalOption(getString(R.string.source_selector_promote), false, false,
-                    false, TYPE_ACTION_SP);
-            tintMinimalOption(promote, 0xFF5FD4F4);
+                    false, TYPE_ACTION_SP, true);
             View trashBackup = minimalOption(getString(R.string.source_selector_trash_backup), false, false,
-                    true, TYPE_ACTION_SP);
+                    true, TYPE_ACTION_SP, true);
             LinearLayout promoteRow = new LinearLayout(this);
             promoteRow.setOrientation(LinearLayout.HORIZONTAL);
             promoteRow.setGravity(Gravity.END);
@@ -1313,24 +1342,30 @@ abstract class MainSelector extends MainGuide {
             stageRight.addView(promoteRow, 0, params);
             Runnable click = () -> confirmPromoteMain(channel, manualBackup);
             sourceActionRunnables.add(click);
-            registerMinimalItem(promote, MINIMAL_GROUP_ACTIONS, click, line);
+            registerMinimalItem(promote, SelectorBlocks.Block.PROMOTE,
+                    SelectorBlocks.Block.PROMOTE.name(), false, SELECTOR_ITEM_OPTION, click);
             Runnable trashClick = () -> confirmTrashBackup(channel, manualBackup);
             sourceActionRunnables.add(trashClick);
-            registerMinimalItem(trashBackup, MINIMAL_GROUP_ACTIONS, trashClick, line);
+            registerMinimalItem(trashBackup, SelectorBlocks.Block.TRASH_BACKUP,
+                    SelectorBlocks.Block.TRASH_BACKUP.name(), false, SELECTOR_ITEM_OPTION, trashClick);
         }
         List<View> items = new ArrayList<>();
         List<Runnable> clicks = new ArrayList<>();
-        items.add(minimalOption(getString(R.string.channel_hide_title), false, false, false, TYPE_ACTION_SP));
+        List<SelectorBlocks.Block> blocks = new ArrayList<>();
+        items.add(minimalOption(getString(R.string.channel_hide_title), false, false, false, TYPE_ACTION_SP, true));
         clicks.add(() -> hideChannelOnThisTv(channel));
-        items.add(minimalOption(getString(R.string.source_selector_trash_short), false, false, true, TYPE_ACTION_SP));
+        blocks.add(SelectorBlocks.Block.HIDE);
+        items.add(minimalOption(getString(R.string.source_selector_trash_short), false, false, true, TYPE_ACTION_SP, true));
         clicks.add(() -> confirmTrashChannel(channel));
+        blocks.add(SelectorBlocks.Block.TRASH);
         for (int index = 0; index < items.size(); index++) {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             if (index > 0) params.setMarginStart(dp(17));
             stageActions.addView(items.get(index), params);
             sourceActionRunnables.add(clicks.get(index));
-            registerMinimalItem(items.get(index), MINIMAL_GROUP_ACTIONS, clicks.get(index), line);
+            registerMinimalItem(items.get(index), blocks.get(index), blocks.get(index).name(),
+                    false, SELECTOR_ITEM_OPTION, clicks.get(index));
         }
     }
 
@@ -1581,6 +1616,12 @@ abstract class MainSelector extends MainGuide {
         int actionsLine = hasSources && hasQualities ? 2 : 1;
         String inUseSource = "";
         int sourcePosition = 0;
+        // Modo sin barras (paso 3): las opciones son un solo bloque, en el orden en que se
+        // ven —primero la fila de arriba (calidades), después la de abajo (versiones)—, y el
+        // pulso en línea es el bloque Señales.
+        List<String> ladderIds = new ArrayList<>();
+        List<String> inlineIds = new ArrayList<>();
+        if (pulse) inlineLabelBlock = SelectorBlocks.Block.SIGNALS;
         for (int index = 0; index < playbackOptions.size(); index++) {
             final int optionIndex = index;
             PlaybackOption option = playbackOptions.get(index);
@@ -1595,8 +1636,9 @@ abstract class MainSelector extends MainGuide {
                         dp(SelectorPulseModel.PULSE_PITCH_DP),
                         LinearLayout.LayoutParams.WRAP_CONTENT);
                 pulseRow.addView(view, barParams);
-                registerMinimalItem(view, MINIMAL_GROUP_OPTIONS, () -> selectPlaybackOption(optionIndex),
-                        hasQualities ? 1 : 0);
+                registerMinimalItem(view, SelectorBlocks.Block.SIGNALS,
+                        option.sourceCandidate.getVariantId(), option.selected,
+                        SELECTOR_ITEM_BAR, () -> selectPlaybackOption(optionIndex));
                 continue;
             }
             if (option.sourceCandidate != null) {
@@ -1609,17 +1651,25 @@ abstract class MainSelector extends MainGuide {
                 view = ladder
                         ? minimalSegment(shortName, subtitle, option.selected, !candidate.isAvailable(), segment)
                         : minimalOption(inlineTitle(shortName, subtitle), option.selected,
-                                !candidate.isAvailable(), false, TYPE_INLINE_SP);
+                                !candidate.isAvailable(), false, TYPE_INLINE_SP, false);
                 if (option.selected) inUseSource = shortName;
+                (ladder ? ladderIds : inlineIds).add(candidate.getVariantId());
+                stageAdd(view, ladder, segment);
+                registerMinimalItem(view, SelectorBlocks.Block.OPTIONS, candidate.getVariantId(),
+                        option.selected, ladder ? SELECTOR_ITEM_SEGMENT : SELECTOR_ITEM_OPTION,
+                        () -> selectPlaybackOption(optionIndex));
             } else {
                 ladder = true;
                 view = minimalSegment(SelectorLabels.qualityTitle(option),
                         option.automatic ? getString(R.string.source_selector_screens_auto_detail)
                                 : SelectorLabels.qualitySubtitle(option),
                         option.selected, false, segment);
+                ladderIds.add(qualityItemId(option));
+                stageAdd(view, ladder, segment);
+                registerMinimalItem(view, SelectorBlocks.Block.OPTIONS, qualityItemId(option),
+                        option.selected, SELECTOR_ITEM_SEGMENT,
+                        () -> selectPlaybackOption(optionIndex));
             }
-            stageAdd(view, ladder, segment);
-            registerMinimalItem(view, MINIMAL_GROUP_OPTIONS, () -> selectPlaybackOption(optionIndex), ladder ? 0 : 1);
         }
         if (pulse) {
             for (SelectorPulseModel.PulseBar item : pulseBars) item.scroller = inlinePulseScroller;
@@ -1648,37 +1698,39 @@ abstract class MainSelector extends MainGuide {
         minimalActions(actionsLine);
         attachStageTech();
         fitSourceSelectorList(sourceCandidateViews.size());
-        int focusIndex = 0;
-        for (int index = 0; index < playbackOptions.size(); index++) {
-            if (playbackOptions.get(index).selected && minimalItemLine.get(index) == 0) {
-                focusIndex = index;
-                break;
-            }
+        List<SelectorBlocks.BlockDef> defs = new ArrayList<>();
+        if (pulse) {
+            defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.SIGNALS,
+                    itemIdsOf(SelectorBlocks.Block.SIGNALS),
+                    inUseItemOf(SelectorBlocks.Block.SIGNALS)));
+        } else {
+            List<String> ids = new ArrayList<>(ladderIds);
+            ids.addAll(inlineIds);
+            defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.OPTIONS, ids,
+                    inUseItemOf(SelectorBlocks.Block.OPTIONS)));
         }
-        int action = firstMinimalAction();
-        if (!minimalFocusOpening && action >= 0) focusIndex = action;
-        if (!sourceCandidateViews.isEmpty()) {
-            sourceCandidateFocusIndex = Math.min(focusIndex, sourceCandidateViews.size() - 1);
-            sourceCandidateViews.get(sourceCandidateFocusIndex).requestFocus();
-        }
+        addActionDefs(defs);
+        installSelectorBlocks(defs);
+    }
+
+    /** Id estable de una calidad («Auto» o su alto), para restaurar el foco por id. */
+    String qualityItemId(PlaybackOption option) {
+        if (option.automatic) return "quality:auto";
+        if (option.quality != null) return "quality:" + option.quality.height;
+        return "quality:" + option.label;
     }
 
     // Pantallas (nombre histórico del modo con calidades + señales): las calidades van como
     // fila de texto (valor a 37 dp y subtítulo a 24, a 19 dp entre opciones; rediseño aprobado,
     // paso 1. Antes eran contornos anidados, 0.6.54). Señales y TvVoo van en barras finas
     // (paso 2). Cada grupo con su rótulo, a 44 dp entre columnas.
-    // ▲▼ recorre las calidades (y «Auto»); ◀▶ pasa de grupo, como hoy (paso 3).
-    boolean screensMode;
-    /** Índices (en sourceCandidateViews) de las calidades, de la más grande a «Auto». */
-    final List<Integer> screensQualities = new ArrayList<>();
-    /** Índices de las barras visibles de las otras señales, de izquierda a derecha. */
-    final List<Integer> screensSignals = new ArrayList<>();
+    // Paso 3: ◀ ▶ viaja y da la vuelta entre los bloques Calidad, Señales y TvVoo; OK entra
+    // y dentro de cada bloque ◀ ▶ recorre sus versiones en el orden en que se ven.
 
     void renderMinimalScreens(boolean pulse, int sourceCount) {
         ensurePulseChannel(playbackChannel == null ? ""
                 : PlaybackPreferences.channelIdentity(playbackChannel));
         minimalStage("", null);
-        screensMode = true;
         stageBottom.setVisibility(View.GONE);
         pulseBars.clear();
         tvvooBars.clear();
@@ -1719,7 +1771,7 @@ abstract class MainSelector extends MainGuide {
         }
 
         // Izquierda: «CALIDAD» y sus valores en fila («Auto» primero; en uso, en cian).
-        // De la más grande a la más chica queda el orden de ▲▼ (screensQualities).
+        // El orden visual (Auto, de menor a mayor) es el que recorre ◀ ▶ dentro del bloque.
         List<Integer> order = new ArrayList<>();
         int autoIndex = -1;
         for (int index = 0; index < playbackOptions.size(); index++) {
@@ -1734,8 +1786,8 @@ abstract class MainSelector extends MainGuide {
         if (calidadVisible) {
             LinearLayout calidadColumn = new LinearLayout(this);
             calidadColumn.setOrientation(LinearLayout.VERTICAL);
-            calidadColumn.addView(minimalSectionLabel(getString(R.string.source_selector_quality_title)),
-                    screensLabelParams());
+            calidadLabelView = minimalSectionLabel(getString(R.string.source_selector_quality_title));
+            calidadColumn.addView(calidadLabelView, screensLabelParams());
             calidadRow = new LinearLayout(this);
             calidadRow.setOrientation(LinearLayout.HORIZONTAL);
             calidadRow.setGravity(Gravity.BOTTOM);
@@ -1801,10 +1853,15 @@ abstract class MainSelector extends MainGuide {
         // Registro en el orden de playbackOptions (selectFocusedSource usa ese índice).
         int sourcePosition = 0;
         int versionPosition = 0;
+        String calidadInUseId = null;
         for (int index = 0; index < playbackOptions.size(); index++) {
             final int optionIndex = index;
             PlaybackOption option = playbackOptions.get(index);
             View view;
+            SelectorBlocks.Block itemBlock;
+            String itemId;
+            boolean itemInUse;
+            int itemKind;
             if (option.sourceCandidate != null && providerMode && !SelectorPulseModel.isDirectSignal(option.sourceCandidate)) {
                 ResolvedPlaybackCandidate candidate = option.sourceCandidate;
                 view = tvvooBar(versionPosition++, candidate, option.selected,
@@ -1812,7 +1869,10 @@ abstract class MainSelector extends MainGuide {
                 tvvooRow.addView(view, new LinearLayout.LayoutParams(
                         dp(SelectorPulseModel.PULSE_PITCH_DP),
                         LinearLayout.LayoutParams.WRAP_CONTENT));
-                screensVersions.add(sourceCandidateViews.size());
+                itemBlock = SelectorBlocks.Block.TVVOO;
+                itemId = candidate.getVariantId();
+                itemInUse = option.selected;
+                itemKind = SELECTOR_ITEM_BAR;
             } else if (option.sourceCandidate != null) {
                 final int barPosition = sourcePosition++;
                 view = pulseBar(barPosition, option.sourceCandidate.getVariantId(), option.selected);
@@ -1820,7 +1880,10 @@ abstract class MainSelector extends MainGuide {
                         dp(SelectorPulseModel.PULSE_PITCH_DP),
                         LinearLayout.LayoutParams.WRAP_CONTENT);
                 pulseRow.addView(view, barParams);
-                screensSignals.add(sourceCandidateViews.size());
+                itemBlock = SelectorBlocks.Block.SIGNALS;
+                itemId = option.sourceCandidate.getVariantId();
+                itemInUse = option.selected;
+                itemKind = SELECTOR_ITEM_BAR;
             } else {
                 boolean inUse = option.automatic ? automatic && inUseQuality < 0 : index == inUseQuality;
                 view = minimalSegment(screenTitle(option),
@@ -1828,11 +1891,19 @@ abstract class MainSelector extends MainGuide {
                                 : SelectorLabels.qualitySubtitle(option),
                         inUse, false, stageSegmentWidth(Math.max(1, order.size() + 1)));
                 views.put(index, view);
+                itemBlock = SelectorBlocks.Block.QUALITY;
+                itemId = qualityItemId(option);
+                itemInUse = inUse;
+                itemKind = SELECTOR_ITEM_SEGMENT;
+                if (inUse) calidadInUseId = itemId;
             }
-            registerMinimalItem(view, MINIMAL_GROUP_OPTIONS, () -> selectPlaybackOption(optionIndex), 0);
+            registerMinimalItem(view, itemBlock, itemId, itemInUse, itemKind,
+                    () -> selectPlaybackOption(optionIndex));
         }
+        List<String> calidadIds = new ArrayList<>();
         if (calidadVisible) {
-            // «Auto» primero y las calidades de menor a mayor, a 19 dp entre opciones.
+            // «Auto» primero y las calidades de menor a mayor, a 19 dp entre opciones: ese es
+            // el orden visual que recorre ◀ ▶ dentro del bloque Calidad.
             List<Integer> display = new ArrayList<>();
             if (autoIndex >= 0) display.add(autoIndex);
             for (int position = order.size() - 1; position >= 0; position--) display.add(order.get(position));
@@ -1843,10 +1914,9 @@ abstract class MainSelector extends MainGuide {
                 if (!first) params.setMarginStart(dp(19));
                 first = false;
                 calidadRow.addView(views.get(index), params);
+                calidadIds.add(qualityItemId(playbackOptions.get(index)));
             }
         }
-        screensQualities.addAll(order);
-        if (autoIndex >= 0) screensQualities.add(autoIndex);
         if (bars) {
             for (SelectorPulseModel.PulseBar item : pulseBars) item.scroller = signalsScroller;
             refreshPulseBars();
@@ -1871,13 +1941,23 @@ abstract class MainSelector extends MainGuide {
         fitSourceSelectorList(sourceCandidateViews.size());
         focusedVersion = -1;
         refreshVersionHeader();
-        int focusIndex = minimalFocusOpening ? screensOpeningFocus() : firstMinimalAction();
-        if (focusIndex < 0) focusIndex = screensFocusedQuality();
-        if (focusIndex < 0) focusIndex = minimalItemGroup.indexOf(MINIMAL_GROUP_ACTIONS);
-        if (focusIndex >= 0 && focusIndex < sourceCandidateViews.size()) {
-            sourceCandidateFocusIndex = focusIndex;
-            sourceCandidateViews.get(focusIndex).requestFocus();
+        List<SelectorBlocks.BlockDef> defs = new ArrayList<>();
+        if (calidadVisible) {
+            defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.QUALITY,
+                    calidadIds, calidadInUseId));
         }
+        if (bars) {
+            defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.SIGNALS,
+                    itemIdsOf(SelectorBlocks.Block.SIGNALS),
+                    inUseItemOf(SelectorBlocks.Block.SIGNALS)));
+        }
+        if (providerMode && versionCount > 0) {
+            defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.TVVOO,
+                    itemIdsOf(SelectorBlocks.Block.TVVOO),
+                    inUseItemOf(SelectorBlocks.Block.TVVOO)));
+        }
+        addActionDefs(defs);
+        installSelectorBlocks(defs);
         if (stageLadder != null) stageLadder.post(this::fitPulseColumns);
     }
 
@@ -1890,8 +1970,6 @@ abstract class MainSelector extends MainGuide {
     boolean providerMode;
     /** Mientras TvVoo responde, sus barras dicen «Probando…» en el grande al enfocarlas. */
     boolean providerPending;
-    /** Índices (en sourceCandidateViews) de las barras de TvVoo, de izquierda a derecha. */
-    final List<Integer> screensVersions = new ArrayList<>();
     TextView versionHeader;
     int versionTotal;
     int focusedVersion = -1;
@@ -1899,7 +1977,6 @@ abstract class MainSelector extends MainGuide {
     /** Reinicia lo propio de proveedores y de las columnas de barras al armar de nuevo. */
     void resetProviderStage() {
         providerMode = false;
-        screensVersions.clear();
         tvvooBars.clear();
         signalsScroller = null;
         tvvooScroller = null;
@@ -1933,6 +2010,7 @@ abstract class MainSelector extends MainGuide {
             text = getString(R.string.source_selector_provider_tvvoo_count, versionTotal);
         }
         versionHeader.setText(text.toUpperCase(Locale.ROOT));
+        paintSectionLabel(versionHeader, SelectorBlocks.Block.TVVOO);
     }
 
     /**
@@ -1946,90 +2024,315 @@ abstract class MainSelector extends MainGuide {
         return params;
     }
 
+    // ------------------------------------------------------------------------------------
+    // Paso 3: movimiento por bloques (`SelectorBlocks`). ◀ ▶ viaja entre bloques y da la
+    // vuelta en los extremos; OK entra (o ejecuta una acción); Atrás sale del bloque y otro
+    // Atrás cierra; ▲ ▼ rebota. El foco de Android queda aparcado en la vista representante
+    // del bloque (entre bloques) o en la versión con foco (dentro), pero lo que se pinta lo
+    // manda el modelo: entre bloques ninguna versión lleva foco visual.
+
+    /** Ids registrados de un bloque, en el orden de registro (el visual para las barras). */
+    List<String> itemIdsOf(SelectorBlocks.Block block) {
+        List<String> ids = new ArrayList<>();
+        for (int index = 0; index < selectorItemBlocks.size(); index++) {
+            if (selectorItemBlocks.get(index) == block) ids.add(selectorItemIds.get(index));
+        }
+        return ids;
+    }
+
+    /** Id en uso de un bloque («lo que suena»), o null. */
+    String inUseItemOf(SelectorBlocks.Block block) {
+        for (int index = 0; index < selectorItemBlocks.size(); index++) {
+            if (selectorItemBlocks.get(index) == block && selectorItemInUse.get(index)) {
+                return selectorItemIds.get(index);
+            }
+        }
+        return null;
+    }
+
+    /** Agrega un bloque por cada acción registrada, en orden de izquierda a derecha. */
+    void addActionDefs(List<SelectorBlocks.BlockDef> defs) {
+        SelectorBlocks.Block[] actions = {
+                SelectorBlocks.Block.PROMOTE, SelectorBlocks.Block.TRASH_BACKUP,
+                SelectorBlocks.Block.HIDE, SelectorBlocks.Block.TRASH};
+        for (SelectorBlocks.Block action : actions) {
+            if (!itemIdsOf(action).isEmpty()) defs.add(SelectorBlocks.BlockDef.action(action));
+        }
+    }
+
+    /** Bloque que tiene lo que está sonando (TvVoo o Señales), o null si no se sabe. */
+    SelectorBlocks.Block playingSelectorBlock() {
+        SelectorBlocks.Block[] preference = {
+                SelectorBlocks.Block.TVVOO, SelectorBlocks.Block.SIGNALS,
+                SelectorBlocks.Block.OPTIONS, SelectorBlocks.Block.QUALITY};
+        for (SelectorBlocks.Block block : preference) {
+            for (int index = 0; index < selectorItemBlocks.size(); index++) {
+                if (selectorItemBlocks.get(index) == block && selectorItemInUse.get(index)) {
+                    return block;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Instala los bloques del render (restaurando el foco por id) y enfoca su representante. */
+    void installSelectorBlocks(List<SelectorBlocks.BlockDef> defs) {
+        SelectorBlocks.Snapshot restore = selectorBlocksRestore;
+        selectorBlocksRestore = null;
+        SelectorBlocks model = new SelectorBlocks(defs, playingSelectorBlock());
+        if (restore != null && !selectorBlocksOpening) model.restoreFrom(restore);
+        selectorBlocks = model;
+        selectorBlocksOpening = false;
+        refreshSelectorVisuals();
+        focusBlockRepresentative();
+    }
+
+    /** Vista de un bloque (por id si se da; si no, la primera del bloque), o -1. */
+    int viewIndexOf(SelectorBlocks.Block block, String itemId) {
+        if (itemId != null) {
+            for (int index = 0; index < selectorItemBlocks.size(); index++) {
+                if (selectorItemBlocks.get(index) == block
+                        && itemId.equals(selectorItemIds.get(index))) return index;
+            }
+        }
+        for (int index = 0; index < selectorItemBlocks.size(); index++) {
+            if (selectorItemBlocks.get(index) == block) return index;
+        }
+        return -1;
+    }
+
+    /** Dónde queda el foco de Android: la versión con foco, o entre bloques lo que suena. */
+    int representativeViewIndex() {
+        if (selectorBlocks == null) return -1;
+        SelectorBlocks.Block current = selectorBlocks.currentBlock();
+        if (current == null) return -1;
+        if (selectorBlocks.mode() == SelectorBlocks.Mode.INSIDE) {
+            return viewIndexOf(current, selectorBlocks.focusedItem());
+        }
+        SelectorBlocks.BlockDef def = selectorBlocks.currentDef();
+        if (def != null && def.inUseItem != null) {
+            int index = viewIndexOf(current, def.inUseItem);
+            if (index >= 0) return index;
+        }
+        return viewIndexOf(current, null);
+    }
+
+    void focusBlockRepresentative() {
+        int index = representativeViewIndex();
+        if (index >= 0 && index < sourceCandidateViews.size()) {
+            sourceCandidateFocusIndex = index;
+            sourceSelectorCloseFocused = false;
+            sourceCandidateViews.get(index).requestFocus();
+        }
+        refreshSelectorVisuals();
+    }
+
+    /** ◀ ▶: entre bloques da la vuelta; dentro recorre las versiones y rebota en los extremos. */
+    void moveSelectorBlocks(int delta) {
+        if (selectorBlocks == null || selectorBlocks.currentBlock() == null) return;
+        SelectorBlocks.Result result = delta < 0 ? selectorBlocks.left() : selectorBlocks.right();
+        if (result == SelectorBlocks.Result.BUMP) {
+            bumpCurrentView(delta, 0);
+            return;
+        }
+        focusBlockRepresentative();
+    }
+
+    /** ▲ ▼: rebota y no cambia nada. */
+    void bumpSelectorVertical(int delta) {
+        if (selectorBlocks != null) {
+            if (delta < 0) selectorBlocks.up(); else selectorBlocks.down();
+        }
+        bumpCurrentView(0, delta);
+    }
+
+    void bumpCurrentView(int dx, int dy) {
+        int index = sourceCandidateFocusIndex;
+        if (index < 0 || index >= sourceCandidateViews.size()) index = representativeViewIndex();
+        if (index < 0 || index >= sourceCandidateViews.size()) return;
+        Motion.bump(sourceCandidateViews.get(index), dx * dp(5f), dy * dp(4f));
+    }
+
+    /** OK: entra a un bloque de opciones, ejecuta una acción o aplica la versión con foco. */
+    void enterSelectorCurrent() {
+        if (selectorBlocks == null || selectorBlocks.currentBlock() == null) {
+            if (sourceSelectorCloseFocused) closePlaybackSourceSelector();
+            return;
+        }
+        switch (selectorBlocks.enter()) {
+            case EXECUTED:
+            case APPLIED:
+                selectFocusedSource();
+                break;
+            case ENTERED:
+                focusBlockRepresentative();
+                // Si la versión con foco ya tenía el foco de Android aparcado (es la que
+                // suena), no hay evento de foco nuevo: el grande se pinta igual.
+                SelectorBlocks.Block entered = selectorBlocks.currentBlock();
+                if (entered == SelectorBlocks.Block.SIGNALS
+                        || entered == SelectorBlocks.Block.TVVOO) {
+                    String focusedId = selectorBlocks.focusedItem();
+                    for (SelectorPulseModel.PulseBar bar : pulseBars) {
+                        if (bar.variant.equals(focusedId)) onPulseBarFocused(bar);
+                    }
+                    for (SelectorPulseModel.PulseBar bar : tvvooBars) {
+                        if (bar.variant.equals(focusedId)) onPulseBarFocused(bar);
+                    }
+                }
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Atrás: dentro de un bloque vuelve entre bloques; entre bloques cierra el selector. */
+    void handleSelectorBack() {
+        if (selectorBlocks == null || selectorBlocks.currentBlock() == null) {
+            closePlaybackSourceSelector();
+            return;
+        }
+        if (selectorBlocks.back() == SelectorBlocks.Result.CLOSE) {
+            closePlaybackSourceSelector();
+        } else {
+            restorePlayingHero();
+            focusBlockRepresentative();
+        }
+    }
+
+    /** Repinta encabezados, textos y barras desde el modelo (paso 3). */
+    void refreshSelectorVisuals() {
+        refreshSelectorHeaders();
+        refreshSelectorItems();
+        refreshPulseBars();
+        refreshTvvooBars();
+    }
+
+    void refreshSelectorHeaders() {
+        paintSectionLabel(calidadLabelView, SelectorBlocks.Block.QUALITY);
+        paintSectionLabel(signalsLabelView, SelectorBlocks.Block.SIGNALS);
+        paintSectionLabel(versionHeader, SelectorBlocks.Block.TVVOO);
+        paintSectionLabel(ladderLabelView, SelectorBlocks.Block.OPTIONS);
+        paintSectionLabel(inlineLabelView, inlineLabelBlock);
+    }
+
     /**
-     * Navegación de las pantallas: ▲▼ entre calidades (y «Auto»); ◀▶ dan la vuelta (0.6.58, pedido del
-     * usuario: desde la señal, «a la derecha me voy a la resolución» y «hacia la izquierda… hacia
-     * eliminación»): señales → calidades → acciones → señales. Devuelve false si no hay a dónde ir.
+     * Encabezado del bloque actual, entre bloques y dentro: amarillo `#FFD54A`, SemiBold, sin
+     * subrayado. Los demás, Medium al 42 %. El ancho se reserva siempre en SemiBold para que
+     * el cambio de grosor no corra a la columna vecina.
      */
-    boolean moveScreens(int dx, int dy) {
-        minimalFocusOpening = false;
-        int current = sourceCandidateFocusIndex;
-        if (current < 0 || current >= sourceCandidateViews.size()) return false;
-        List<Integer> actions = new ArrayList<>();
-        for (int index = 0; index < minimalItemGroup.size(); index++) {
-            if (minimalItemGroup.get(index) == MINIMAL_GROUP_ACTIONS) actions.add(index);
-        }
-        // Vuelta con ▶: señales → versiones TvVoo → calidades → acciones → señales (◀, al revés).
-        List<List<Integer>> groups = new ArrayList<>();
-        for (List<Integer> group : java.util.Arrays.asList(screensSignals, screensVersions, screensQualities, actions)) {
-            if (!group.isEmpty()) groups.add(group);
-        }
-        int groupIndex = -1;
-        for (int index = 0; index < groups.size() && groupIndex < 0; index++) {
-            if (groups.get(index).contains(current)) groupIndex = index;
-        }
-        if (groupIndex < 0) return false;
-        List<Integer> group = groups.get(groupIndex);
-        int position = group.indexOf(current);
-        boolean vertical = group == screensQualities || group == screensVersions;
-        int target = -1;
-        if (dy != 0) {
-            if (vertical) {
-                int next = position + dy;
-                if (next >= 0 && next < group.size()) target = group.get(next);
-            } else if (group == actions && dy < 0) {
-                target = screensFocusedQuality();
-            }
-        } else if (dx != 0) {
-            if (!vertical) {
-                int next = position + dx;
-                if (next >= 0 && next < group.size()) target = group.get(next);
-            }
-            if (target < 0 && groups.size() > 1) {
-                List<Integer> other = groups.get((groupIndex + dx + groups.size()) % groups.size());
-                target = screensEntry(other, dx, actions);
+    void paintSectionLabel(TextView label, SelectorBlocks.Block block) {
+        if (label == null || block == null) return;
+        boolean current = selectorBlocks != null && selectorBlocks.isCurrent(block);
+        label.setTextColor(current ? SELECTOR_FOCUS_YELLOW : 0x6BFFFFFF);
+        label.setTypeface(current ? AppFonts.semiBold(this) : AppFonts.medium(this));
+        ViewGroup.LayoutParams params = label.getLayoutParams();
+        if (params != null) {
+            int width = measureTextPx(label, AppFonts.semiBold(this), label.getText());
+            if (width > 0 && params.width != width) {
+                params.width = width;
+                label.setLayoutParams(params);
             }
         }
-        if (target < 0 || target >= sourceCandidateViews.size()) {
-            // Animaciones B: no hay más hacia allá; la opción rebota hacia ese lado.
-            if (!minimalFocusOpening) Motion.bump(sourceCandidateViews.get(current), dx * dp(5f), dy * dp(4f));
-            return false;
-        }
-        sourceCandidateViews.get(target).requestFocus();
-        return true;
     }
 
-    /** Dónde entra el foco al llegar a un grupo: lo elegido, o el borde por el que se llega. */
-    int screensEntry(List<Integer> group, int dx, List<Integer> actions) {
-        if (group == screensQualities) return screensFocusedQuality();
-        if (group == screensVersions) {
-            for (int index : screensVersions) {
-                if (playbackOptions.get(index).selected) return index;
+    /**
+     * Textos según el modelo (paso 3): la versión con foco va en blanco 100 % (en Calidad, el
+     * valor en SemiBold y su subtítulo al 80 %); lo que suena va en cian solo en el bloque
+     * actual —entre bloques, en todos— y en los otros pasa a blanco (Calidad: valor al 88 % y
+     * subtítulo al 60 %); las acciones con foco van amarillas en Medium, sin subrayado.
+     */
+    void refreshSelectorItems() {
+        if (selectorBlocks == null) return;
+        boolean inside = selectorBlocks.mode() == SelectorBlocks.Mode.INSIDE;
+        SelectorBlocks.Block current = selectorBlocks.currentBlock();
+        for (int index = 0; index < sourceCandidateViews.size(); index++) {
+            View item = sourceCandidateViews.get(index);
+            SelectorBlocks.Block block = selectorItemBlocks.get(index);
+            boolean inUse = selectorItemInUse.get(index);
+            int kind = selectorItemKinds.get(index);
+            boolean focused = selectorBlocks.isFocused(block, selectorItemIds.get(index));
+            boolean inUseCyan = inUse && (!inside || block == current);
+            if (kind == SELECTOR_ITEM_SEGMENT) {
+                TextView title = segmentTitleView(item);
+                TextView subtitle = segmentSubtitleView(item);
+                if (title == null) continue;
+                if (focused) {
+                    title.setTextColor(0xFFFFFFFF);
+                    title.setTypeface(AppFonts.semiBold(this));
+                    if (subtitle != null) subtitle.setTextColor(0xCCFFFFFF);
+                } else {
+                    title.setTypeface(AppFonts.regular(this));
+                    if (inUse) {
+                        title.setTextColor(inUseCyan ? SELECTOR_IN_USE : 0xE0FFFFFF);
+                        if (subtitle != null) {
+                            subtitle.setTextColor(inUseCyan ? 0xCC00B8D9 : 0x99FFFFFF);
+                        }
+                    } else {
+                        title.setTextColor(0x9EFFFFFF);
+                        if (subtitle != null) subtitle.setTextColor(0x6BFFFFFF);
+                    }
+                }
+            } else if (kind == SELECTOR_ITEM_OPTION) {
+                TextView title = optionTitleView(item);
+                if (title == null) continue;
+                if (isSelectorAction(block)) {
+                    if (!inside && block == current) {
+                        title.setTextColor(SELECTOR_FOCUS_YELLOW);
+                        title.setTypeface(AppFonts.medium(this));
+                    } else {
+                        title.setTextColor(selectorActionRestColor(block));
+                        title.setTypeface(AppFonts.regular(this));
+                    }
+                } else if (focused) {
+                    title.setTextColor(0xFFFFFFFF);
+                    title.setTypeface(AppFonts.regular(this));
+                } else if (inUse) {
+                    title.setTextColor(inUseCyan ? SELECTOR_IN_USE : 0xB3FFFFFF);
+                    title.setTypeface(AppFonts.regular(this));
+                } else {
+                    title.setTextColor(0x9EFFFFFF);
+                    title.setTypeface(AppFonts.regular(this));
+                }
             }
-            return screensVersions.get(0);
         }
-        return dx > 0 ? group.get(0) : group.get(group.size() - 1);
     }
 
-    /** Foco al abrir: lo que suena (versión o señal), la primera señal o, sin señales, la calidad. */
-    int screensOpeningFocus() {
-        for (int index : screensVersions) {
-            if (playbackOptions.get(index).selected) return index;
-        }
-        for (int index : screensSignals) {
-            if (playbackOptions.get(index).selected) return index;
-        }
-        if (!screensSignals.isEmpty()) return screensSignals.get(0);
-        if (!screensVersions.isEmpty()) return screensVersions.get(0);
-        return screensFocusedQuality();
+    static boolean isSelectorAction(SelectorBlocks.Block block) {
+        return block == SelectorBlocks.Block.PROMOTE
+                || block == SelectorBlocks.Block.TRASH_BACKUP
+                || block == SelectorBlocks.Block.HIDE
+                || block == SelectorBlocks.Block.TRASH;
     }
 
-    /** Calidad a la que se vuelve desde otro grupo: la elegida («Auto» o una fija), o la primera. */
-    int screensFocusedQuality() {
-        for (int index : screensQualities) {
-            if (playbackOptions.get(index).selected) return index;
-        }
-        return screensQualities.isEmpty() ? -1 : screensQualities.get(0);
+    static int selectorActionRestColor(SelectorBlocks.Block block) {
+        if (block == SelectorBlocks.Block.PROMOTE) return 0xFF5FD4F4;
+        if (block == SelectorBlocks.Block.HIDE) return 0x9EFFFFFF;
+        return 0xFFFF9A9A;
+    }
+
+    TextView segmentTitleView(View item) {
+        ViewGroup text = segmentTextView(item);
+        return text != null && text.getChildCount() > 0
+                && text.getChildAt(0) instanceof TextView ? (TextView) text.getChildAt(0) : null;
+    }
+
+    TextView segmentSubtitleView(View item) {
+        ViewGroup text = segmentTextView(item);
+        return text != null && text.getChildCount() > 1
+                && text.getChildAt(1) instanceof TextView ? (TextView) text.getChildAt(1) : null;
+    }
+
+    ViewGroup segmentTextView(View item) {
+        if (!(item instanceof ViewGroup)) return null;
+        ViewGroup box = (ViewGroup) item;
+        return box.getChildCount() > 0 && box.getChildAt(0) instanceof ViewGroup
+                ? (ViewGroup) box.getChildAt(0) : null;
+    }
+
+    TextView optionTitleView(View item) {
+        ViewGroup line = segmentTextView(item);
+        return line != null && line.getChildCount() > 0
+                && line.getChildAt(0) instanceof TextView ? (TextView) line.getChildAt(0) : null;
     }
 
     /** Mientras consulta: los tramos que tendrá (versiones conocidas o «Señal X») y las acciones. */
@@ -2049,84 +2352,18 @@ abstract class MainSelector extends MainGuide {
             View view = minimalSegment(names.get(index), getString(R.string.source_selector_testing_short),
                     false, false, segment);
             stageAdd(view, true, segment);
-            registerMinimalItem(view, MINIMAL_GROUP_OPTIONS, () -> { }, 0);
+            registerMinimalItem(view, SelectorBlocks.Block.OPTIONS, names.get(index), false,
+                    SELECTOR_ITEM_SEGMENT, () -> { });
         }
         stageBottom.setVisibility(View.GONE);
         minimalActions(1);
         fitSourceSelectorList(sourceCandidateViews.size());
-        sourceCandidateFocusIndex = minimalFocusOpening ? 0 : Math.max(0, firstMinimalAction());
-        if (!sourceCandidateViews.isEmpty()) sourceCandidateViews.get(sourceCandidateFocusIndex).requestFocus();
-    }
-
-    /** ◀ ▶ dentro de la misma línea (escala, señal o acciones); false si no hay a dónde ir. */
-    boolean moveMinimalHorizontal(int delta) {
-        if (screensMode) return moveScreens(delta, 0);
-        minimalFocusOpening = false;
-        int current = sourceCandidateFocusIndex;
-        if (current < 0 || current >= sourceCandidateViews.size()) return false;
-        int line = minimalItemLine.get(current);
-        // La señal se registra entre las calidades (orden de playbackOptions): se busca la
-        // siguiente opción de la misma línea, no la vecina en la lista.
-        for (int target = current + delta; target >= 0 && target < sourceCandidateViews.size(); target += delta) {
-            if (minimalItemLine.get(target) != line) continue;
-            if (!minimalItemGroup.get(target).equals(minimalItemGroup.get(current))) break;
-            sourceCandidateViews.get(target).requestFocus();
-            return true;
-        }
-        // Las acciones están a la derecha de la escala (0.6.54, pedido del usuario: «para ir a
-        // calidades tengo que apretar hacia la derecha… está muy extraño»): ◀ desde la primera
-        // acción va a la última opción de la escala y ▶ desde el final de la escala, a las acciones.
-        boolean fromActions = minimalItemGroup.get(current) == MINIMAL_GROUP_ACTIONS;
-        int target = -1;
-        if (fromActions && delta < 0) {
-            for (int index = 0; index < sourceCandidateViews.size(); index++) {
-                if (minimalItemGroup.get(index) == MINIMAL_GROUP_OPTIONS && minimalItemLine.get(index) == 0) target = index;
-            }
-        } else if (!fromActions && delta > 0 && line == 0) {
-            target = minimalItemGroup.indexOf(MINIMAL_GROUP_ACTIONS);
-        } else if (!fromActions && delta < 0 && line == 0) {
-            // Da la vuelta (0.6.58): ◀ desde el inicio de la escala va a «Papelera».
-            target = minimalItemGroup.lastIndexOf(MINIMAL_GROUP_ACTIONS);
-        } else if (fromActions && delta > 0) {
-            for (int index = 0; index < sourceCandidateViews.size() && target < 0; index++) {
-                if (minimalItemGroup.get(index) == MINIMAL_GROUP_OPTIONS && minimalItemLine.get(index) == 0) target = index;
-            }
-        }
-        if (target < 0) return false;
-        sourceCandidateViews.get(target).requestFocus();
-        return true;
-    }
-    /** ▲ ▼ a la opción más cercana en horizontal de la línea vecina. */
-    void moveMinimalVertical(int delta) {
-        minimalFocusOpening = false;
-        if (screensMode) {
-            moveScreens(0, delta);
-            return;
-        }
-        int current = sourceCandidateFocusIndex;
-        if (current < 0 || current >= sourceCandidateViews.size()) {
-            if (!sourceCandidateViews.isEmpty()) sourceCandidateViews.get(0).requestFocus();
-            return;
-        }
-        int targetLine = minimalItemLine.get(current) + delta;
-        if (targetLine < 0 || targetLine >= minimalLineCount) return;
-        View from = sourceCandidateViews.get(current);
-        int[] location = new int[2];
-        from.getLocationOnScreen(location);
-        float center = location[0] + from.getWidth() / 2f;
-        int best = -1;
-        float bestDistance = Float.MAX_VALUE;
-        for (int index = 0; index < sourceCandidateViews.size(); index++) {
-            if (minimalItemLine.get(index) != targetLine) continue;
-            View candidate = sourceCandidateViews.get(index);
-            candidate.getLocationOnScreen(location);
-            float distance = Math.abs(location[0] + candidate.getWidth() / 2f - center);
-            if (distance < bestDistance) {
-                bestDistance = distance;
-                best = index;
-            }
-        }
-        if (best >= 0) sourceCandidateViews.get(best).requestFocus();
+        // Cargando (paso 3): las opciones son un solo bloque.
+        List<SelectorBlocks.BlockDef> defs = new ArrayList<>();
+        defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.OPTIONS,
+                new ArrayList<>(names), null));
+        addActionDefs(defs);
+        installSelectorBlocks(defs);
     }
 
     /** Una fila por versión conocida, con «Probando…», en el mismo lugar que tendrá al final. */
@@ -2486,30 +2723,6 @@ abstract class MainSelector extends MainGuide {
     void renderPlaybackOptions(String status) {
         renderMinimalOptions(status);
     }
-    void moveSourceSelectorFocus(int delta) {
-        if (!isSourceSelectorVisible()) return;
-        boolean hasClose = sourceSelectorCloseButton.getVisibility() == View.VISIBLE;
-        if (sourceCandidateViews.isEmpty()) {
-            if (!hasClose) return;
-            sourceSelectorCloseFocused = true;
-            sourceSelectorCloseButton.requestFocus();
-            return;
-        }
-        int size = sourceCandidateViews.size() + (hasClose ? 1 : 0);
-        int index = sourceSelectorCloseFocused
-                ? sourceCandidateViews.size()
-                : Math.max(0, sourceCandidateFocusIndex);
-        index = (index + delta % size + size) % size;
-        if (index == sourceCandidateViews.size()) {
-            sourceSelectorCloseFocused = true;
-            sourceSelectorCloseButton.requestFocus();
-        } else {
-            sourceSelectorCloseFocused = false;
-            sourceCandidateFocusIndex = index;
-            sourceCandidateViews.get(index).requestFocus();
-        }
-    }
-
     void selectFocusedSource() {
         if (sourceSelectorCloseFocused) {
             closePlaybackSourceSelector();
@@ -2845,6 +3058,13 @@ abstract class MainSelector extends MainGuide {
         playbackOptions.clear();
         sourceCandidateViews.clear();
         sourceActionRunnables.clear();
+        selectorItemBlocks.clear();
+        selectorItemIds.clear();
+        selectorItemInUse.clear();
+        selectorItemKinds.clear();
+        selectorBlocks = null;
+        selectorBlocksRestore = null;
+        selectorBlocksOpening = false;
         sourceCandidateFocusIndex = -1;
         sourceSelectorCloseFocused = false;
         if (sourceSelectorOptions != null) sourceSelectorOptions.removeAllViews();

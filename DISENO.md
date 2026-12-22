@@ -90,38 +90,38 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - **Pestañas / filtros**: fila de texto arriba a la izquierda, precedida por el nombre de la
   pantalla en eyebrow («GUÍA», «OPCIONES»); la activa en negrita con línea debajo. Reloj a la
   derecha como texto («Miércoles 14 · **00:20**»), sin caja.
-- **Selector «Fuentes y calidades»**: franja abajo con el lenguaje del OSD sobre el velo
-  `#020509` en dos degradados (`applyMinimalSelectorShade`; pasos 1-2, mockup
-  `07-navegacion-selector`). Líneas base desde el borde inferior: subtítulos, marcas y técnica
-  a 24 dp; valores a 37; acciones a 48; encabezados a 61; grande a 85; etiqueta a 121. A 32 dp
-  de la izquierda y 36 de la derecha. Arriba la etiqueta («FUENTES Y CALIDADES · 036 · ESPN 2»,
-  7,5 sp al 62 %, sin punto), la calidad grande (29 sp) con «Mbps · fps» (12 sp al 62 %) y, si
-  se sabe, «INTERLACED»/«PROGRESSIVE» (6,5 sp al 45 %, sin recuadro), ambos a 11 dp (la calidad
-  se escribe siempre «1080p»; una entrelazada muestra campos por segundo: 59.9, 50). Acciones
-  (11 sp) a la derecha, a 17 dp, con la técnica (10 sp al 62 %) debajo, en la misma base que
-  los subtítulos. En uso = valor en cian `#00B8D9` y subtítulo al 80 %, sin «EN USO», sin punto
-  verde y sin «Respaldo x de x».
-  - **Calidades = fila de texto**: «Auto» y una por resolución, valor (12 sp al 62 %) con su
-    bitrate debajo (7 sp al 42 %), a 19 dp entre opciones y 44 dp entre columnas. ▲▼ las
-    recorre y ◀▶ pasa de grupo, como hoy (la navegación por bloques va en el paso 3).
-  - **Señales y TvVoo = barras finas** (paso 2, la misma pieza): una barra por versión, 1,5 dp
-    de ancho (también la principal), sin esquinas redondeadas, cada 9 dp desde el borde
-    izquierdo del encabezado; base a 35 dp del borde y la más alta 18,5 dp. En Señales, alto
-    por bitrate medido; en TvVoo no hay bitrate: por resolución (1080p o más 18,5 dp; 720p
-    13; 576p/480p 9; menos 6; sin dato 5). Sin señal, 1×3 dp al 14 %; sin medir, 5 dp
-    («Probando…» al 14 %). Con foco, blanca 100 %; en uso, cian `#00B8D9`; el resto, al 26 %.
-    Marca bajo la barra, centrada en ella, línea base 24 dp, solo en la en uso y la con foco,
-    de su color («P», «07»; el país en TvVoo); no la ensancha ni corre vecinas y, si se pisan,
-    va solo la del foco. Columna = lo mayor entre encabezado y barras, a 44 dp de la vecina;
-    sin cortar el encabezado. Proveedores: directas al centro («SEÑALES · LISTA M3U · N» o
-    «HIGHFLY») y TvVoo a la derecha («TVVOO · N VERSIONES» o «consultando»).
-  - **El grande sigue al foco**: con foco en una barra, muestra sus datos (en TvVoo,
-    resolución y fps, sin Mbps; el barrido solo si se conoce); si no abre, «Sin señal»;
-    pendiente, «Probando…»; sin dato, «Sin datos». Al salir vuelve a lo que suena; las
-    mediciones tardías solo lo actualizan con esa barra enfocada. Muchas: se desplazan con
-    el foco a la vista si no caben antes de técnica y acciones (15 caben).
-  - **Flechas**: al abrir, el foco está en lo que suena. ◀ ▶ dan la vuelta entre grupos (señales →
-    versiones → calidades → acciones); ▲ ▼ dentro del grupo. Se cierra con Atrás.
+- **Selector «Fuentes y calidades»**: franja abajo sobre dos degradados `#020509`
+  (`applyMinimalSelectorShade`; pasos 1-3, `07-navegacion-selector`). Bases desde abajo: subtítulos/marcas/técnica 24 dp; valores 37; acciones 48; encabezados 61; grande
+  85; etiqueta 121. A 32 dp de la izquierda y 36 de la derecha. Arriba: etiqueta (7,5 sp al
+  62 %, sin punto), calidad grande (29 sp) con «Mbps · fps» (12 sp al 62 %) y, si se sabe,
+  «INTERLACED»/«PROGRESSIVE» (6,5 sp al 45 %, sin recuadro) a 11 dp (siempre «1080p»;
+  entrelazada: campos/segundo 59.9, 50). Acciones a la derecha a 17 dp (11 sp),
+  técnica debajo (10 sp al 62 %) en la base de los subtítulos. En uso = cian `#00B8D9` (subtítulo 80 %), sin «EN USO» ni punto verde.
+  - **Calidades = fila de texto**: «Auto» y una por resolución (valor 12 sp al 62 %, bitrate
+    debajo 7 sp al 42 %), a 19 dp entre opciones y 44 dp entre columnas.
+  - **Señales y TvVoo = barras finas** (paso 2): 1,5 dp por versión (también la principal),
+    sin esquinas, cada 9 dp desde el borde izquierdo del encabezado; base 35 dp, máximo
+    18,5 dp. Alto por bitrate (Señales) o por resolución (TvVoo sin bitrate: 1080p o más 18,5;
+    720p 13; 576p/480p 9; menos 6; sin dato 5). Sin señal 1×3 dp, sin medir 5 dp; sin
+    foco, sin señal/«Probando…» al 14 %, resto al 26 %. Marca centrada bajo la barra (base
+    24 dp), solo en uso y con foco, de su color («P», «07»; país en TvVoo), sin correr
+    vecinas y, si se pisan, solo la del foco. Columna = lo mayor entre encabezado y barras, a 44 dp de la
+    vecina, sin cortar el encabezado. Proveedores: directas al centro, TvVoo a la derecha.
+  - **El grande sigue al foco**: con foco en una barra muestra sus datos (TvVoo: resolución y
+    fps sin Mbps; barrido solo si se conoce): si no abre, «Sin señal»; pendiente,
+    «Probando…»; sin dato, «Sin datos». Al salir vuelve a lo que suena; mediciones tardías
+    solo con esa barra enfocada. Muchas se desplazan con el foco a la vista sin tapar
+    técnica ni acciones (15 caben).
+  - **Flechas por bloques** (paso 3): Calidad, Señales, TvVoo, «Usar como principal», su
+    papelera, «Ocultar en esta TV» y «Papelera», solo los que existen; sin barras, un solo
+    bloque de opciones. Al abrir: lo que suena, o Calidad, o la primera
+    acción. Entre bloques ◀ ▶ dan la vuelta sin foco en ninguna versión (lo que suena en
+    cian en todos; el grande lo muestra); OK entra o ejecuta. Dentro, ◀ ▶ recorre en orden
+    visual rebotando en los extremos, OK aplica, Atrás vuelve entre bloques y otro Atrás
+    cierra. ▲ ▼ rebota. Bloque actual: encabezado amarillo `#FFD54A` SemiBold y acciones
+    enfocadas amarillas Medium; con foco, versión blanca 100 % (Calidad SemiBold, subtítulo 80 %; también sin señal o en prueba, con su marca) y lo que suena en cian solo en su
+    bloque (fuera, blanco 70 %/88 %/60 %). Sin línea ni agrandado del 7 %; el grosor no
+    mueve vecinos ni bases.
 - **Opciones elegibles** (calidades, versiones, Estándar|Invertidos): texto en
   línea con su detalle debajo; pasan a otra línea si no caben (`minimalRow`). ◀ ▶ recorre la
   fila; ▲ ▼ salta a la opción más cercana de la línea vecina.
