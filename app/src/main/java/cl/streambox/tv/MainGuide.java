@@ -246,59 +246,69 @@ abstract class MainGuide extends MainOverlays {
                     else guideView.invalidate();
                 }
             });
-            // Primera vez por sesión: el OSD pudo haber bajado un logo nuevo, pero el render
-            // guardado para la Guía (otro tamaño) sigue viejo. Se revalida sin ocultar lo que
-            // ya se mostró; sin red queda lo que había.
-            if (revalidateRow) {
-                try {
-                    ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
-                            logoUri, width, height);
-                    if (refreshed.isChanged()) {
-                        android.graphics.Bitmap fresh = LogoFit.trimForDisplay(
-                                refreshed.getBitmap(), logoUri);
-                        if (fresh != null) {
-                            mainHandler.post(() -> {
-                                guideLogos.put(key, fresh);
-                                if (isGuideVisible()) {
-                                    if (guideView instanceof EpgGuideView) {
-                                        ((EpgGuideView) guideView).invalidateScene();
-                                    } else {
-                                        guideView.invalidate();
-                                    }
-                                }
-                            });
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // Sin red se conserva el logo en caché.
-                }
-            }
-            if (revalidateBelow && belowUri != null) {
-                try {
-                    ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
-                            belowUri, width, height);
-                    if (refreshed.isChanged()) {
-                        android.graphics.Bitmap fresh = LogoFit.canvasForDisplay(
-                                refreshed.getBitmap());
-                        if (fresh != null) {
-                            mainHandler.post(() -> {
-                                guideBelowLogos.put(belowKey, fresh);
-                                if (isGuideVisible()) {
-                                    if (guideView instanceof EpgGuideView) {
-                                        ((EpgGuideView) guideView).invalidateScene();
-                                    } else {
-                                        guideView.invalidate();
-                                    }
-                                }
-                            });
-                        }
-                    }
-                } catch (Exception ignored) {
-                    // Sin red se conserva el texto de abajo en caché.
-                }
-            }
+            if (!revalidateRow && !revalidateBelow) return;
+            // La revisión va al final de la cola: si no, cada logo esperaría la red del
+            // anterior y la Guía mostraría nombres mientras tanto.
+            logoCacheExecutor.submit(() -> refreshGuideLogo(
+                    revalidateRow ? logoUri : null, revalidateBelow ? belowUri : null,
+                    width, height));
         });
         return bitmap;
+    }
+
+    /** Revisa en la red la fila y su texto de abajo; null = no toca revisarlo. */
+    private void refreshGuideLogo(URI logoUri, URI belowUri, int width, int height) {
+        // Primera vez por sesión: el OSD pudo haber bajado un logo nuevo, pero el render
+        // guardado para la Guía (otro tamaño) sigue viejo. Se revalida sin ocultar lo que
+        // ya se mostró; sin red queda lo que había.
+        if (logoUri != null) {
+            try {
+                ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
+                        logoUri, width, height);
+                if (refreshed.isChanged()) {
+                    android.graphics.Bitmap fresh = LogoFit.trimForDisplay(
+                            refreshed.getBitmap(), logoUri);
+                    if (fresh != null) {
+                        mainHandler.post(() -> {
+                            guideLogos.put(logoUri.toString(), fresh);
+                            if (isGuideVisible()) {
+                                if (guideView instanceof EpgGuideView) {
+                                    ((EpgGuideView) guideView).invalidateScene();
+                                } else {
+                                    guideView.invalidate();
+                                }
+                            }
+                        });
+                    }
+                }
+            } catch (Exception ignored) {
+                // Sin red se conserva el logo en caché.
+            }
+        }
+        if (belowUri != null) {
+            try {
+                ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
+                        belowUri, width, height);
+                if (refreshed.isChanged()) {
+                    android.graphics.Bitmap fresh = LogoFit.canvasForDisplay(
+                            refreshed.getBitmap());
+                    if (fresh != null) {
+                        mainHandler.post(() -> {
+                            guideBelowLogos.put(belowUri.toString(), fresh);
+                            if (isGuideVisible()) {
+                                if (guideView instanceof EpgGuideView) {
+                                    ((EpgGuideView) guideView).invalidateScene();
+                                } else {
+                                    guideView.invalidate();
+                                }
+                            }
+                        });
+                    }
+                }
+            } catch (Exception ignored) {
+                // Sin red se conserva el texto de abajo en caché.
+            }
+        }
     }
 
     /** Texto de abajo del logo en la Guía, si ya se cargó (lo pide {@link #guideLogo}). */

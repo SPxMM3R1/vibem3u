@@ -875,7 +875,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             textPaint.setTextSize(sp(9));
             textPaint.setColor(0x73FFFFFF);
             canvas.drawText(getContext().getString(R.string.guide_filter_hint),
-                    chevronX + dp(12), baseline, textPaint);
+                    chevronX + dp(12.5f), baseline, textPaint);
         }
         textPaint.setTypeface(regular);
     }
