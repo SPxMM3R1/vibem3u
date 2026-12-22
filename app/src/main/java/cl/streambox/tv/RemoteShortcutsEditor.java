@@ -120,7 +120,11 @@ final class RemoteShortcutsEditor {
         }
         if (!view.isFocused()) return false;
         RemoteShortcuts.Button button = RemoteShortcuts.buttonForKey(key);
-        if (button == null) return false;
+        if (button == null) {
+            if (!learning || isSystemKey(key)) return false;
+            if (down) view.setRejected(true);
+            return true;
+        }
         if (learning) {
             if (button == RemoteShortcuts.Button.OK) {
                 learnOk(event, down);
@@ -158,6 +162,13 @@ final class RemoteShortcutsEditor {
                 break;
         }
         return true;
+    }
+
+    /** Atrás cancela y el volumen sigue siendo volumen; lo demás se responde con el aviso. */
+    private static boolean isSystemKey(int key) {
+        return key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE
+                || key == KeyEvent.KEYCODE_VOLUME_UP || key == KeyEvent.KEYCODE_VOLUME_DOWN
+                || key == KeyEvent.KEYCODE_VOLUME_MUTE;
     }
 
     private void learnOk(KeyEvent event, boolean down) {
