@@ -185,7 +185,7 @@ final class ReminderAlerts {
         long scheduledAt = prefs.getLong(KEY_TEST_SCHEDULED_AT, 0L);
         if (scheduledAt <= 0L) return text.toString();
         long firedAt = prefs.getLong(KEY_TEST_FIRED_AT, 0L);
-        text.append("\nÚltima prueba: ");
+        text.append(" Última prueba: ");
         if (firedAt > 0L) {
             text.append("llegó a las ").append(clock(firedAt, true));
             text.append(prefs.getBoolean(KEY_TEST_OVERLAY_SHOWN, false)
