@@ -1,34 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Escena genérica con dos acciones (tres en la papelera de un canal con respaldos, 0.6.57);
      MainActivity y Opciones ponen los textos.
-     Estilo «escena» (2026-10-03): el video sigue vivo y atenuado, el degradado negro del OSD
-     sube desde abajo y el contenido va abajo a la izquierda con los márgenes del OSD. -->
+     Rediseño «ventanas chicas»: velo #020509 de dos degradados (WindowVeilView) y contenido
+     abajo a la izquierda. Las alturas son líneas base desde el borde inferior: margen 32 dp
+     a la izquierda y, abajo, 21,5 dp = base 24 dp de las acciones (11 sp, con su bajada
+     descontada); la última línea del mensaje termina a 52 dp, el título va 24 dp sobre su
+     primera línea y el rótulo 36 dp sobre la del título. El detalle va fuera del flujo,
+     bajo las acciones, para que aparecer no mueva nada. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <View
+    <cl.streambox.tv.WindowVeilView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#33000000" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/scene_scrim_start" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="440dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/scene_scrim" />
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:layout_width="720dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="48dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="21.5dp"
         android:orientation="vertical">
 
         <TextView
@@ -43,100 +35,75 @@
             android:textColor="#9EFFFFFF"
             android:textSize="7.5sp" />
 
+        <!-- Rótulo→título: 36 dp entre líneas base (8 dp con la bajada y la subida contadas). -->
         <TextView
-        android:id="@+id/scene_title"
+            android:id="@+id/scene_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
+            android:layout_marginTop="8dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:text="@string/premium_kicker"
             android:textColor="@color/white"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
+        <!-- Título→mensaje: 24 dp (7 dp); mensaje→acciones: 28 dp hasta la base de las
+             acciones, con la última línea del mensaje a 52 dp del borde (15 dp). -->
         <TextView
             android:id="@+id/scene_message"
             android:layout_width="450dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
-            android:lineSpacingMultiplier="1.4"
+            android:layout_marginTop="7dp"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.28"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="15dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/scene_primary"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="23dp"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/cancel"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/cancel" />
 
             <Button
                 android:id="@+id/scene_danger"
+                style="@style/Widget.VibeM3U.Scene24ButtonDanger"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="23dp"
-                android:background="@drawable/scene_button_danger"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_danger_text"
-                android:textSize="11sp"
                 android:visibility="gone" />
 
             <Button
                 android:id="@+id/scene_secondary"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/cancel"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/cancel" />
 
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/scene_detail"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:includeFontPadding="false"
-            android:textColor="#80FFFFFF"
-            android:textSize="9.5sp"
-            android:visibility="gone" />
-
     </LinearLayout>
+
+    <!-- Detalle de la opción marcada (papelera con respaldos): bajo las acciones, sin ocupar
+         su sitio; su línea base queda a unos 8 dp del borde inferior. -->
+    <TextView
+        android:id="@+id/scene_detail"
+        android:layout_width="720dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="6dp"
+        android:includeFontPadding="false"
+        android:textColor="#80FFFFFF"
+        android:textSize="9.5sp"
+        android:visibility="gone" />
 </FrameLayout>

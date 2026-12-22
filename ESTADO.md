@@ -21,7 +21,8 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
 - Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
 
-- Rediseño aprobado, por partes: listos el OSD y el detalle del programa.
+- Rediseño aprobado, por partes: OSD y detalle listos.
+- Ventanas chicas al rediseño, por partes
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 

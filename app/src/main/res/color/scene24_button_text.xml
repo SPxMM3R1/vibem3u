@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Acción de ventana chica del rediseño: amarilla con foco; Regular blanco al 66 % sin él. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true" android:color="#FFD54A" />
+    <item android:color="#A8FFFFFF" />
+</selector>

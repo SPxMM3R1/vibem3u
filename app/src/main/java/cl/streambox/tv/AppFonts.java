@@ -8,6 +8,7 @@ public final class AppFonts {
     private static Typeface regular;
     private static Typeface light;
     private static Typeface medium;
+    private static Typeface semibold;
     private static Typeface bold;
 
     private AppFonts() {}
@@ -27,6 +28,13 @@ public final class AppFonts {
     public static synchronized Typeface medium(Context context) {
         if (medium == null) medium = Typeface.create(regular(context), 500, false);
         return medium;
+    }
+
+    public static synchronized Typeface semibold(Context context) {
+        if (semibold == null) {
+            semibold = context.getApplicationContext().getResources().getFont(R.font.roboto_semibold);
+        }
+        return semibold;
     }
 
     public static synchronized Typeface bold(Context context) {

@@ -150,7 +150,9 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 ## Rediseño aprobado (21 dic 2026)
 
 En curso: `docs/diseno/rediseno-24/LEEME.md` manda sobre lo anterior de este archivo en cada
-pantalla que se vaya pasando. Solo cambia lo visual, salvo lo que ahí se indica.
+pantalla que se vaya pasando. Solo cambia lo visual, salvo lo que ahí se indica. Las ventanas
+chicas (salir, papelera y sincronía del audio) comparten el velo `#020509`, el foco amarillo
+SemiBold sin subrayado y las líneas base a 24 dp del borde inferior.
 
 ## Al implementar
 

@@ -1,33 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Diálogo de salir (moderno).
-     Estilo «escena» (2026-10-03): el video sigue vivo y atenuado, el degradado negro del OSD
-     sube desde abajo y el contenido va abajo a la izquierda con los márgenes del OSD. -->
+     Rediseño «ventanas chicas»: velo #020509 de dos degradados (WindowVeilView) y contenido
+     abajo a la izquierda. Las alturas son líneas base desde el borde inferior: margen 32 dp
+     a la izquierda y, abajo, 21,5 dp = base 24 dp de las acciones (11 sp, con su bajada
+     descontada); el mensaje termina a 52 dp y el título va 24 dp sobre su primera línea. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <View
+    <cl.streambox.tv.WindowVeilView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#33000000" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/scene_scrim_start" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="440dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/scene_scrim" />
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:layout_width="600dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="48dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="21.5dp"
         android:orientation="vertical">
 
         <TextView
@@ -37,14 +27,17 @@
             android:letterSpacing="-0.015"
             android:text="@string/scene_exit_title"
             android:textColor="@color/white"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
+        <!-- Título→mensaje: 24 dp entre líneas base (7 dp con la bajada y la subida contadas);
+             mensaje→acciones: última línea a 52 dp y acciones a 24 dp (15 dp). -->
         <TextView
             android:layout_width="450dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
-            android:lineSpacingMultiplier="1.4"
+            android:layout_marginTop="7dp"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.28"
             android:text="@string/exit_dialog_message"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
@@ -52,45 +45,23 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="15dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/exit_button"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="23dp"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/exit"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/exit" />
 
             <Button
                 android:id="@+id/stay_button"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/stay_watching"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/stay_watching" />
 
         </LinearLayout>
 

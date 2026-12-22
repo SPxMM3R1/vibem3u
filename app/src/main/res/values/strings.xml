@@ -81,9 +81,15 @@
     <string name="settings_audio_sync_title">Sincronía del audio</string>
     <string name="settings_audio_sync_detail">Se recuerda para este canal · se ajusta en vivo sobre el video</string>
     <string name="settings_audio_sync_action">%1$s ›</string>
-    <string name="audio_sync_value">◀  %1$s  ▶</string>
+    <string name="audio_sync_left">◀</string>
+    <string name="audio_sync_right">▶</string>
     <string name="audio_sync_kicker">Sincronía del audio · solo este canal</string>
-    <string name="audio_sync_keys"><b>OK</b> guarda    <b>▼</b> original    <b>Atrás</b> cancela</string>
+    <string name="audio_sync_help_ok">OK</string>
+    <string name="audio_sync_help_save">guarda</string>
+    <string name="audio_sync_help_down">▼</string>
+    <string name="audio_sync_help_original">original</string>
+    <string name="audio_sync_help_back">Atrás</string>
+    <string name="audio_sync_help_cancel">cancela</string>
     <string name="settings_section_system_playback">Reproducción</string>
     <string name="software_mp2_title">Audio MP2 por software</string>
     <string name="software_mp2_detail">Para equipos sin decodificador MP2 propio (ESPN, AMC y otros directos). Si lo desactivas en esos equipos, esos canales quedan sin sonido.</string>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Acción de las ventanas chicas del rediseño: solo texto, sin subrayado ni borde en ningún
+     estado (el foco lo marcan el color amarillo y SemiBold vía SceneDialog). -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/transparent" />
+</selector>

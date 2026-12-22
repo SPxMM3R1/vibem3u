@@ -2,7 +2,11 @@ package cl.streambox.tv;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.graphics.Typeface;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -24,11 +28,19 @@ final class SceneDialog {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            // Ventanas chicas del rediseño: foco SemiBold con su ancho reservado (abajo).
+            boolean window24 = layout == R.layout.dialog_scene || layout == R.layout.dialog_exit;
+            if (window24) setupWindow24Buttons(window.getDecorView());
             // «Flotante minimalista» (0.5.98): la acción con foco va en negrita.
             window.getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
                     (oldFocus, newFocus) -> {
-                        setBold(oldFocus, false);
-                        setBold(newFocus, true);
+                        if (window24) {
+                            setWindow24Button(oldFocus, false);
+                            setWindow24Button(newFocus, true);
+                        } else {
+                            setBold(oldFocus, false);
+                            setBold(newFocus, true);
+                        }
                         // Animaciones B (2026-11-14): la acción marcada crece con resorte.
                         if (oldFocus instanceof android.widget.Button) Motion.focusScale(oldFocus, false, Motion.FOCUS_SCALE);
                         if (newFocus instanceof android.widget.Button) Motion.focusScale(newFocus, true, Motion.FOCUS_SCALE);
@@ -37,6 +49,8 @@ final class SceneDialog {
             decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(View view) {
                     decor.removeOnAttachStateChangeListener(this);
+                    // Al mostrarse ya están los textos que puso quien llama: reserva el ancho.
+                    if (window24) applyWindow24Buttons(decor);
                     View content = dialog.findViewById(android.R.id.content);
                     if (content instanceof android.view.ViewGroup) {
                         android.view.ViewGroup frame = (android.view.ViewGroup) content;
@@ -79,6 +93,68 @@ final class SceneDialog {
         ((android.widget.Button) view).setTypeface(bold
                 ? AppFonts.bold(view.getContext())
                 : AppFonts.regular(view.getContext()));
+    }
+
+    /**
+     * Foco de ventana chica: SemiBold con foco y Regular sin él, reservando siempre el ancho
+     * SemiBold en el padding final para que cambiar de foco no mueva a las otras acciones.
+     * El color (amarillo, blanco al 66 %, rosa al 85 %) lo da el estado del estilo.
+     */
+    private static void setWindow24Button(View view, boolean focused) {
+        if (!(view instanceof android.widget.Button)) return;
+        android.widget.Button button = (android.widget.Button) view;
+        int reserve = focused ? 0 : window24Reserve(button);
+        button.setTypeface(focused
+                ? AppFonts.semibold(button.getContext())
+                : AppFonts.regular(button.getContext()));
+        button.setPaddingRelative(button.getPaddingStart(), button.getPaddingTop(),
+                reserve, button.getPaddingBottom());
+    }
+
+    private static int window24Reserve(android.widget.Button button) {
+        CharSequence text = button.getText();
+        if (text == null || text.length() == 0) return 0;
+        android.text.TextPaint paint = button.getPaint();
+        Typeface previous = paint.getTypeface();
+        paint.setTypeface(AppFonts.semibold(button.getContext()));
+        float semibold = paint.measureText(text.toString());
+        paint.setTypeface(AppFonts.regular(button.getContext()));
+        float regular = paint.measureText(text.toString());
+        paint.setTypeface(previous);
+        return Math.max(0, Math.round(semibold - regular));
+    }
+
+    /** Reserva el ancho SemiBold de cada acción apenas se conoce (XML o {@code setText}). */
+    private static void setupWindow24Buttons(View view) {
+        if (view instanceof android.widget.Button) {
+            android.widget.Button button = (android.widget.Button) view;
+            setWindow24Button(button, button.isFocused());
+            button.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                @Override public void afterTextChanged(Editable s) {
+                    setWindow24Button(button, button.isFocused());
+                }
+            });
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                setupWindow24Buttons(group.getChildAt(index));
+            }
+        }
+    }
+
+    private static void applyWindow24Buttons(View view) {
+        if (view instanceof android.widget.Button) {
+            setWindow24Button(view, view.isFocused());
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                applyWindow24Buttons(group.getChildAt(index));
+            }
+        }
     }
 
     /** Lo mismo para acciones fuera de una escena (aviso de calidad). */
