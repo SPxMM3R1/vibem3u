@@ -67,8 +67,9 @@ final class GuideClock {
     void draw(Canvas canvas, float right, long nowMillis, GuideWeather weather) {
         Date now = new Date(nowMillis);
         text(canvas, hour.format(now), right, 64f, 38f, AppFonts.light(context), -0.01f, 0xFFFFFFFF);
+        // 0,2 em en el mockup, que redondea cada letra al píxel: así el ancho queda igual.
         text(canvas, date.format(now).toUpperCase(CHILE), right, 88f, 7.5f,
-                AppFonts.medium(context), 0.2f, 0x9EFFFFFF);
+                AppFonts.medium(context), 0.194f, 0x9EFFFFFF);
         if (weather == null) return;
         float degrees = text(canvas, context.getString(R.string.weather_degrees, weather.temperature),
                 right, 131f, 22f, AppFonts.light(context), 0f, WHITE);
@@ -76,7 +77,7 @@ final class GuideClock {
         text(canvas, context.getString(R.string.weather_place, context.getString(weather.label()),
                 weather.city), right, 150f, 9f, AppFonts.regular(context), 0f, 0x9EFFFFFF);
         text(canvas, context.getString(R.string.weather_range, weather.max, weather.min), right, 165f,
-                7f, AppFonts.medium(context), 0.2f, 0x73FFFFFF);
+                7f, AppFonts.medium(context), 0.184f, 0x73FFFFFF);
     }
 
     /** Texto que termina en {@code right}; devuelve dónde empieza. */

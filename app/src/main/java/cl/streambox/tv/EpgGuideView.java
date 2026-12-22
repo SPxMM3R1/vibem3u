@@ -771,7 +771,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         canvas.translate(0f, -(1f - springAt(0f, 500f)) * dp(8));
         if (canvas.isHardwareAccelerated()) {
             long key = 31L * (nowMillis / 60_000L) + (int) width;
-            if (key != clockKey) {
+            // Sin dibujarse (tras un aviso) Android puede vaciar el nodo: se vuelve a grabar.
+            if (key != clockKey || !clockNode.hasDisplayList()) {
                 clockNode.setPosition(0, 0, (int) width, (int) height);
                 RecordingCanvas recording = clockNode.beginRecording((int) width, (int) height);
                 try {
