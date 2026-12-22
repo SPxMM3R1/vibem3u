@@ -45,3 +45,7 @@ categoría» (las teclas del filtro siguen iguales); 8 filas, la última a 24 dp
 bloques ni barras; solo el programa que estás viendo lleva «QUEDAN N MIN» en cian; recordatorio =
 relojito del color del título; el velo se oscurece desde el eje de horas; los avisos van en la
 línea de «Todos», alineados a la derecha, con su sombra suave (texto y duración como hoy).
+
+Ajustes posteriores a `25-guia-final` (mandan sobre la imagen; `guia-0710.jpg`, hecha con
+`guia_0710.py despues out.png`): logos centrados en su celda de 78 dp, detalle centrado entre
+«Todos ▾» y la hora actual, y siete medias horas a la vista en vez de cinco.
