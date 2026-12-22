@@ -4,15 +4,15 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158). APK `VibeM3U-v0.7.08.apk` (3.063.384 bytes, SHA-256 `a4ff31e12f7565c50c2105944b6d90b09ef4fbf8b4d6d5107acd129d2c825983`): https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.08
+- **0.7.09** (327): rediseño aprobado y lo de «Novedades de la 0.7.09»: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.09
+- **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158).
 - **0.7.06–0.7.07** (324–325): rediseño implícito (reemplazado en 0.7.08); #151.
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
-- **0.7.03** (321): RWND: hora real del tema y nombre de iTunes.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
-## Sin publicar
+## Novedades de la 0.7.09
 
 - Datos técnicos: una sola línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» pasa a Opciones › Video y audio
 - Atajos del control editables en Opciones › Interfaz; por defecto, igual que hoy.
