@@ -39,7 +39,7 @@ final class WeatherCity {
 
     static String searchUrl(String name) {
         try {
-            return "https://geocoding-api.open-meteo.com/v1/search?count=20&language=es&format=json&name="
+            return "https://geocoding-api.open-meteo.com/v1/search?count=100&language=es&format=json&name="
                     + URLEncoder.encode(name, "UTF-8");
         } catch (UnsupportedEncodingException impossible) {
             throw new IllegalStateException(impossible);
@@ -117,10 +117,22 @@ final class WeatherCity {
         return detected(context).optString("city").trim();
     }
 
-    /** País de la conexión o, si no se sabe, el del idioma de la tele. */
+    /**
+     * País de la conexión; si no se sabe, el de la zona horaria de la tele, y recién después el del
+     * idioma (una tele en Chile puede estar en inglés).
+     */
     static String countryCode(Context context) {
         String code = detected(context).optString("country_code");
-        return code.isEmpty() ? Locale.getDefault().getCountry() : code;
+        if (!code.isEmpty()) return code;
+        try {
+            String region = android.icu.util.TimeZone.getRegion(
+                    java.util.TimeZone.getDefault().getID());
+            // «001» es una zona sin país, como UTC.
+            if (region.length() == 2) return region;
+        } catch (IllegalArgumentException unknownZone) {
+            // Queda el idioma.
+        }
+        return Locale.getDefault().getCountry();
     }
 
     private static JSONObject detected(Context context) {

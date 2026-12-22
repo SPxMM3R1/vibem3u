@@ -1468,6 +1468,13 @@ public final class SettingsActivity extends Activity {
                 sectionLabels.add(current);
                 continue;
             }
+            if (child.getId() == R.id.shortcuts_reset) {
+                // Va al final de la columna, bajo el clima, pero es de los atajos.
+                for (SectionLabel section : sectionLabels) {
+                    if (section.label.getId() == R.id.shortcuts_section) section.zones.add(child);
+                }
+                continue;
+            }
             if (current != null) current.zones.add(child);
             if (child instanceof ViewGroup) collectSectionLabels((ViewGroup) child);
         }
