@@ -432,10 +432,14 @@ final class LogoFit {
         return hboStacked ? 1f : belowScale(natural, budget);
     }
 
-    /** Cuánto baja la línea «027 · …» para dejar libre el texto de abajo de un HBO apilado. */
-    static int hboStackedEyebrowShift(float fixedGap, float natural, float budget) {
-        float overflow = fixedGap + natural - budget;
-        return overflow > 0f ? (int) Math.ceil(overflow) : 0;
+    /**
+     * Margen de la línea «027 · …» del OSD para que quede a {@code gap} del pie visible del logo.
+     * La vista del logo va centrada en su cuadro y el dibujo puede salirse de ella por abajo.
+     */
+    static int osdEyebrowMargin(int frameHeight, int viewHeight, int drawnTop, int drawnHeight,
+                                int gap) {
+        int viewTop = (frameHeight - viewHeight) / 2;
+        return viewTop + drawnTop + drawnHeight + gap - frameHeight;
     }
 
     /** Filas de lo de abajo ya achicado; al menos 1 si queda algo. */

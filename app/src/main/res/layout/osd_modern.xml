@@ -7,13 +7,15 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- Líneas base a 24, 48 y 72 dp del borde inferior. Los márgenes cuentan la bajada de las
+         letras: por eso el bloque termina a 21,5 dp. -->
     <LinearLayout
         android:id="@+id/osd_hero"
         android:layout_width="740dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
         android:layout_marginStart="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="24dp"
+        android:layout_marginBottom="21.5dp"
         android:clipChildren="false"
         android:orientation="vertical">
 
@@ -59,13 +61,13 @@
             </FrameLayout>
         </cl.streambox.tv.OsdLogoRow>
 
-        <!-- «● 033 · NOMBRE · CATEGORÍA» (0.5.96, línea «Flotante minimalista»): el número
+        <!-- «033 · NOMBRE · CATEGORÍA» (0.5.96, línea «Flotante minimalista»): el número
              del canal vive aquí, en la misma etiqueta que el selector y la Guía. -->
         <TextView
             android:id="@+id/osd_eyebrow"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="11dp"
+            android:layout_marginTop="10dp"
             android:ellipsize="end"
             android:fontFamily="@font/roboto_medium"
             android:includeFontPadding="false"
@@ -89,7 +91,7 @@
             android:id="@+id/content_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="8dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:maxLines="1"
@@ -117,7 +119,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="7.5dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -126,6 +128,7 @@
                 style="@style/Widget.VibeM3U.LineProgress"
                 android:layout_width="150dp"
                 android:layout_height="1dp"
+                android:layout_marginTop="0.5dp"
                 android:indeterminate="true" />
 
             <TextView
@@ -144,7 +147,7 @@
             android:id="@+id/osd_next"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="11dp"
+            android:layout_marginTop="11.5dp"
             android:drawablePadding="4dp"
             android:ellipsize="end"
             android:gravity="center_vertical"
@@ -175,7 +178,7 @@
         android:textSize="23sp" />
 
     <!-- Columna derecha (0.6.80): reloj/fecha y datos técnicos en un solo bloque anclado abajo,
-         a 24 dp del borde inferior, con el mismo ritmo de 24 dp que la columna izquierda.
+         con la última línea base a 24 dp del borde inferior y el mismo ritmo de 24 dp que la columna izquierda.
          Mientras no hay datos técnicos el reloj/fecha queda abajo; al mostrarse la
          línea sube animado a su posición. -->
     <LinearLayout
@@ -183,8 +186,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="24dp"
+        android:layout_marginEnd="36dp"
+        android:layout_marginBottom="21.5dp"
         android:gravity="end"
         android:orientation="vertical">
 
@@ -201,6 +204,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/roboto_light"
                 android:includeFontPadding="false"
+                android:letterSpacing="-0.01"
                 android:textColor="@color/white"
                 android:textSize="38sp" />
 
@@ -208,12 +212,12 @@
                 android:id="@+id/osd_clock_date"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="7.5dp"
                 android:fontFamily="@font/roboto_medium"
                 android:includeFontPadding="false"
                 android:letterSpacing="0.2"
                 android:textAllCaps="true"
-                android:textColor="#8CFFFFFF"
+                android:textColor="#9EFFFFFF"
                 android:textSize="7.5sp" />
         </LinearLayout>
 
@@ -223,7 +227,7 @@
             android:id="@+id/osd_tech"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="13dp"
+            android:layout_marginTop="12.5dp"
             android:gravity="end"
             android:orientation="vertical"
             android:visibility="gone">

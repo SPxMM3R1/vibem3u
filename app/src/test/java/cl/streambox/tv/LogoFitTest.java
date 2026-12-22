@@ -289,11 +289,13 @@ public class LogoFitTest {
     }
 
     @Test
-    public void stackedHboEyebrowShiftOnlyCoversTheOverflow() {
-        assertEquals(0, LogoFit.hboStackedEyebrowShift(4f, 10f, 20f));
-        assertEquals(0, LogoFit.hboStackedEyebrowShift(4f, 16f, 20f));
-        // El texto oficial se pasa por 9,4 px: la línea baja 10 px (ceil).
-        assertEquals(10, LogoFit.hboStackedEyebrowShift(4f, 25.4f, 20f));
+    public void osdEyebrowStaysAtTheSameGapFromTheVisibleLogo() {
+        // Logo que llena el cuadro: solo el aire.
+        assertEquals(20, LogoFit.osdEyebrowMargin(84, 84, 0, 84, 20));
+        // Logo bajo centrado en el cuadro (21 px libres abajo): la línea sube.
+        assertEquals(-1, LogoFit.osdEyebrowMargin(84, 42, 0, 42, 20));
+        // Apilado: el texto de abajo sale 16 px del cuadro y la línea baja lo mismo.
+        assertEquals(36, LogoFit.osdEyebrowMargin(84, 60, 0, 88, 20));
     }
 
     @Test
