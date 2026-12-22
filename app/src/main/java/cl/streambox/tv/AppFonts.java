@@ -27,7 +27,10 @@ public final class AppFonts {
     static float width(TextView view, Typeface typeface) {
         Paint paint = new Paint(view.getPaint());
         paint.setTypeface(typeface);
-        String text = view.getText().toString();
+        return width(paint, view.getText().toString());
+    }
+
+    static float width(Paint paint, String text) {
         int length = text.length();
         return paint.getRunAdvance(text, 0, length, 0, length, false, length);
     }

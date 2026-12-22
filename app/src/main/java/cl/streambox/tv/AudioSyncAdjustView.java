@@ -85,7 +85,7 @@ public final class AudioSyncAdjustView extends View {
             Typeface typeface, int color, float alpha) {
         prepare(sizePx, typeface, color, alpha);
         canvas.drawText(text, Math.round(x), base, paint);
-        return x + advance(text);
+        return x + AppFonts.width(paint, text);
     }
 
     private void spacedText(Canvas canvas, float x, float base, String text, float sizePx,
@@ -94,13 +94,8 @@ public final class AudioSyncAdjustView extends View {
         for (int index = 0; index < text.length(); index++) {
             String letter = text.substring(index, index + 1);
             canvas.drawText(letter, Math.round(x), base, paint);
-            x += advance(letter) + spacingEm * paint.getTextSize();
+            x += AppFonts.width(paint, letter) + spacingEm * paint.getTextSize();
         }
-    }
-
-    private float advance(String text) {
-        int length = text.length();
-        return paint.getRunAdvance(text, 0, length, 0, length, false, length);
     }
 
     /** Triángulo que apunta a la derecha girado {@code degrees}; devuelve dónde termina. */

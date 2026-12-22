@@ -859,7 +859,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         textPaint.setColor(YELLOW);
         canvas.drawText(category, left, baseline, textPaint);
         // En píxeles enteros y con puntas rectas, como el mockup: 15×9 px a 1080p.
-        float chevronX = left + textPaint.measureText(category) + dp(9);
+        float chevronX = left + AppFonts.width(textPaint, category) + dp(9);
         float chevronCenterX = (float) Math.floor(chevronX) + 0.5f;
         float chevronCenterY = (float) Math.floor(baseline - dp(4)) + 0.5f;
         fillPaint.setStyle(Paint.Style.STROKE);
