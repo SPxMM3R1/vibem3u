@@ -104,6 +104,16 @@
     <string name="guide_title">Guía</string>
     <string name="guide_filter_all">Todos</string>
     <string name="guide_filter_hint">Arriba para cambiar de categoría</string>
+    <string name="weather_city_section">Clima de la Guía</string>
+    <string name="weather_city_title">Ciudad</string>
+    <string name="weather_city_automatic">Automática</string>
+    <string name="weather_city_automatic_detected">%1$s (automática)</string>
+    <string name="weather_city_automatic_help">Aprieta OK para escribir otra ciudad.</string>
+    <string name="weather_city_saved_help">%1$s\nBorra el nombre para usar tu conexión.</string>
+    <string name="weather_city_searching">Buscando…</string>
+    <string name="weather_city_pick">Elige cuál es</string>
+    <string name="weather_city_not_found">No encontré esa ciudad.</string>
+    <string name="weather_city_failed">No se pudo buscar. Revisa la conexión.</string>
     <string name="weather_degrees">%1$d°</string>
     <string name="weather_place">%1$s · %2$s</string>
     <string name="weather_range">"MÁX %1$d°  ·  MÍN %2$d°"</string>

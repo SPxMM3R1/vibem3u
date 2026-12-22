@@ -1,6 +1,6 @@
 """Opciones › Interfaz: atajos rotulados sobre el control, dibujado con las medidas reales.
 
-Uso: python3 interfaz_control4.py <hisense|chromecast> <guia|ok|aprender> [salida]
+Uso: python3 interfaz_control4.py <hisense|chromecast> <guia|ok|aprender|ciudad|ciudad-buscar> [salida]
 Hisense: coordenadas medidas sobre la foto de Roberto del 21 dic (px de la foto recortada).
 Chromecast: disposición y medidas (122 x 38 mm) de la ayuda oficial de Google
 (answer/10116742 y answer/3046409); el tamaño de cada botón es aproximado, sin foto.
@@ -8,7 +8,10 @@ Los dos comparten ancho en pantalla y altura del aro, así los rótulos no salta
 """
 import sys, re
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
+import lib
 from lib import background, veil, wpx, fpx, text, CYAN, WHITE
+
+lib.VEIL = (0, 0, 0)                     # negro puro desde #210
 
 YEL = (0xFF, 0xD5, 0x4A)
 ARROWS = "▲▼◀▶"
@@ -61,6 +64,23 @@ T(L, y, "ATAJOS DEL CONTROL REMOTO", 15, "Medium", WHITE, .42, .2)
 y += 40
 T(L, y, "Elige un botón y aprieta OK", 18, "Regular", WHITE, .50)
 T(L, y + 26, "para cambiar lo que hace.", 18, "Regular", WHITE, .50)
+y += 26 + 84                            # ciudad del clima de la Guía (después de la 0.7.09)
+T(L, y, "CLIMA DE LA GUÍA", 15, "Medium", WHITE, .42, .2)
+T(L, y + 44, "Ciudad", 24, "Regular", WHITE, .86)
+if STATE == "ciudad-buscar":            # tras «Listo» en el teclado: el foco baja al primer resultado
+    T(L, y + 84, "Los Ángeles", 22, "Regular", WHITE, .86)
+    T(L, y + 114, "Elige cuál es", 18, "Regular", WHITE, .50)
+    for i, (nombre, zona) in enumerate([("Los Ángeles", "Biobío, Chile"), ("Los Ángeles", "California, Estados Unidos")]):
+        x = T(L, y + 162 + i * 48, nombre, 22, "Regular" if i else "SemiBold", WHITE if i else YEL, .66 if i else 1)
+        T(x + 16, y + 162 + i * 48, zona, 18, "Regular", WHITE, .50)
+elif STATE == "ciudad":                 # elegida, con foco en el campo
+    ciudad, zona = (sys.argv[4] if len(sys.argv) > 4 else "Temuco|Araucanía, Chile").split("|")
+    T(L, y + 84, ciudad, 22, "Regular", YEL)
+    T(L, y + 114, zona, 18, "Regular", WHITE, .50)
+    T(L, y + 140, "Borra el nombre para usar tu conexión.", 18, "Regular", WHITE, .50)
+else:                                   # automática, sin foco
+    T(L, y + 84, "Santiago (automática)", 22, "Regular", CYAN)
+    T(L, y + 114, "Aprieta OK para escribir otra ciudad.", 18, "Regular", WHITE, .50)
 T(L, 1032, "Restablecer atajos originales", 20, "Regular", WHITE, .55)
 
 # ---------------- control ----------------
@@ -291,7 +311,7 @@ def callout(x, y, side, ly, title, subs=(), on=False, muted=False):
 
 
 callout(ox - RR * .5, oy - RR * .866, -1, RING_Y - 72, "▲ ▼  Cambiar de canal")
-callout(ox - RR, oy, -1, None, "◀  Guía de programación", ("Aprieta un botón…",) if STATE == "aprender" else (), STATE != "ok")
+callout(ox - RR, oy, -1, None, "◀  Guía de programación", ("Aprieta un botón…",) if STATE == "aprender" else (), STATE in ("guia", "aprender"))
 callout(BACK[0] - BACK[2], BACK[1], -1, None, "Atrás", ("Vuelve o cierra",), False, True)
 callout(ox + RR, oy, 1, None, "▶  Fuentes y calidades")
 callout(ox + RK * .707, oy + RK * .707, 1, RING_Y + 82, "OK  Información del canal",

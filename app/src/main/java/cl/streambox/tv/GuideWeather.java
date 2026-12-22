@@ -8,14 +8,14 @@ import java.util.Locale;
 
 /**
  * Clima de la Guía: ciudad según la conexión (ipwho.is) y pronóstico de Open-Meteo, los dos sin
- * clave. A Open-Meteo solo se le mandan las coordenadas, con un decimal (unos 10 km).
+ * clave. A Open-Meteo solo van las coordenadas; las de la conexión, con un decimal (unos 10 km).
  *
  * <p>Clase pura, sin Android, para probarla en JVM ({@code GuideWeatherTest}).
  */
 final class GuideWeather {
-    static final String PLACE_URL = "https://ipwho.is/?fields=success,city,latitude,longitude";
+    static final String PLACE_URL = "https://ipwho.is/?fields=success,city,country_code,latitude,longitude";
     private static final String FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
-            + "?latitude=%.1f&longitude=%.1f&current=temperature_2m,weather_code,is_day"
+            + "?latitude=%.2f&longitude=%.2f&current=temperature_2m,weather_code,is_day"
             + "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
 
     /** La ubicación se revisa una vez al día y el clima cada media hora. */
@@ -68,7 +68,7 @@ final class GuideWeather {
         if (city.isEmpty() || Math.abs(latitude) > 90d || Math.abs(longitude) > 180d) {
             throw new JSONException("Ubicación incompleta.");
         }
-        return new Place(city, latitude, longitude);
+        return new Place(city, Math.round(latitude * 10d) / 10d, Math.round(longitude * 10d) / 10d);
     }
 
     static String forecastUrl(Place place) {

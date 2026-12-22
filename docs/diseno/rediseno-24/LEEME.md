@@ -52,3 +52,5 @@ Ajustes posteriores a `25-guia-final` (mandan sobre la imagen; `guia-0710.jpg`, 
 
 Hora, fecha y clima arriba a la derecha: `guia-clima.jpg`, hecha con `guia_clima.py despues out.png`
 (programas, temperatura y ciudad de ejemplo). Los demás íconos del clima están en `GuideClock`.
+Su ciudad se escribe en Opciones › Interfaz: `ciudad-interfaz.jpg` y `ciudad-buscar.jpg`
+(`interfaz_control4.py hisense ciudad` y `ciudad-buscar`).
