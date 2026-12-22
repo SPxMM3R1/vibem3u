@@ -178,7 +178,6 @@ abstract class MainSelector extends MainGuide {
     TextView calidadLabelView;
     TextView ladderLabelView;
     TextView inlineLabelView;
-    SelectorBlocks.Block inlineLabelBlock = SelectorBlocks.Block.OPTIONS;
     /** Bloques del render actual y su restauración tras un redibujo en la misma apertura. */
     SelectorBlocks selectorBlocks;
     SelectorBlocks.Snapshot selectorBlocksRestore;
@@ -192,7 +191,6 @@ abstract class MainSelector extends MainGuide {
         calidadLabelView = null;
         ladderLabelView = null;
         inlineLabelView = null;
-        inlineLabelBlock = SelectorBlocks.Block.OPTIONS;
         sourceSelectorOptions.removeAllViews();
         sourceActionRunnables.clear();
         sourceSelectorCloseFocused = false;
@@ -200,7 +198,6 @@ abstract class MainSelector extends MainGuide {
         pulsePlayingVariant = "";
         minimalHeroFallbackTitle = "";
         pulseFitAttempts = 0;
-        inlineFitAttempts = 0;
         alignSelectorHero();
     }
 
@@ -450,12 +447,10 @@ abstract class MainSelector extends MainGuide {
     String minimalHeroFallbackTitle = "";
     android.widget.HorizontalScrollView signalsScroller;
     android.widget.HorizontalScrollView tvvooScroller;
-    android.widget.HorizontalScrollView inlinePulseScroller;
     TextView signalsLabelView;
     /** TvVoo no cabe sin desplazar sus barras: el encabezado lleva la posición del foco. */
     boolean tvvooBarsScroll;
     int pulseFitAttempts;
-    int inlineFitAttempts;
 
     /**
      * Selector «Pulso» liviano (2026-12-05, issue del usuario): al abrir se piden solo la lista
@@ -750,37 +745,6 @@ abstract class MainSelector extends MainGuide {
             target = Math.max(0, target);
             if (target != x) scroller.smoothScrollTo(target, 0);
         });
-    }
-
-    /**
-     * Si las barras en línea no caben en el ancho del panel, el viewport se acorta a lo que
-     * queda tras el rótulo y el foco se desplaza solo (15 barras deben caber sin desplazamiento).
-     */
-    void fitInlinePulseScroller() {
-        android.widget.HorizontalScrollView scroller = inlinePulseScroller;
-        if (scroller == null || stageInline == null) return;
-        View panel = findViewById(R.id.source_selector_panel);
-        int panelWidth = panel == null ? 0
-                : panel.getWidth() - panel.getPaddingLeft() - panel.getPaddingRight();
-        int labelWidth = 0;
-        if (stageInline.getChildCount() > 0 && stageInline.getChildAt(0) instanceof TextView) {
-            labelWidth = stageInline.getChildAt(0).getWidth() + dp(17);
-        }
-        if (panelWidth <= 0 || scroller.getWidth() <= 0) {
-            if (++inlineFitAttempts < 8) stageInline.post(this::fitInlinePulseScroller);
-            return;
-        }
-        inlineFitAttempts = 0;
-        int available = panelWidth - labelWidth;
-        int current = scroller.getLayoutParams().width;
-        if (current > available && available > dp(27)) {
-            ViewGroup.LayoutParams params = scroller.getLayoutParams();
-            params.width = available;
-            scroller.setLayoutParams(params);
-            for (SelectorPulseModel.PulseBar item : pulseBars) {
-                if (item.focused) scrollPulseBarIntoView(item);
-            }
-        }
     }
 
     /**
@@ -1514,11 +1478,37 @@ abstract class MainSelector extends MainGuide {
      */
     void refreshPlayingHeroLive() {
         if (sourceCandidateTask != null || selectorBlocks == null || playbackOptions.isEmpty()) return;
+        if (addLateQualities()) return;
         if (AppStrings.isBlank(minimalHeroQuality())) return;
         if (selectorBlocks.mode() == SelectorBlocks.Mode.INSIDE
                 && (selectorBlocks.isCurrent(SelectorBlocks.Block.SIGNALS)
                 || selectorBlocks.isCurrent(SelectorBlocks.Block.TVVOO))) return;
         restorePlayingHero();
+    }
+
+    /** Pistas con las que ya se intentó agregar «Calidad»: se rearma una sola vez por cada una. */
+    Object lateQualityTracks;
+
+    /** Si la señal informó sus calidades con el selector abierto, lo rearma con «Calidad». */
+    boolean addLateQualities() {
+        if (player == null || playbackChannel == null || providerPending || sourceCandidates.isEmpty()) {
+            return false;
+        }
+        for (PlaybackOption option : playbackOptions) if (option.quality != null) return false;
+        Object tracks = player.getCurrentTracks();
+        if (tracks == lateQualityTracks
+                || collectVideoTrackOptions(player.getCurrentTracks()).isEmpty()) return false;
+        lateQualityTracks = tracks;
+        boolean direct = true;
+        for (ResolvedPlaybackCandidate candidate : sourceCandidates) {
+            direct &= SelectorPulseModel.isDirectSignal(candidate);
+        }
+        if (direct && !TvVooBackup.directBackupsOf(playbackChannel).isEmpty()) {
+            renderDirectQualitySelector(playbackChannel);
+        } else {
+            renderSourceSelectorOptions();
+        }
+        return true;
     }
 
     /**
@@ -1717,61 +1707,32 @@ abstract class MainSelector extends MainGuide {
             pulse &= SelectorPulseModel.isDirectSignal(option.sourceCandidate);
             sourceIndex++;
         }
-        boolean sourcesInLadder = !hasQualities && !pulse;
+        boolean sourcesInLadder = !hasQualities;
         List<String> shortNames = versions ? shortVersionNames(sourceNames) : sourceNames;
-        if (hasQualities && (!hasSources || pulse)) {
+        // Con barras siempre van columnas, también sin calidades (respaldo que recién abre).
+        if (pulse || hasQualities && !hasSources) {
             renderMinimalScreens(pulse, sourceNames.size());
             return;
         }
         minimalStage(hasSources && !sourcesInLadder ? sourceLabel : "",
                 sourcesInLadder ? sourceLabel
                         : hasQualities ? getString(R.string.source_selector_quality_title) : null);
-        LinearLayout pulseRow = null;
-        if (pulse) {
-            stageInline.setGravity(Gravity.BOTTOM);
-            // Las marcas comparten línea base con los subtítulos (24 dp): mismo relleno que
-            // en las columnas de barras del modo pantallas.
-            stageInline.setPadding(0, 0, 0, dp(PULSE_FOOT_DP));
-            pulseRow = newPulseRow();
-            // Ya medida la fila, las barras se ajustan a su alto (ver refreshPulseBars).
-            pulseRow.post(this::refreshPulseBars);
-            inlinePulseScroller = pulseScroller(pulseRow);
-            stageInline.addView(inlinePulseScroller, new LinearLayout.LayoutParams(
-                    pulseContentWidth(sourceNames.size()), pulseBoxHeight()));
-            stageInline.post(this::fitInlinePulseScroller);
-        }
         int segment = stageSegmentWidth(sourcesInLadder ? sourceNames.size() : qualityCount);
         int actionsLine = hasSources && hasQualities ? 2 : 1;
         String inUseSource = "";
         int sourcePosition = 0;
         // Modo sin barras (paso 3): las opciones son un solo bloque, en el orden en que se
-        // ven —primero la fila de arriba (calidades), después la de abajo (versiones)—, y el
-        // pulso en línea es el bloque Señales.
+        // ven: primero la fila de arriba (calidades), después la de abajo (versiones).
         List<String> ladderIds = new ArrayList<>();
         List<String> inlineIds = new ArrayList<>();
         // Ids de calidad únicos por alto + bitrate (con sufijo si aún se repiten), alineados
         // con playbackOptions: las dos 1080 de Mega no comparten id y el foco puede pasar entre ellas.
         List<String> qualityIds = SelectorLabels.qualityItemIds(playbackOptions);
-        if (pulse) inlineLabelBlock = SelectorBlocks.Block.SIGNALS;
         for (int index = 0; index < playbackOptions.size(); index++) {
             final int optionIndex = index;
             PlaybackOption option = playbackOptions.get(index);
             View view;
             boolean ladder;
-            if (option.sourceCandidate != null && pulse) {
-                final int position = sourcePosition;
-                if (option.selected) inUseSource = shortNames.get(sourcePosition);
-                sourcePosition++;
-                view = pulseBar(position, option.sourceCandidate.getVariantId(), option.selected);
-                LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
-                        dp(SelectorPulseModel.PULSE_PITCH_DP),
-                        LinearLayout.LayoutParams.WRAP_CONTENT);
-                pulseRow.addView(view, barParams);
-                registerMinimalItem(view, SelectorBlocks.Block.SIGNALS,
-                        option.sourceCandidate.getVariantId(), option.selected,
-                        SELECTOR_ITEM_BAR, () -> selectPlaybackOption(optionIndex));
-                continue;
-            }
             if (option.sourceCandidate != null) {
                 String shortName = shortNames.get(sourcePosition++);
                 ResolvedPlaybackCandidate candidate = option.sourceCandidate;
@@ -1802,12 +1763,6 @@ abstract class MainSelector extends MainGuide {
                         () -> selectPlaybackOption(optionIndex));
             }
         }
-        if (pulse) {
-            for (SelectorPulseModel.PulseBar item : pulseBars) item.scroller = inlinePulseScroller;
-            refreshPulseBars();
-            Channel pulseChannel = playbackChannel;
-            startPulseLiveMeasure(pulseChannel == null ? "" : PlaybackPreferences.channelIdentity(pulseChannel));
-        }
         String section = hasSources && hasQualities ? getString(R.string.source_selector_title)
                 : hasQualities ? getString(R.string.source_selector_quality_title) : sourceLabel;
         setMinimalEyebrow(section);
@@ -1830,16 +1785,10 @@ abstract class MainSelector extends MainGuide {
         attachStageTech();
         fitSourceSelectorList(sourceCandidateViews.size());
         List<SelectorBlocks.BlockDef> defs = new ArrayList<>();
-        if (pulse) {
-            defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.SIGNALS,
-                    itemIdsOf(SelectorBlocks.Block.SIGNALS),
-                    inUseItemOf(SelectorBlocks.Block.SIGNALS)));
-        } else {
-            List<String> ids = new ArrayList<>(ladderIds);
-            ids.addAll(inlineIds);
-            defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.OPTIONS, ids,
-                    inUseItemOf(SelectorBlocks.Block.OPTIONS)));
-        }
+        List<String> ids = new ArrayList<>(ladderIds);
+        ids.addAll(inlineIds);
+        defs.add(SelectorBlocks.BlockDef.options(SelectorBlocks.Block.OPTIONS, ids,
+                inUseItemOf(SelectorBlocks.Block.OPTIONS)));
         addActionDefs(defs);
         installSelectorBlocks(defs);
     }
@@ -2061,9 +2010,14 @@ abstract class MainSelector extends MainGuide {
                 ? getString(R.string.source_selector_title)
                 : getString(R.string.source_selector_quality_title);
         setMinimalEyebrow(section);
+        // Sin imagen todavía, el grande dice qué señal se abrió («Respaldo 2»).
         minimalHeroFallbackTitle = section;
+        for (PlaybackOption option : playbackOptions) {
+            if (option.sourceCandidate != null && option.selected
+                    && !AppStrings.isBlank(option.label)) minimalHeroFallbackTitle = option.label;
+        }
         String hero = minimalHeroQuality();
-        sourceSelectorTitle.setText(!AppStrings.isBlank(hero) ? hero : section);
+        sourceSelectorTitle.setText(!AppStrings.isBlank(hero) ? hero : minimalHeroFallbackTitle);
         updateHeroMeta();
         minimalActions(0);
         attachStageTech();
@@ -2109,7 +2063,6 @@ abstract class MainSelector extends MainGuide {
         tvvooBars.clear();
         signalsScroller = null;
         tvvooScroller = null;
-        inlinePulseScroller = null;
         signalsLabelView = null;
         tvvooBarsScroll = false;
         versionHeader = null;
@@ -2341,7 +2294,7 @@ abstract class MainSelector extends MainGuide {
         paintSectionLabel(signalsLabelView, SelectorBlocks.Block.SIGNALS);
         paintSectionLabel(versionHeader, SelectorBlocks.Block.TVVOO);
         paintSectionLabel(ladderLabelView, SelectorBlocks.Block.OPTIONS);
-        paintSectionLabel(inlineLabelView, inlineLabelBlock);
+        paintSectionLabel(inlineLabelView, SelectorBlocks.Block.OPTIONS);
     }
 
     /**
