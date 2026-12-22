@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Línea de tiempo del aviso «Mejor calidad disponible» (12 s): 1 dp, pista blanca al
+     18 % y avance blanco al 75 % (190), como el mockup 24-calidad. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <solid android:color="#2EFFFFFF" />
+            <size android:height="1dp" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <solid android:color="#BEFFFFFF" />
+                <size android:height="1dp" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

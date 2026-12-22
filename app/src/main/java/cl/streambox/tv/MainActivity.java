@@ -169,6 +169,7 @@ public final class MainActivity extends MainSelector {
         loadingPanel = findViewById(R.id.loading_panel);
         loadingText = findViewById(R.id.loading_text);
         loadingKicker = findViewById(R.id.loading_kicker);
+        loadingShadow = findViewById(R.id.loading_shadow);
         playbackErrorOverlay = findViewById(R.id.playback_error_overlay);
         playbackErrorTitle = findViewById(R.id.playback_error_title);
         playbackErrorEyebrow = findViewById(R.id.playback_error_eyebrow);
@@ -184,7 +185,7 @@ public final class MainActivity extends MainSelector {
         noticeOverlay = findViewById(R.id.notice_overlay);
         noticeText = findViewById(R.id.notice_text);
         if (playbackErrorRetry != null) {
-            SceneDialog.boldWhenFocused(playbackErrorRetry, playbackErrorSecondary);
+            SceneDialog.window24WhenFocused(playbackErrorRetry, playbackErrorSecondary);
         }
         clock = findViewById(R.id.clock);
         android.view.ViewStub detailStub = findViewById(R.id.programme_detail_stub);
@@ -222,7 +223,9 @@ public final class MainActivity extends MainSelector {
         qualityUpgradeMessage = findViewById(R.id.quality_upgrade_message);
         qualityUpgradeSwitch = findViewById(R.id.quality_upgrade_switch);
         qualityUpgradeDismiss = findViewById(R.id.quality_upgrade_dismiss);
-        SceneDialog.boldWhenFocused(qualityUpgradeSwitch, qualityUpgradeDismiss);
+        SceneDialog.window24WhenFocused(qualityUpgradeSwitch, qualityUpgradeDismiss);
+        SceneDialog.applyAndAnchorWindow24Buttons(
+                (View) qualityUpgradeSwitch.getParent(), qualityUpgradeSwitch);
         qualityUpgradeTimer = findViewById(R.id.quality_upgrade_timer);
         qualityUpgradeSwitch.setOnClickListener(view -> acceptQualityUpgrade());
         qualityUpgradeDismiss.setOnClickListener(view -> hideQualityUpgrade());

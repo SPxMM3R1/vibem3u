@@ -68,6 +68,16 @@
         <item name="android:textColor">@color/scene24_button_danger_text</item>
     </style>
 
+    <!-- Raya de progreso de la actualización (rediseño 24): 1 dp blanca sobre pista al 18 %. -->
+    <style name="Widget.VibeM3U.Scene24Progress" parent="android:Widget.Material.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/line_progress24</item>
+        <item name="android:indeterminateDrawable">@drawable/line_progress24_indeterminate</item>
+        <item name="android:indeterminateOnly">false</item>
+        <item name="android:minHeight">1dp</item>
+        <item name="android:maxHeight">1dp</item>
+        <item name="android:mirrorForRtl">false</item>
+    </style>
+
     <!-- Barra de avance fina (0.6.78): ver drawable/line_progress.xml. -->
     <style name="Widget.VibeM3U.LineProgress" parent="android:Widget.Material.ProgressBar.Horizontal">
         <item name="android:progressDrawable">@drawable/line_progress</item>

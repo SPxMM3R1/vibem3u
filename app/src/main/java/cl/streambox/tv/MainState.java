@@ -339,6 +339,8 @@ abstract class MainState extends Activity {
     TextView loadingText;
     /** «CONECTANDO» sobre el paso de carga (0.5.99, moderno). */
     TextView loadingKicker;
+    /** Sombra ovalada tras la carga, solo con el aviso de señal inestable sobre el video. */
+    View loadingShadow;
     /** Pantalla de error y aviso breve (0.5.99, moderno; null en el clásico no se usan). */
     View playbackErrorOverlay;
     TextView playbackErrorTitle;

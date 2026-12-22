@@ -1,25 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aviso de recordatorio (0.5.98, «Flotante minimalista»): texto en la esquina superior derecha
-     sobre una sombra suave que nace de la esquina, sin panel. «Ver» es una acción de texto. -->
+<!-- Aviso de recordatorio sobre otras apps (rediseño «ventanas chicas», mockup
+     22-recordatorio): columna de 280 dp a 36 dp del borde derecho, sobre una sola sombra
+     ovalada sin panel. Las alturas son líneas base desde el borde superior: rótulo a
+     49 dp, título a 75 dp y «Ver» a 101 dp. El relojito de 9 dp lo dibuja ReminderOverlay
+     (GuideNoticeMark) a la izquierda del rótulo, sin tocar permisos ni toques. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/reminder_background">
+    android:layout_height="match_parent">
+
+    <!-- Óvalo de 800 × 330 dp: vista cuadrada de 330 dp estirada a lo ancho (scaleX). -->
+    <View
+        android:layout_width="330dp"
+        android:layout_height="330dp"
+        android:layout_gravity="top|end"
+        android:layout_marginEnd="15dp"
+        android:background="@drawable/reminder_shade"
+        android:scaleX="2.424242"
+        android:transformPivotX="165dp"
+        android:transformPivotY="165dp" />
 
     <LinearLayout
         android:layout_width="280dp"
         android:layout_height="wrap_content"
         android:layout_gravity="top|end"
-        android:layout_marginTop="40dp"
-        android:layout_marginEnd="48dp"
+        android:layout_marginTop="42dp"
+        android:layout_marginEnd="36dp"
         android:orientation="vertical">
 
         <TextView
             android:id="@+id/reminder_kicker"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:drawablePadding="6dp"
-            android:drawableStart="@drawable/reminder_ring"
             android:ellipsize="end"
             android:fontFamily="@font/roboto_medium"
             android:gravity="center_vertical"
@@ -27,14 +38,15 @@
             android:letterSpacing="0.2"
             android:maxLines="1"
             android:textAllCaps="true"
-            android:textColor="#9EFFFFFF"
+            android:textColor="#EBFFFFFF"
             android:textSize="7.5sp" />
 
+        <!-- Rótulo→título: 26 dp entre líneas base (2 dp + 3,5 dp + 20,5 dp). -->
         <TextView
             android:id="@+id/reminder_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="3.5dp"
             android:ellipsize="end"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
@@ -46,22 +58,13 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
+        <!-- Título→«Ver»: 26 dp (5,5 dp + 10 dp + 10,5 dp). -->
         <Button
             android:id="@+id/reminder_watch"
+            style="@style/Widget.VibeM3U.Scene24Button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/scene_button"
-            android:includeFontPadding="false"
-            android:minHeight="0dp"
-            android:minWidth="0dp"
-            android:paddingBottom="7dp"
-            android:paddingTop="4dp"
-            android:stateListAnimator="@null"
-            android:text="@string/reminder_watch_now"
-            android:textAllCaps="false"
-            android:textColor="@color/scene_button_text"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="10dp"
+            android:text="@string/reminder_watch_now" />
     </LinearLayout>
 </FrameLayout>

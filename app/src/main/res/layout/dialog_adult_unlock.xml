@@ -1,117 +1,105 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Desbloquear canales de adultos (0.6.36, mockup aprobado «Aplicalo»). Escena como dialog_scene:
-     velo, degradado desde abajo y contenido abajo a la izquierda; el teclado va a la derecha y
-     AdultChannelScenes lo llena. -->
+<!-- Desbloquear canales de adultos (0.6.36).
+     Rediseño 24 (`24-adultos.jpg` / `24-adultos-corto.jpg`): velo WindowVeilView y contenido
+     abajo a la izquierda. Las alturas son líneas base desde el borde inferior: margen 32 dp
+     a la izquierda y, abajo, 21,5 dp = base 24 dp de «Cancelar» (11 sp, con su bajada
+     descontada); el estado va a 48 dp, la raya a 72 dp, los puntos de 7 dp 9 dp sobre la
+     raya (centros cada 17 dp, dibujados por AdultPinDotsView) y la última línea del mensaje
+     a 111 dp (ancho 330 dp). El teclado ocupa celdas de 62 × 42 dp con centros en
+     x = 450/512/574 dp; sus líneas base quedan a 150/108/66/24 dp. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <View
+    <cl.streambox.tv.WindowVeilView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#33000000" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/scene_scrim_start" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="440dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/scene_scrim" />
+        android:layout_height="match_parent" />
 
     <LinearLayout
+        android:layout_width="330dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="21.5dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:fontFamily="@font/roboto_medium"
+            android:letterSpacing="0.2"
+            android:text="@string/adult_channels_section"
+            android:textAllCaps="true"
+            android:textColor="#9EFFFFFF"
+            android:textSize="7.5sp" />
+
+        <!-- Rótulo→título: 36 dp entre líneas base (8 dp con la bajada y la subida contadas). -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:includeFontPadding="false"
+            android:letterSpacing="-0.015"
+            android:text="@string/adult_channels_unlock"
+            android:textColor="@color/white"
+            android:textSize="28sp"
+            android:textStyle="bold" />
+
+        <!-- Título→mensaje: 24 dp (7 dp); mensaje→puntos: última línea a 111 dp y borde
+             superior de los puntos a 88 dp (20,5 dp). -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.28"
+            android:text="@string/adult_unlock_message"
+            android:textColor="#BDFFFFFF"
+            android:textSize="11sp" />
+
+        <cl.streambox.tv.AdultPinDotsView
+            android:id="@+id/adult_pin_dots"
+            android:layout_width="match_parent"
+            android:layout_height="7dp"
+            android:layout_marginTop="20.5dp" />
+
+        <!-- Raya de 330 × 1 dp a 72 dp (borde superior a 72 dp): 9 dp sobre ella van los puntos. -->
+        <View
+            android:layout_width="330dp"
+            android:layout_height="1dp"
+            android:layout_marginTop="9dp"
+            android:background="#46FFFFFF" />
+
+        <!-- Estado a 48 dp (10 sp ámbar); su lugar queda siempre reservado (12,5 dp). -->
+        <TextView
+            android:id="@+id/adult_pin_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="13dp"
+            android:includeFontPadding="false"
+            android:minHeight="12.5dp"
+            android:textColor="#FFC266"
+            android:textSize="10sp" />
+
+        <!-- Estado→acciones: siguiente base 24 dp abajo (11 dp). -->
+        <Button
+            android:id="@+id/adult_cancel"
+            style="@style/Widget.VibeM3U.Scene24Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="11dp"
+            android:text="@string/cancel" />
+    </LinearLayout>
+
+    <!-- Teclado: celdas de 62 × 42 dp; primera columna centrada en x = 450 dp (419 + 31) y
+         la última fila con su base a 24 dp (3 dp de margen + centro de la celda). -->
+    <GridLayout
+        android:id="@+id/adult_keypad"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="48dp"
-        android:gravity="bottom"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="330dp"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:includeFontPadding="false"
-                android:fontFamily="@font/roboto_medium"
-                android:letterSpacing="0.2"
-                android:text="@string/adult_channels_section"
-                android:textAllCaps="true"
-                android:textColor="#9EFFFFFF"
-                android:textSize="7.5sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="9dp"
-                android:includeFontPadding="false"
-                android:letterSpacing="-0.015"
-                android:text="@string/adult_channels_unlock"
-                android:textColor="@color/white"
-                android:textSize="30sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="9dp"
-                android:lineSpacingMultiplier="1.4"
-                android:text="@string/adult_unlock_message"
-                android:textColor="#BDFFFFFF"
-                android:textSize="11sp" />
-
-            <TextView
-                android:id="@+id/adult_pin_dots"
-                android:layout_width="match_parent"
-                android:layout_height="34dp"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/settings_input"
-                android:gravity="center_vertical"
-                android:letterSpacing="0.1"
-                android:textColor="@color/white"
-                android:textSize="20sp" />
-
-            <TextView
-                android:id="@+id/adult_pin_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:minHeight="14dp"
-                android:textColor="@color/amber"
-                android:textSize="9.5sp" />
-
-            <Button
-                android:id="@+id/adult_cancel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="@drawable/scene_button"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/cancel"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
-        </LinearLayout>
-
-        <GridLayout
-            android:id="@+id/adult_keypad"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="48dp"
-            android:columnCount="3" />
-    </LinearLayout>
+        android:layout_marginStart="419dp"
+        android:layout_marginBottom="3dp"
+        android:columnCount="3" />
 </FrameLayout>

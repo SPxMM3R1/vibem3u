@@ -1,33 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Diálogo de actualización (moderno).
-     Estilo «escena» (2026-10-03): el video sigue vivo y atenuado, el degradado negro del OSD
-     sube desde abajo y el contenido va abajo a la izquierda con los márgenes del OSD. -->
+<!-- Diálogo de actualización.
+     Rediseño 24 (`24-actualizacion.jpg` / `24-actualizacion-bajando.jpg`): velo
+     WindowVeilView y contenido abajo a la izquierda. Las alturas son líneas base desde el
+     borde inferior: margen 32 dp a la izquierda y, abajo, 21,5 dp = base 24 dp de las
+     acciones (11 sp, con su bajada descontada); la última línea del mensaje termina a
+     52 dp (ancho 450 dp) y el título va 24 dp sobre su primera línea. Al bajar, el mensaje
+     pasa a ser «Descargando · N %» con base a 66 dp, la raya de progreso de 300 × 1 dp va
+     a 52 dp (AppUpdater ajusta el margen de las acciones: 15,5 dp normal, 16,5 dp con la
+     raya visible) y las acciones se apagan al 35 %. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <View
+    <cl.streambox.tv.WindowVeilView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#33000000" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/scene_scrim_start" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="440dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/scene_scrim" />
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:layout_width="600dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="48dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="21.5dp"
         android:orientation="vertical">
 
         <TextView
@@ -41,79 +35,64 @@
             android:textColor="#9EFFFFFF"
             android:textSize="7.5sp" />
 
+        <!-- Rótulo→título: 36 dp entre líneas base (8 dp con la bajada y la subida contadas). -->
         <TextView
             android:id="@+id/update_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
+            android:layout_marginTop="8dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:text="@string/update_title"
             android:textColor="@color/white"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
+        <!-- Título→mensaje: 24 dp (7 dp); mensaje→acciones: última línea a 52 dp y acciones
+             a 24 dp (15,5 dp). -->
         <TextView
             android:id="@+id/update_message"
             android:layout_width="450dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
-            android:lineSpacingMultiplier="1.4"
+            android:layout_marginTop="7dp"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.28"
             android:textColor="#BDFFFFFF"
             android:maxLines="3"
             android:textSize="11sp" />
 
+        <!-- Solo al bajar: 11,5 dp bajo «Descargando» (base 66 dp) deja su borde superior
+             a 52 dp. -->
         <ProgressBar
             android:id="@+id/update_progress"
-            style="@style/Widget.VibeM3U.LineProgress"
+            style="@style/Widget.VibeM3U.Scene24Progress"
             android:layout_width="300dp"
             android:layout_height="1dp"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="11.5dp"
             android:max="100"
             android:visibility="gone" />
 
         <LinearLayout
+            android:id="@+id/update_actions"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="22dp"
+            android:layout_marginTop="15.5dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/update_install_button"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="23dp"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/update_now"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/update_now" />
 
             <Button
                 android:id="@+id/update_later_button"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/update_later"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/update_later" />
 
         </LinearLayout>
 

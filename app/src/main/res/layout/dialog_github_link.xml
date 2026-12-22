@@ -1,34 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Vincular GitHub para la papelera desde la TV (0.5.90): QR a github.com/login/device y
      el código de vinculación. Mismo estilo que la vinculación Premium.
-     Estilo «escena» (2026-10-03): el video sigue vivo y atenuado, el degradado negro del OSD
-     sube desde abajo y el contenido va abajo a la izquierda con los márgenes del OSD. -->
+     Rediseño «ventanas chicas»: velo #020509 de dos degradados (WindowVeilView) y contenido
+     abajo a la izquierda. Las alturas son líneas base desde el borde inferior: margen 32 dp
+     a la izquierda y, abajo, 21,5 dp = base 24 dp de «Cancelar» (11 sp, con su bajada
+     descontada); estado a 48 dp, código a 79 dp y última línea del mensaje a 127 dp; el
+     título va 24 dp sobre su primera línea y el rótulo 36 dp sobre la del título. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <View
+    <cl.streambox.tv.WindowVeilView
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#33000000" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@drawable/scene_scrim_start" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="440dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/scene_scrim" />
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:layout_width="600dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="48dp"
-        android:layout_marginBottom="48dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="21.5dp"
         android:orientation="vertical">
 
         <TextView
@@ -42,88 +33,78 @@
             android:textColor="#9EFFFFFF"
             android:textSize="7.5sp" />
 
+        <!-- Rótulo→título: 36 dp entre líneas base (8 dp con la bajada y la subida contadas). -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
+            android:layout_marginTop="8dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:text="@string/github_link_title"
             android:textColor="@color/white"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
+        <!-- Título→mensaje: 24 dp (7 dp); mensaje→código: última línea a 127 dp y código
+             a 79 dp (10,5 dp). -->
         <TextView
             android:layout_width="500dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="9dp"
-            android:lineSpacingMultiplier="1.4"
+            android:layout_marginTop="7dp"
+            android:includeFontPadding="false"
+            android:lineSpacingMultiplier="1.28"
             android:text="@string/github_link_message"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
+        <!-- Código: 38 sp Light, sin celdas; 6 dp entre letras (0,1579 em) además de su ancho. -->
         <TextView
             android:id="@+id/github_link_code"
             android:layout_width="wrap_content"
-            android:layout_height="52dp"
-            android:layout_marginTop="15dp"
-            android:background="@drawable/scene_code_cell"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10.5dp"
             android:fontFamily="@font/roboto_light"
-            android:gravity="center"
             android:includeFontPadding="false"
-            android:paddingStart="0dp"
-            android:paddingEnd="0dp"
+            android:letterSpacing="0.1579"
             android:textColor="@color/white"
-            android:textSize="38sp"
-            android:letterSpacing="0.16" />
+            android:textSize="38sp" />
 
+        <!-- Código→estado: 31 dp (11,5 dp). -->
         <TextView
             android:id="@+id/github_link_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="13dp"
+            android:layout_marginTop="11.5dp"
             android:includeFontPadding="false"
-            android:drawablePadding="7dp"
-            android:drawableStart="@drawable/scene_status_dot"
-            android:gravity="center_vertical"
             android:textColor="#9EFFFFFF"
-            android:textSize="10.5sp" />
+            android:textSize="10sp" />
 
+        <!-- Estado→acciones: 24 dp (11 dp). -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="11dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/github_link_cancel"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/cancel"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/cancel" />
 
         </LinearLayout>
 
     </LinearLayout>
 
+    <!-- QR: cuadro de 150 dp a 36 dp del borde derecho, con su borde inferior a 48 dp;
+         la dirección va centrada bajo el cuadro, con su línea base a 24 dp. -->
     <LinearLayout
-        android:layout_width="wrap_content"
+        android:layout_width="150dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_marginEnd="48dp"
-        android:layout_marginBottom="48dp"
-        android:gravity="center_horizontal"
+        android:layout_marginEnd="36dp"
+        android:layout_marginBottom="21.5dp"
         android:orientation="vertical">
 
         <ImageView
@@ -137,11 +118,12 @@
 
         <TextView
             android:id="@+id/github_link_address"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="14dp"
+            android:gravity="center_horizontal"
             android:includeFontPadding="false"
-            android:textColor="@color/minimal_muted"
-            android:textSize="9.5sp" />
+            android:textColor="#9EFFFFFF"
+            android:textSize="10sp" />
     </LinearLayout>
 </FrameLayout>

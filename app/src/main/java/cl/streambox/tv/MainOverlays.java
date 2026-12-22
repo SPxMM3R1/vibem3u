@@ -117,6 +117,28 @@ abstract class MainOverlays extends MainPlayback {
         mainHandler.removeCallbacks(hideResourceWarning);
         resourceWarningVisible = false;
         resourceWarningUntilElapsedRealtime = 0L;
+        // Sin aviso no hay sombra sobre el video y el rótulo vuelve a blanco al 62 %.
+        if (loadingShadow != null) loadingShadow.setVisibility(View.GONE);
+        if (loadingKicker != null) {
+            loadingKicker.setText(R.string.loading_kicker);
+            loadingKicker.setTextColor(0x9EFFFFFF);
+        }
+    }
+
+    /**
+     * Rótulo de la carga: «Conectando» blanco al 62 %, o «Señal inestable» en ámbar
+     * {@code #FFC266} con su sombra ovalada detrás, solo sobre el video.
+     */
+    void setLoadingKickerUnstable(boolean unstable) {
+        if (loadingKicker != null) {
+            loadingKicker.setText(unstable
+                    ? R.string.loading_kicker_unstable : R.string.loading_kicker);
+            loadingKicker.setTextColor(unstable ? 0xFFFFC266 : 0x9EFFFFFF);
+            loadingKicker.setVisibility(View.VISIBLE);
+        }
+        if (loadingShadow != null) {
+            loadingShadow.setVisibility(unstable ? View.VISIBLE : View.GONE);
+        }
     }
 
     void resetResourceWarningState() {
@@ -163,7 +185,7 @@ abstract class MainOverlays extends MainPlayback {
         clearResourceWarning();
         showLoadingState(getString(messageId));
         resourceWarningVisible = true;
-        if (loadingKicker != null) loadingKicker.setText(R.string.loading_kicker_unstable);
+        setLoadingKickerUnstable(true);
         resourceWarningUntilElapsedRealtime = now + RESOURCE_WARNING_VISIBLE_MS;
         resourceWarningCooldownUntilElapsedRealtime =
                 now + RESOURCE_WARNING_COOLDOWN_MS;
@@ -434,11 +456,7 @@ abstract class MainOverlays extends MainPlayback {
      */
     void showModernLoadingStep(String step) {
         if (loadingProgress != null) loadingProgress.setVisibility(View.VISIBLE);
-        if (loadingKicker != null) {
-            loadingKicker.setText(resourceWarningVisible
-                    ? R.string.loading_kicker_unstable : R.string.loading_kicker);
-            loadingKicker.setVisibility(View.VISIBLE);
-        }
+        setLoadingKickerUnstable(resourceWarningVisible);
         if (step.equals(loadingMessageBase)) return;
         loadingMessageBase = step;
         loadingText.animate().cancel();
@@ -472,17 +490,6 @@ abstract class MainOverlays extends MainPlayback {
             if (!AppStrings.isBlank(channel.getGroup())) eyebrow += " · " + channel.getGroup().trim();
             osdEyebrow.setText(eyebrow);
         }
-    }
-
-    /** Etiqueta en mayúsculas espaciadas dentro de un texto mixto (no hay span de interletrado). */
-    static String spacedCaps(String value) {
-        String upper = value.toUpperCase(Locale.forLanguageTag("es-CL"));
-        StringBuilder out = new StringBuilder(upper.length() * 2);
-        for (int index = 0; index < upper.length(); index++) {
-            if (index > 0) out.append('\u200A');
-            out.append(upper.charAt(index));
-        }
-        return out.toString();
     }
 
     SimpleDateFormat osdTimeFormat;
@@ -1540,46 +1547,26 @@ abstract class MainOverlays extends MainPlayback {
         }
         boolean inGuide = isGuideVisible();
         String kicker = getString(kickerId);
+        // Etiqueta 7,5 sp Medium con interletrado 0,2 al 55 % (como el OSD), aire de 9 dp
+        // y mensaje 11 sp al 92 %: dentro de la Guía va en la línea de «Todos ▾» y fuera,
+        // centrado abajo (mockup 22-aviso), con las mismas letras.
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
-        if (inGuide) {
-            // En la Guía: etiqueta 7,5 sp Medium con interletrado 0,2 al 55 % (como el OSD),
-            // aire de 9 dp y mensaje 11 sp al 92 %; va en la línea de «Todos ▾».
-            String label = kicker.toUpperCase(Locale.forLanguageTag("es-CL"));
-            line.append(label).append(' ').append(text);
-            OsdLabelSpan.apply(this, line, label.length(), 0.2f, 0x8CFFFFFF, 9f);
-            line.setSpan(new android.text.style.ForegroundColorSpan(0xEBFFFFFF),
-                    label.length() + 1, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        } else {
-            line.append(spacedCaps(kicker));
-            line.setSpan(new android.text.style.RelativeSizeSpan(0.7f), 0, line.length(), 0);
-            line.setSpan(new android.text.style.ForegroundColorSpan(0x8CFFFFFF), 0, line.length(), 0);
-            line.append("    ").append(text);
-        }
+        String label = kicker.toUpperCase(Locale.forLanguageTag("es-CL"));
+        line.append(label).append(' ').append(text);
+        OsdLabelSpan.apply(this, line, label.length(), 0.2f, 0x8CFFFFFF, 9f);
+        line.setSpan(new android.text.style.ForegroundColorSpan(0xEBFFFFFF),
+                label.length() + 1, line.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         noticeText.setText(line);
-        if (inGuide) {
-            // Marca de 9 dp: relojito blanco si es recordatorio; si no, punto del color de hoy
-            // centrado en ese mismo espacio. Con 4 dp de aire la etiqueta empieza a los 13 dp.
-            int markSize = dpToPx(9);
-            int dotColor = kind == NOTICE_WARN ? 0xFFFFC266
-                    : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0;
-            GuideNoticeMark mark = new GuideNoticeMark(markSize, kind == NOTICE_REMINDER, dotColor);
-            mark.setBounds(0, 0, markSize, markSize);
-            noticeText.setCompoundDrawablesRelative(mark, null, null, null);
-            noticeText.setCompoundDrawablePadding(dpToPx(4));
-        } else {
-            android.graphics.drawable.GradientDrawable mark = new android.graphics.drawable.GradientDrawable();
-            mark.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            int size = dpToPx(kind == NOTICE_REMINDER ? 6 : 5);
-            mark.setSize(size, size);
-            if (kind == NOTICE_REMINDER) {
-                mark.setStroke(Math.max(1, dpToPx(1)), 0xFF00B8D9);
-            } else {
-                mark.setColor(kind == NOTICE_WARN ? 0xFFFFC266 : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0);
-            }
-            mark.setBounds(0, 0, size, size);
-            noticeText.setCompoundDrawablesRelative(mark, null, null, null);
-            noticeText.setCompoundDrawablePadding(dpToPx(8));
-        }
+        // Marca de 9 dp: relojito blanco si es recordatorio; si no, punto del color de hoy
+        // centrado en ese mismo espacio (los avisos sin relojito siguen sin él). En la Guía
+        // van 4 dp de aire (la etiqueta empieza a los 13 dp); fuera, 7 dp (mockup 22-aviso).
+        int markSize = dpToPx(9);
+        int dotColor = kind == NOTICE_WARN ? 0xFFFFC266
+                : kind == NOTICE_PROGRESS ? 0xFF00B8D9 : 0xFF5BE9A0;
+        GuideNoticeMark mark = new GuideNoticeMark(markSize, kind == NOTICE_REMINDER, dotColor);
+        mark.setBounds(0, 0, markSize, markSize);
+        noticeText.setCompoundDrawablesRelative(mark, null, null, null);
+        noticeText.setCompoundDrawablePadding(dpToPx(inGuide ? 4 : 7));
         mainHandler.removeCallbacks(hideNotice);
         // Con la Guía visible el aviso va arriba a la derecha; fuera, donde siempre.
         applyNoticeLayout(inGuide);
@@ -1601,8 +1588,9 @@ abstract class MainOverlays extends MainPlayback {
     View guideNoticeShade;
 
     /**
-     * Posición del aviso según el modo. Fuera de la Guía queda como en `notice_overlay.xml`
-     * (abajo al centro, sombra de siempre). Con la Guía visible va en la línea de «Todos ▾»:
+     * Posición del aviso según el modo. Fuera de la Guía: una línea centrada con la base
+     * a 24 dp del borde inferior, sobre la sombra de `notice_overlay.xml`. Con la Guía
+     * visible va en la línea de «Todos ▾»:
      * línea base a 36 dp del borde superior, alineado a la derecha a 36 dp del borde derecho,
      * con la sombra suave #020509 centrada en el aviso. Se rearma en cada aviso, así al volver
      * a mostrar uno fuera de la Guía no queda nada de esta posición.
@@ -1622,7 +1610,9 @@ abstract class MainOverlays extends MainPlayback {
             FrameLayout.LayoutParams textParams = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             textParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
-            textParams.bottomMargin = dpToPx(40);
+            // Línea base a 24 dp del borde inferior: el texto termina 24 dp menos su bajada.
+            textParams.bottomMargin = dpToPx(24)
+                    - noticeText.getPaint().getFontMetricsInt().descent;
             noticeText.setLayoutParams(textParams);
             if (noticeShade != null) noticeShade.setVisibility(View.VISIBLE);
             if (guideNoticeShade != null) guideNoticeShade.setVisibility(View.GONE);
@@ -1670,12 +1660,13 @@ abstract class MainOverlays extends MainPlayback {
     }
 
     /**
-     * Marca del aviso dentro de la Guía, en una caja de 9 dp: relojito blanco (alfa 235) de
-     * 4,5 dp de radio y trazo de 1 dp —agujas a las 12 y a las 3-4— o punto de 2,5 dp de
-     * radio centrado en la misma caja. La TextView centra el dibujo sobre la línea, así el
-     * centro queda ~3,9 dp sobre la línea base.
+     * Marca del aviso (dentro y fuera de la Guía, y el relojito del recordatorio), en una
+     * caja de 9 dp: relojito blanco (alfa 235) de 4,5 dp de radio y trazo de 1 dp —agujas
+     * a las 12 y a las 3-4— o punto de 2,5 dp de radio centrado en la misma caja. La
+     * TextView centra el dibujo sobre la línea, así el centro queda ~3,9 dp sobre la
+     * línea base.
      */
-    private static final class GuideNoticeMark extends Drawable {
+    static final class GuideNoticeMark extends Drawable {
         private final int sizePx;
         private final boolean clock;
         private final int dotColor;
@@ -1752,7 +1743,7 @@ abstract class MainOverlays extends MainPlayback {
         playbackErrorOverlay.setVisibility(View.GONE);
     }
 
-    /** Canal que no abrió o se cortó: logo, «● SIN SEÑAL · 001 · TVN», causa y acciones. */
+    /** Canal que no abrió o se cortó: logo, «SIN SEÑAL · 001 · TVN», causa y acciones. */
     void showPlaybackErrorScreen() {
         Channel channel = channels.isEmpty() || channelIndex < 0 || channelIndex >= channels.size()
                 ? null : channels.get(channelIndex);
@@ -1773,14 +1764,15 @@ abstract class MainOverlays extends MainPlayback {
         if (tried.size() > 1) {
             playbackErrorTitle.setText(R.string.playback_error_title_all);
             playbackErrorMessage.setText(R.string.playback_error_all_message);
+            // Cada nombre va seguido de un punto rosa de 4 dp (6 dp antes, 12 dp después),
+            // centrado 3,5 dp sobre la línea base, como en el mockup 22-error-todas.
             android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
+            TriedDotSpan dot = new TriedDotSpan(dpToPx(6), dpToPx(4), dpToPx(12), dpToPx(3.5f));
             for (String label : tried) {
-                if (line.length() > 0) line.append("      ");
-                line.append(label).append("  ");
-                int dot = line.length();
+                line.append(label);
+                int start = line.length();
                 line.append("●");
-                line.setSpan(new android.text.style.ForegroundColorSpan(0xD9FF9A9A), dot, dot + 1, 0);
-                line.setSpan(new android.text.style.RelativeSizeSpan(0.6f), dot, dot + 1, 0);
+                line.setSpan(dot, start, start + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             playbackErrorTried.setText(line);
             playbackErrorTried.setVisibility(View.VISIBLE);
@@ -1811,11 +1803,14 @@ abstract class MainOverlays extends MainPlayback {
         playbackErrorCode.setText(detail == null || AppStrings.isBlank(detail) ? ""
                 : SafePlaybackText.detail(detail.replace('\n', ' ')));
         playbackErrorSecondary.setText(R.string.playback_error_settings);
-        playbackErrorHint.setVisibility(View.GONE);
+        // Sin ayuda visible, pero ocupando su sitio: las acciones quedan a 48 dp igual que
+        // en el error de canal (mockup 22-error), no bajan al borde.
+        playbackErrorHint.setVisibility(View.INVISIBLE);
         presentPlaybackErrorScreen();
     }
 
     void presentPlaybackErrorScreen() {
+        if (playbackErrorHint != null) playbackErrorHint.setText(errorHintText());
         if (isGuideVisible() || settingsOpen) {
             playbackErrorDeferred = true;
             return;
@@ -1827,15 +1822,68 @@ abstract class MainOverlays extends MainPlayback {
                 Locale.forLanguageTag("es-CL")).format(now));
         playbackErrorOverlay.setVisibility(View.VISIBLE);
         playbackErrorRetry.requestFocus();
+        SceneDialog.applyAndAnchorWindow24Buttons(playbackErrorOverlay, playbackErrorRetry);
     }
 
-    /** «● SIN SEÑAL · 001 · TVN»: punto y estado en ámbar (aviso, DISENO.md). */
-    CharSequence warningEyebrow(String state, String where) {
-        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder("●  ");
-        text.append(state);
-        text.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFC266), 0, text.length(), 0);
-        if (!AppStrings.isBlank(where)) text.append(" · ").append(where);
+    /** «▲ ▼ cambia de canal»: las flechas van a 7,5 sp, como en el mockup (DejaVu chico). */
+    CharSequence errorHintText() {
+        String hint = getString(R.string.playback_error_hint);
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(hint);
+        int words = hint.indexOf('c');
+        if (words > 0) {
+            text.setSpan(new android.text.style.RelativeSizeSpan(7.5f / 9f), 0, words,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         return text;
+    }
+
+    /** «SIN SEÑAL · 001 · TVN»: estado en ámbar y el resto en blanco al 62 %. */
+    CharSequence warningEyebrow(String state, String where) {
+        android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(state);
+        text.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFC266), 0, text.length(), 0);
+        if (!AppStrings.isBlank(where)) {
+            int start = text.length();
+            text.append(" · ").append(where);
+            text.setSpan(new android.text.style.ForegroundColorSpan(0x9EFFFFFF),
+                    start, text.length(), 0);
+        }
+        return text;
+    }
+
+    /**
+     * Punto rosa tras cada fuente probada en la pantalla de error: círculo de 4 dp al 85 %,
+     * centrado {@code risePx} sobre la línea base, con el aire del mockup antes y después.
+     * El alto de la línea no cambia (las métricas quedan las del texto de 10 sp).
+     */
+    private static final class TriedDotSpan extends android.text.style.ReplacementSpan {
+        private final int gapBeforePx;
+        private final int dotPx;
+        private final int gapAfterPx;
+        private final int risePx;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        TriedDotSpan(int gapBeforePx, int dotPx, int gapAfterPx, int risePx) {
+            this.gapBeforePx = gapBeforePx;
+            this.dotPx = dotPx;
+            this.gapAfterPx = gapAfterPx;
+            this.risePx = risePx;
+        }
+
+        @Override
+        public int getSize(Paint paint, CharSequence text, int start, int end,
+                           Paint.FontMetricsInt metrics) {
+            return gapBeforePx + dotPx + gapAfterPx;
+        }
+
+        @Override
+        public void draw(Canvas canvas, CharSequence text, int start, int end, float x, int top,
+                         int y, int bottom, Paint paint) {
+            this.paint.reset();
+            this.paint.setAntiAlias(true);
+            this.paint.setStyle(Paint.Style.FILL);
+            this.paint.setColor(0xD9FF9A9A);
+            canvas.drawCircle(x + gapBeforePx + dotPx / 2f, y - risePx, dotPx / 2f, this.paint);
+        }
     }
 
     /**
