@@ -1430,6 +1430,7 @@ abstract class MainOverlays extends MainPlayback {
         osdExiting = false;
         channelOverlay.setVisibility(View.GONE);
         clock.setVisibility(View.GONE);
+        if (osdDescriptionOpen) hideProgrammeDetail.run();
         for (View view : osdMotionViews(true)) Motion.settle(view);
         updateDiagnosticsVisibility();
     };
