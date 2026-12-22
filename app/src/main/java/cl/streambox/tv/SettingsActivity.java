@@ -638,8 +638,10 @@ public final class SettingsActivity extends Activity {
                     android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             title.setText(text);
         }
-        View next = findViewById(R.id.channel_up_next);
-        View previous = findViewById(R.id.channel_up_previous);
+        TextView next = findViewById(R.id.channel_up_next);
+        TextView previous = findViewById(R.id.channel_up_previous);
+        fixOptionWidth(next, 20f);
+        fixOptionWidth(previous, 20f);
         View reset = findViewById(R.id.shortcuts_reset);
         next.setOnClickListener(view -> setChannelKeysInverted(true));
         previous.setOnClickListener(view -> setChannelKeysInverted(false));
@@ -1013,17 +1015,17 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * Opción elegible de Sistema (rediseño): ancho fijo medido en negrita, para que el foco no
-     * mueva a la vecina, que queda a 15 dp del texto en Regular, como en el mockup.
+     * Opción elegible (rediseño): ancho fijo medido en negrita, para que el foco no mueva a la
+     * vecina, que queda a {@code gapDp} del texto en Regular, como en el mockup.
      */
-    private void fixOptionWidth(Button button) {
+    private void fixOptionWidth(TextView button, float gapDp) {
         float regular = AppFonts.width(button, AppFonts.regular(this));
         int width = (int) Math.ceil(AppFonts.width(button, AppFonts.bold(this)));
         ViewGroup.MarginLayoutParams params =
                 (ViewGroup.MarginLayoutParams) button.getLayoutParams();
         params.width = width;
         params.setMarginEnd(Math.round(regular
-                + 15f * getResources().getDisplayMetrics().density) - width);
+                + gapDp * getResources().getDisplayMetrics().density) - width);
         button.setLayoutParams(params);
     }
 
@@ -1033,8 +1035,8 @@ public final class SettingsActivity extends Activity {
         Button off = findViewById(R.id.software_mp2_off);
         TextView status = findViewById(R.id.software_mp2_status);
         if (on == null || off == null) return;
-        fixOptionWidth(on);
-        fixOptionWidth(off);
+        fixOptionWidth(on, 15f);
+        fixOptionWidth(off, 15f);
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_SOFTWARE_MP2, true);
@@ -1063,8 +1065,8 @@ public final class SettingsActivity extends Activity {
         Button off = findViewById(R.id.video_tunneling_off);
         TextView status = findViewById(R.id.video_tunneling_status);
         if (on == null || off == null) return;
-        fixOptionWidth(on);
-        fixOptionWidth(off);
+        fixOptionWidth(on, 15f);
+        fixOptionWidth(off, 15f);
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_VIDEO_TUNNELING, false);
