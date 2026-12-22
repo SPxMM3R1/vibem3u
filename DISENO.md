@@ -28,7 +28,8 @@ mockups.
    único detrás del texto es **una sola capa** de oscurecimiento difuminado.
 2. **Una capa, no varias.** Un degradado negro (y, donde hay mucho texto, un desenfoque suave
    con máscara) que nace del lado donde está el contenido y se abre hacia el video:
-   - selector: desde el borde derecho (`applyMinimalSelectorShade`);
+   - selector: dos degradados de pantalla completa `#020509`, horizontal y vertical
+     (`applyMinimalSelectorShade`, rediseño aprobado);
    - Guía: desde abajo (grilla) y desde la izquierda (detalle);
    - Opciones: desde la izquierda (columna de texto).
    El video siempre asoma del otro lado. Nunca un color casi opaco que en videos claros se vea
@@ -46,7 +47,7 @@ Colores de texto: blancos con transparencia (`minimal_muted` = #9EFFFFFF para lo
 | --- | --- |
 | Normal | texto blanco al 55–62 % |
 | Foco | texto **blanco 100 % en negrita** + **línea blanca fina** (2–3 dp) debajo, del ancho del texto |
-| En uso / elegido / en vivo | **punto verde** `#5BE9A0` (≈7–8 dp) después del texto (o antes, en etiquetas) |
+| En uso / elegido / en vivo | **punto verde** `#5BE9A0` (≈7–8 dp) después del texto (o antes, en etiquetas); en el selector, valor y subtítulo en cian `#00B8D9`, sin punto |
 | Sin señal / no disponible | texto al 25 % |
 | Peligro (Papelera) | rosa `#FF9A9A`, sin fondo |
 | Ahora / activo / interruptor encendido | cian `#00B8D9` (línea de «ahora» de la Guía, barra de avance y «QUEDAN N MIN» del OSD, interruptor) |
@@ -89,24 +90,32 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - **Pestañas / filtros**: fila de texto arriba a la izquierda, precedida por el nombre de la
   pantalla en eyebrow («GUÍA», «OPCIONES»); la activa en negrita con línea debajo. Reloj a la
   derecha como texto («Miércoles 14 · **00:20**»), sin caja.
-- **Selector «Fuentes y calidades»**: franja abajo con el lenguaje del OSD sobre un difuminado
-  que sube del borde inferior (`selector-escenario-app.jpg`). Arriba la etiqueta con punto verde
-  («FUENTES Y CALIDADES · 036 · ESPN 2»), la calidad en uso grande (30 sp) con «Mbps · fps» al
-  lado y, si se sabe, una etiqueta con recuadro fino «INTERLACED»/«PROGRESSIVE» (la calidad se
-  escribe siempre «1080p»; una entrelazada muestra campos por segundo: 59.9, 50). Acciones abajo
-  a la derecha con la línea técnica encima.
-  - **Calidades = «Pantallas»**: contornos 16:9 anidados (la mayor 130 dp), una por resolución,
-    número en la esquina (se omite si lo cruza un borde o choca con otro; aparece al marcarla).
-    Verde con relleno = la que suena, blanco = foco, gris = resto; debajo «Auto · suena 1080p».
-  - **Señales directas = «Pulso»**: una barra por señal, alto = bitrate medido (máx. 46 dp),
-    blanca la marcada con su número bajo la base, verde la que suena, gris el resto; guion si no
-    abrió. Máximo 10 a la vista; con más, línea fina con el tramo visible y ‹ › en sus bordes.
-    El detalle de la marcada va en una línea («Respaldo 07 de 11 · 720p · 4.9 Mbps · 60 fps»),
-    sin línea de estado.
-  - **Proveedores**: con versiones de TvVoo, las señales directas van al centro bajo «LISTA M3U»
-    (o «HIGHFLY») y, tras una línea divisoria, «TVVOO · N VERSIONES» con una versión por renglón
-    (calidad grande, fps y país; sin bitrate; «Sin señal» tenue, «Probando…» al consultar). Tres a
-    la vista; con más se desplazan y el encabezado dice «TVVOO · 4 DE 7».
+- **Selector «Fuentes y calidades»**: franja abajo con el lenguaje del OSD sobre el velo
+  `#020509` de dos degradados de pantalla completa (`applyMinimalSelectorShade`; rediseño
+  aprobado, paso 1: posiciones, textos y velo; mockups `07-navegacion-selector.jpg` y
+  `07-nav-nav-senales.jpg` de `docs/diseno/rediseno-24/`). Todo apoyado a 24 dp del borde
+  inferior (líneas base: subtítulos, marcas y línea técnica a 24 dp; valores a 37; acciones a
+  48; encabezados a 61; calidad grande a 85; etiqueta a 121), a 32 dp de la izquierda y 36 del
+  borde derecho. Arriba la etiqueta («FUENTES Y CALIDADES · 036 · ESPN 2», 7,5 sp al 62 %, sin
+  punto), la calidad grande (29 sp) con «Mbps · fps» (12 sp al 62 %) y, si se sabe,
+  «INTERLACED»/«PROGRESSIVE» (6,5 sp al 45 %, sin recuadro), ambos a 11 dp (la calidad se
+  escribe siempre «1080p»; una entrelazada muestra campos por segundo: 59.9, 50). Acciones
+  (11 sp) abajo a la derecha, a 17 dp entre ellas, con la línea técnica (10 sp al 62 %) debajo,
+  sobre la misma línea base que los subtítulos. En uso = valor en cian `#00B8D9` y subtítulo en
+  cian al 80 %, sin etiqueta «EN USO», sin punto verde y sin la línea «Respaldo x de x».
+  - **Calidades = fila de texto**: «Auto» y una por resolución, valor (12 sp al 62 %) con su
+    bitrate debajo (7 sp al 42 %), a 19 dp entre opciones y 44 dp entre columnas. ▲▼ las
+    recorre y ◀▶ pasa de grupo, como hoy (la navegación por bloques va en el paso 3).
+  - **Señales directas = «Pulso»** (forma de hoy; en pulsos va en el paso 2): una barra por
+    señal, alto = bitrate medido (máx. 46 dp), blanca la marcada con su número bajo la base,
+    en cian la que suena, gris el resto; guion si no abrió. Máximo 10 a la vista; con más,
+    línea fina con el tramo visible y ‹ › en sus bordes. El detalle de la marcada va a la
+    derecha, sin línea de estado ni de «Respaldo x de x».
+  - **Proveedores**: con versiones de TvVoo, las señales directas van al centro bajo
+    «SEÑALES · LISTA M3U · N» (o «HIGHFLY») y, tras una línea divisoria, «TVVOO · N VERSIONES»
+    con una versión por renglón (calidad grande, fps y país; sin bitrate; «Sin señal» tenue,
+    «Probando…» al consultar; en cian la que suena). Tres a la vista; con más se desplazan y
+    el encabezado dice «TVVOO · 4 DE 7».
   - **Flechas**: al abrir, el foco está en lo que suena. ◀ ▶ dan la vuelta entre grupos (señales →
     versiones → calidades → acciones); ▲ ▼ dentro del grupo. Se cierra con Atrás.
 - **Opciones elegibles** (calidades, versiones, Estándar|Invertidos): texto en

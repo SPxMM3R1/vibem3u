@@ -1,8 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Fuentes y calidades. Moderno (0.5.95, minimalista; escenario abajo desde la 0.6.22, mockup
-     «F2»): texto flotante en una franja inferior, como el OSD, sobre un difuminado que sube desde
-     abajo (source_selector_shade, se pinta en applyMinimalSelectorShade), sin paneles ni bordes. Los degradados antiguos quedan ocultos. El clásico reacomoda este mismo
-     layout en un panel centrado (applyClassicChrome), con los mismos IDs. -->
+     «F2»): texto flotante en una franja inferior, como el OSD, sobre el velo de dos degradados
+     de pantalla completa #020509 (source_selector_shade, se pinta en applyMinimalSelectorShade;
+     rediseño aprobado, paso 1: posiciones, textos y velo), sin paneles ni bordes. Los degradados
+     antiguos quedan ocultos. El clásico reacomoda este mismo layout en un panel centrado
+     (applyClassicChrome), con los mismos IDs. Las líneas base se miden desde el borde inferior:
+     subtítulos/marcas/técnica a 24 dp, valores a 37, acciones a 48, encabezados a 61, calidad
+     grande a 85 y etiqueta a 121; cada margen descuenta la bajada de su letra
+     (descent ≈ 0,244 × tamaño). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/source_selector_overlay"
     android:layout_width="match_parent"
@@ -43,8 +48,8 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
         android:layout_marginStart="32dp"
-        android:layout_marginEnd="32dp"
-        android:layout_marginBottom="27dp"
+        android:layout_marginEnd="36dp"
+        android:layout_marginBottom="16dp"
         android:orientation="vertical">
 
         <TextView
@@ -57,8 +62,10 @@
             android:maxLines="1"
             android:textAllCaps="true"
             android:fontFamily="@font/roboto_medium"
+            android:shadowColor="#73000000"
+            android:shadowRadius="6"
             android:textColor="#9EFFFFFF"
-            android:textSize="9.5sp" />
+            android:textSize="7.5sp" />
 
         <!-- La calidad en uso, grande, y a su lado «2.2 Mbps · 60 fps» (el clásico las apila). -->
         <LinearLayout
@@ -80,27 +87,43 @@
                 android:shadowRadius="6"
                 android:text="@string/source_selector_title"
                 android:textColor="@color/white"
-                android:textSize="30sp"
+                android:textSize="29sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/source_selector_status"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="13dp"
+                android:layout_marginStart="11dp"
                 android:ellipsize="end"
-                android:fontFamily="@font/roboto_light"
+                android:fontFamily="@font/roboto"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:shadowColor="#73000000"
                 android:shadowRadius="6"
-                android:textColor="#BFFFFFFF"
-                android:textSize="14sp" />
+                android:textColor="#9EFFFFFF"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/source_selector_scan"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="11dp"
+                android:ellipsize="end"
+                android:fontFamily="@font/roboto_medium"
+                android:includeFontPadding="false"
+                android:letterSpacing="0.16"
+                android:maxLines="1"
+                android:textAllCaps="true"
+                android:textColor="#73FFFFFF"
+                android:textSize="6.5sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="13dp">
+            android:layout_marginTop="10dp">
 
             <ScrollView
                 android:id="@+id/source_selector_scroll"

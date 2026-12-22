@@ -15,12 +15,12 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 
 ## Sin publicar
 
-- Datos técnicos: una sola línea igual en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); selector a 27 dp del borde; «Cambio automático» pasa a Opciones › Video y audio
-- #161: borra 8 métodos y constantes sin uso.
-- Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
-- Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
-- Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
-
+- Datos técnicos: una sola línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» pasa a Opciones › Video y audio
+- Selector al rediseño, por partes: paso 1 (posiciones, textos y velo) aplicado; faltan barras/lista (2) y teclas/foco (3)
+- #161: borra 8 métodos sin uso.
+- Zapeo rápido: la primera vista previa corta el canal anterior; verificar.
+- Tope de 90 s por apertura sin primer cuadro, luego pantalla de error (#170).
+- Errores de reproducción en español, nunca el de Media3 (#169).
 - OSD al rediseño aprobado: base a 24 dp, ritmo 24 dp, QUEDAN N MIN en cian; resto por partes.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)

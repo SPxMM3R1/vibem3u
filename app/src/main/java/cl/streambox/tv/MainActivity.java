@@ -1950,17 +1950,6 @@ public final class MainActivity extends MainSelector {
 
 
     /** Estilo clásico (0.5.40): reloj en pastilla, carga en texto y selector en panel. */
-    /** Difuminado que sube desde abajo (moderno, escenario 0.6.22): sin bordes ni panel. */
-    void applyMinimalSelectorShade() {
-        View shade = findViewById(R.id.source_selector_shade);
-        if (shade == null) return;
-        android.graphics.drawable.GradientDrawable gradient = new android.graphics.drawable.GradientDrawable();
-        gradient.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP);
-        gradient.setColors(
-                new int[]{0xF2000000, 0xE0000000, 0x8C000000, 0x00000000},
-                new float[]{0f, 0.3f, 0.48f, 0.7f});
-        shade.setBackground(gradient);
-    }
 
 
 
