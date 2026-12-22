@@ -729,7 +729,8 @@ final class LogoFit {
                                             int gapPx) {
         float scale = Math.min(rowWidth * GUIDE_BELOW_WIDTH / belowWidth,
                 rowHeight * GUIDE_BELOW_HEIGHT / belowHeight);
-        int belowW = Math.max(1, (int) (belowWidth * scale));
+        // A 1080p da los 92×8 px («THE OCHO») y 92×13 (PREMIUM) del mockup.
+        int belowW = Math.max(1, Math.round(belowWidth * scale));
         int belowH = Math.max(1, (int) (belowHeight * scale));
         return stackBelow(row, rowWidth, rowHeight, below, belowWidth, belowHeight,
                 belowW, belowH, (rowWidth - belowW) / 2, gapPx);

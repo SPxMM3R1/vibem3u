@@ -1166,17 +1166,24 @@ public final class EpgGuideView extends View implements GuideSurface {
         fillPaint.setStyle(Paint.Style.FILL);
     }
 
-    /** Recordatorio en la grilla: relojito del color del título, agujas a las 12 y a las 3. */
+    /**
+     * Recordatorio en la grilla: relojito del color del título, agujas a las 12 y a las 3. Va
+     * calzado a píxeles enteros con las medidas del mockup: 7,5×8 dp y trazo de 1 dp.
+     */
     private void drawReminderClock(Canvas canvas, float cx, float cy, int color) {
         float radius = dp(3.6f);
+        float half = dp(0.5f);
+        float left = Math.round(cx - radius);
+        float top = (float) Math.floor(cy - radius);
         fillPaint.setStyle(Paint.Style.STROKE);
-        fillPaint.setStrokeWidth(dp(0.8f));
-        fillPaint.setStrokeCap(Paint.Cap.ROUND);
+        fillPaint.setStrokeWidth(2f * half);
+        fillPaint.setStrokeCap(Paint.Cap.BUTT);
         fillPaint.setColor(color);
-        // El trazo va hacia adentro: el reloj mide 7,2 dp por fuera.
-        canvas.drawCircle(cx, cy, radius - dp(0.4f), fillPaint);
-        canvas.drawLine(cx, cy, cx, cy - radius * 0.62f, fillPaint);
-        canvas.drawLine(cx, cy, cx + radius * 0.5f, cy, fillPaint);
+        canvas.drawOval(left + half, top + half, left + dp(7f), top + dp(7.5f), fillPaint);
+        float hubX = left + dp(3.5f);
+        float hubY = top + dp(4f);
+        canvas.drawLine(hubX, top + dp(1.5f), hubX, hubY, fillPaint);
+        canvas.drawLine(hubX, hubY, left + dp(6f), hubY, fillPaint);
         fillPaint.setStyle(Paint.Style.FILL);
     }
 
