@@ -292,10 +292,10 @@ abstract class MainSelector extends MainGuide {
 
     TextView minimalSectionLabel(String text) {
         TextView label = new TextView(this);
-        AppFonts.exact(label);
         label.setText(text.toUpperCase(java.util.Locale.ROOT));
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_LABEL_SP);
         label.setLetterSpacing(0.2f);
+        AppFonts.exact(label);
         label.setTypeface(AppFonts.medium(this));
         label.setTextColor(0x6BFFFFFF);
         label.setIncludeFontPadding(false);
@@ -354,7 +354,7 @@ abstract class MainSelector extends MainGuide {
                 android.graphics.Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
         paint.setTypeface(typeface);
         paint.setTextSize(view.getTextSize());
-        paint.setLetterSpacing(view.getLetterSpacing());
+        AppFonts.track(paint, view.getLetterSpacing());
         return (int) Math.ceil(paint.measureText(text == null ? "" : text.toString()));
     }
 

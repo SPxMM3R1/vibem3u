@@ -21,6 +21,8 @@ public final class AppFonts {
      */
     static final int TEXT_FLAGS = Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG;
 
+    private static final String NO_KERNING = "'kern' 0";
+
     private AppFonts() {}
 
     /** Ancho del texto con decimales: {@code Paint.measureText} lo sube al píxel entero. */
@@ -35,11 +37,26 @@ public final class AppFonts {
         return paint.getRunAdvance(text, 0, length, 0, length, false, length);
     }
 
-    /** Aplica {@link #TEXT_FLAGS} a un texto o a todos los que hay dentro de la vista. */
+    /**
+     * Interletrado sin kerning: en los mockups cada letra espaciada avanza su propio ancho, y el
+     * kerning juntaba pares como TO, TA o TV hasta 3 px.
+     */
+    static void track(Paint paint, float spacing) {
+        paint.setLetterSpacing(spacing);
+        paint.setFontFeatureSettings(spacing == 0f ? null : NO_KERNING);
+    }
+
+    /**
+     * Aplica {@link #TEXT_FLAGS} a un texto o a todos los que hay dentro de la vista, y quita el
+     * kerning a los que llevan interletrado. Llamar después de {@code setLetterSpacing}.
+     */
     static void exact(View view) {
         if (view instanceof TextView) {
             TextView text = (TextView) view;
             text.setPaintFlags(text.getPaintFlags() | TEXT_FLAGS);
+            if (text.getLetterSpacing() != 0f && text.getFontFeatureSettings() == null) {
+                text.setFontFeatureSettings(NO_KERNING);
+            }
         } else if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
             for (int index = 0; index < group.getChildCount(); index++) exact(group.getChildAt(index));
