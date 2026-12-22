@@ -467,7 +467,7 @@ public final class EpgGuideView extends View implements GuideSurface {
                 heroNode.setPosition(0, 0, (int) width, (int) height);
                 RecordingCanvas recording = heroNode.beginRecording((int) width, (int) height);
                 try {
-                    drawHero(recording, left, right, focusedRow);
+                    drawHero(recording, left, right, axisBaseline, focusedRow);
                 } finally {
                     heroNode.endRecording();
                 }
@@ -475,7 +475,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             }
             canvas.drawRenderNode(heroNode);
         } else {
-            drawHero(canvas, left, right, focusedRow);
+            drawHero(canvas, left, right, axisBaseline, focusedRow);
         }
         canvas.restoreToCount(heroSave);
 
@@ -885,15 +885,42 @@ public final class EpgGuideView extends View implements GuideSurface {
         textPaint.setTypeface(regular);
     }
 
-    private void drawHero(Canvas canvas, float left, float right, int row) {
+    private StaticLayout heroDescription(EpgProgramme programme, float heroWidth) {
+        if (programme == null || programme.getDescription().isEmpty()) return null;
+        String text = programme.getDescription();
+        descriptionPaint.setTextSize(sp(11));
+        return StaticLayout.Builder
+                .obtain(text, 0, text.length(), descriptionPaint, (int) (heroWidth * 0.9f))
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setLineSpacing(0f, 1.35f)
+                .setIncludePad(false)
+                .setMaxLines(2)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build();
+    }
+
+    /** Centra el detalle (del rótulo a «Después») entre «Todos ▾» y la hora actual del eje. */
+    private float heroEyebrowBaseline(float axisBaseline, float descriptionHeight) {
+        float labelHeight = sp(7.5f * 0.71f);
+        float top = dp(36);
+        float bottom = axisBaseline - dp(13) - labelHeight;
+        float block = labelHeight + dp(32 + 10 + 13 + 21) + sp(3.2f) + descriptionHeight;
+        return Math.round(top + (bottom - top - block) / 2f + labelHeight);
+    }
+
+    private void drawHero(Canvas canvas, float left, float right, float axisBaseline, int row) {
         if (row < 0 || row >= source.rowCount()) return;
         List<EpgProgramme> programmes = windowProgrammes(row,
                 navigator.getWindowStart(), navigator.getWindowEnd());
         EpgProgramme programme = EpgGuideNavigator.programmeAt(programmes, navigator.getFocusMillis());
         float heroWidth = Math.min(dp(500), (right - left) * 0.56f);
+        StaticLayout description = heroDescription(programme, heroWidth);
+        // Interlineado parejo también bajo la última línea (StaticLayout no lo cuenta).
+        float descriptionHeight = description == null ? 0f
+                : description.getLineCount() * sp(11f * 1.17f * 1.35f);
 
         // «TVN · 001 · NACIONALES» (sin punto verde: lo que se está viendo va en la grilla).
-        float eyebrowBaseline = dp(72);
+        float eyebrowBaseline = heroEyebrowBaseline(axisBaseline, descriptionHeight);
         float x = left;
         String meta = source.name(row) + " · " + rowNumber(row);
         String category = source.category(row);
@@ -914,23 +941,12 @@ public final class EpgGuideView extends View implements GuideSurface {
 
         // Descripción: hasta dos líneas.
         float y = titleBaseline + dp(10);
-        String description = programme.getDescription();
-        if (!description.isEmpty()) {
-            descriptionPaint.setTextSize(sp(11));
-            StaticLayout layout = StaticLayout.Builder
-                    .obtain(description, 0, description.length(), descriptionPaint, (int) (heroWidth * 0.9f))
-                    .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                    .setLineSpacing(0f, 1.35f)
-                    .setIncludePad(false)
-                    .setMaxLines(2)
-                    .setEllipsize(TextUtils.TruncateAt.END)
-                    .build();
+        if (description != null) {
             canvas.save();
             canvas.translate(left, y);
-            layout.draw(canvas);
+            description.draw(canvas);
             canvas.restore();
-            // Interlineado parejo también bajo la última línea (StaticLayout no lo cuenta).
-            y += layout.getLineCount() * sp(11f * 1.17f * 1.35f);
+            y += descriptionHeight;
         }
 
         // Avance (si está al aire), recordatorio y horario.
@@ -1057,7 +1073,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         if (logo != null) {
             drawBitmapFit(canvas, logo, source.logoBelow(row), logoLeft, rowTop, rowHeight,
                     dp(44 * LogoFit.LOGO_SCALE) * dp(15 * LogoFit.LOGO_SCALE), logoWidth,
-                    dp(22 * LogoFit.LOGO_SCALE), false);
+                    dp(22 * LogoFit.LOGO_SCALE));
         } else {
             textPaint.setTextSize(sp(9));
             textPaint.setColor(selected ? WHITE : TEXT_FUTURE);
@@ -1196,13 +1212,13 @@ public final class EpgGuideView extends View implements GuideSurface {
 
     /**
      * Dibuja el logo con tamaño óptico ({@link LogoFit}): la misma superficie visual para
-     * todos, sin pasar {@code maxWidth}×{@code maxHeight}. Queda centrado en vertical dentro
-     * de la franja {@code y}..{@code y + bandHeight}; devuelve el ancho dibujado. La fila se
+     * todos, sin pasar {@code maxWidth}×{@code maxHeight}. Queda centrado en la celda
+     * {@code x}..{@code x + maxWidth} y en la franja {@code y}..{@code y + bandHeight}; devuelve el ancho dibujado. La fila se
      * dibuja igual que la de ESPN 7; si hay texto aparte, se compone debajo sin tocarla.
      */
     private float drawBitmapFit(Canvas canvas, Bitmap bitmap, Bitmap below,
                                 float x, float y, float bandHeight,
-                                float area, float maxWidth, float maxHeight, boolean center) {
+                                float area, float maxWidth, float maxHeight) {
         if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;
         float[] size = LogoFit.guideSize(bitmap, area, maxWidth, maxHeight);
         float drawWidth = size[0];
@@ -1230,7 +1246,7 @@ public final class EpgGuideView extends View implements GuideSurface {
                     Math.round((hboFile[0] - LogoFit.HBO_CANVAS_WIDTH) * k));
             Bitmap shown = LogoFit.hboRowForDisplay(bitmap, letterWidth, letterHeight,
                     suffixWidth, letterHeight);
-            int left = Math.round(center ? x + (maxWidth - letterWidth) / 2f : x);
+            int left = Math.round(x + (maxWidth - letterWidth) / 2f);
             int top = Math.round(y + (bandHeight - shown.getHeight()) / 2f);
             boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
             if (hboDark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
@@ -1254,7 +1270,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             k = Math.min(k, available / stackRows);
             int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
             int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
-            int left = Math.round(center ? x + (maxWidth - letterWidth) / 2f : x);
+            int left = Math.round(x + (maxWidth - letterWidth) / 2f);
             float gapPx = Math.round(LogoFit.HBO_STACKED_GAP_FILE_PX * k);
             float belowNatural = (file[1] - spec.splitRow) * k;
             float total = letterHeight + gapPx + belowNatural;
@@ -1269,7 +1285,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             if (hboDark) bitmapPaint.setColorFilter(null);
             return letterWidth;
         }
-        float drawLeft = center ? x + (maxWidth - drawWidth) / 2f : x;
+        float drawLeft = x + (maxWidth - drawWidth) / 2f;
         float drawTop = y + (bandHeight - drawHeight) / 2f;
         int width = Math.max(1, Math.round(drawWidth));
         int height = Math.max(1, Math.round(drawHeight));
