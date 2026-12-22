@@ -109,7 +109,7 @@ public final class ChannelLogoCache {
                 context,
                 // Subir la versión cada vez que cambie cómo se decodifica o recorta un logo: si
                 // no, una TV con la versión anterior sigue mostrando los dibujos guardados.
-                "channel_logo_renders_v3",
+                "channel_logo_renders_v4",
                 MAX_DISK_FILES,
                 MAX_RENDER_DISK_BYTES,
                 false

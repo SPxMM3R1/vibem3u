@@ -190,8 +190,8 @@ final class LogoFit {
     static final float INK_MEDIAN_FRACTION = 0.44f;
     /** Lienzo de la familia ESPN (512) sobre lo que ocupa ESPN 7 (509). */
     static final float ESPN_WIDTH_FACTOR = 512f / 509f;
-    /** De la medida por tinta de la G (71,1 px de alto) a la de Golden en la hoja (81,2). */
-    static final float GOLDEN_OSD_SCALE = 1.142f;
+    /** De la medida por tinta (182,8 px de ancho) a la de Golden en la hoja (208,4). */
+    static final float GOLDEN_OSD_SCALE = 1.14f;
     /** Texto de abajo en la Guía: fracción del ancho y del alto de la fila de letras. */
     static final float GUIDE_BELOW_WIDTH = 0.6f;
     static final float GUIDE_BELOW_HEIGHT = 0.5f;
