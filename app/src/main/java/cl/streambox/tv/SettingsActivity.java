@@ -1365,6 +1365,8 @@ public final class SettingsActivity extends Activity {
                 if (interfacePage) shortcutsEditor.refreshModel();
                 findViewById(R.id.remote_control).setVisibility(
                         interfacePage ? View.VISIBLE : View.GONE);
+                ((SettingsScrimView) findViewById(R.id.settings_scrim))
+                        .setInterfacePage(interfacePage);
             }
             View first = firstFocusForTab(index);
             if (first != null) tabs[index].setNextFocusDownId(first.getId());
