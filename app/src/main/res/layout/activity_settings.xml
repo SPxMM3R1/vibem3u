@@ -224,9 +224,9 @@
                  hacia abajo, a la derecha de los proveedores de señal. Solo en esa pestaña. -->
             <ScrollView
                 android:id="@+id/providers_side_column"
-                android:layout_width="300dp"
+                android:layout_width="380dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="55dp"
+                android:layout_marginStart="27dp"
                 android:clipToPadding="false"
                 android:fadingEdge="none"
                 android:overScrollMode="never"

@@ -1,20 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones › providers (moderno). Se incluye desde activity_settings.xml (0.6.02). -->
+<!-- Opciones › Proveedores (rediseño), columna izquierda: rótulo a 93 dp y un interruptor
+     por proveedor con el ritmo de opciones_tabs.py (rótulo → título 22 dp, título → detalle
+     15 dp, fin de bloque → título 28 dp, detalle → nota 15 dp). El estado («Activado» en
+     cian o «Desactivado» al 62 %) va a la derecha, en la línea base del título; lo crea
+     createResolverGroupRow con el patrón de Video y audio. Al final, la nota del editor web. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_providers"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
+    android:paddingEnd="20dp"
     android:visibility="gone">
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5.5dp"
-        android:layout_marginBottom="4dp"
-        android:fontFamily="@font/roboto_medium"
-            android:letterSpacing="0.2"
-        android:singleLine="true"
         android:ellipsize="end"
+        android:fontFamily="@font/roboto_medium"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.2"
+        android:singleLine="true"
         android:text="@string/resolver_groups_title"
         android:textAllCaps="true"
         android:textColor="#6BFFFFFF"
@@ -23,15 +28,15 @@
         android:id="@+id/resolver_groups_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:orientation="vertical" />
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
+        android:layout_marginTop="4.5dp"
+        android:includeFontPadding="false"
+        android:lineSpacingExtra="2.5dp"
         android:text="@string/settings_provider_selection_web"
-        android:textColor="@color/minimal_muted"
-        android:textSize="8.5sp" />
+        android:textColor="#8CFFFFFF"
+        android:textSize="9sp" />
 </LinearLayout>

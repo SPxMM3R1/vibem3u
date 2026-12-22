@@ -1389,7 +1389,14 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Un botón por recordatorio; OK lo elimina y el foco pasa al siguiente. */
+    /**
+     * Un botón por recordatorio (rediseño): el programa como título y «cuándo · canal» como
+     * detalle, sin anillo ni relleno; OK lo elimina y el foco pasa al siguiente. Ritmo de
+     * opciones_tabs.py: rótulo → primer título 22 dp (8 dp de margen) y fin de bloque →
+     * título siguiente 28 dp (14 dp). Sin recordatorios, la ayuda va 15 dp bajo el título
+     * vacío (3,5 dp); con recordatorios queda como nota tras la lista, a 15 dp del último
+     * detalle (4,5 dp).
+     */
     private void refreshReminderList() {
         android.widget.LinearLayout list = findViewById(R.id.reminders_list);
         View empty = findViewById(R.id.reminders_empty);
@@ -1400,37 +1407,32 @@ public final class SettingsActivity extends Activity {
         list.removeAllViews();
         java.util.List<ProgramReminder> reminders = ReminderAlerts.list(this);
         empty.setVisibility(reminders.isEmpty() ? View.VISIBLE : View.GONE);
-        float density = getResources().getDisplayMetrics().density;
-        for (ProgramReminder reminder : reminders) {
+        View hint = findViewById(R.id.reminders_hint);
+        if (hint != null && hint.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
+            float density = getResources().getDisplayMetrics().density;
+            ((android.view.ViewGroup.MarginLayoutParams) hint.getLayoutParams()).topMargin =
+                    Math.round((reminders.isEmpty() ? 3.5f : 4.5f) * density);
+        }
+        for (int index = 0; index < reminders.size(); index++) {
+            ProgramReminder reminder = reminders.get(index);
             Button item = new Button(this);
             AppFonts.exact(item);
             item.setTag("rowTitle");
-            // Fila del estilo de la Guía, con la campana cyan del recordatorio.
-            item.setBackgroundResource(R.drawable.focus_button);
+            item.setBackgroundResource(android.R.color.transparent);
+            item.setStateListAnimator(null);
             item.setTextColor(getColorStateList(R.color.settings_row_title));
-            int side = Math.round((0) * density);
-            item.setPadding(side, Math.round(6 * density), Math.round(28 * density),
-                    Math.round(6 * density));
-            // Recordatorio: anillo cian sin relleno (DISENO.md).
-            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            ring.setStroke(Math.max(1, Math.round(1.5f * density)), 0xFF00B8D9);
-            int size = Math.round(6 * density);
-            ring.setBounds(0, 0, size, size);
-            item.setCompoundDrawablesRelative(ring, null, null, null);
-            item.setCompoundDrawablePadding(Math.round(9 * density));
-            item.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-                    getResources().getDimension(R.dimen.settings_action_text_size));
+            item.setPadding(0, 0, 0, 0);
             item.setAllCaps(false);
-            item.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+            item.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
             item.setMaxLines(3);
             item.setEllipsize(android.text.TextUtils.TruncateAt.END);
             item.setIncludeFontPadding(false);
-            item.setMinHeight(Math.round(40 * density));
-            item.setMinimumHeight(Math.round(40 * density));
-            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            item.setMinHeight(0);
+            item.setMinimumHeight(0);
+            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             item.setText(twoLine(reminder.title,
-                    ReminderAlerts.when(reminder.startMillis) + " · " + reminder.channelName));
+                    ReminderAlerts.when(reminder.startMillis) + " · " + reminder.channelName,
+                    9f / 13f, dp(15)));
             item.setOnClickListener(view -> {
                 ReminderAlerts.remove(this, reminder.id());
                 refreshReminderList();
@@ -1438,8 +1440,8 @@ public final class SettingsActivity extends Activity {
             android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.topMargin = Math.round((0) * density);
-            params.bottomMargin = Math.round((4) * density);
+            params.topMargin = dp(index == 0 ? 8 : 14);
+            params.bottomMargin = 0;
             list.addView(item, params);
         }
         if (focusedIndex >= 0) {
@@ -1481,9 +1483,9 @@ public final class SettingsActivity extends Activity {
 
     private View firstFocusForTab(int tabIndex) {
         if (tabIndex == providersTab) {
-            LinearLayout groups = resolverGroupsContainer;
-            return groups != null && groups.getChildCount() > 0
-                    ? groups.getChildAt(0) : findViewById(R.id.premium_account_row);
+            return !resolverGroupSwitches.isEmpty()
+                    ? resolverGroupSwitches.values().iterator().next()
+                    : findViewById(R.id.premium_account_row);
         }
         if (tabIndex == updatesTab) {
             // Moderno: Vinculaciones va arriba; antes ▲ desde «Buscar actualizaciones»
@@ -1539,56 +1541,77 @@ public final class SettingsActivity extends Activity {
         resolverGroupsContainer.removeAllViews();
         resolverGroupSwitches.clear();
 
-        // Una fila por proveedor (0.5.90, mockup aprobado): nombre y, debajo, sus canales.
-        // 38 dp + 4 dp (0.6.09): el usuario prefirió el espacio original entre interruptores.
+        // Una fila por proveedor (rediseño): nombre a 13 sp y, debajo, «N canales» a 9 sp
+        // (título → detalle 15 dp), con el estado a la derecha en la línea base del título.
+        // Entre bloques, fin de bloque → título siguiente 28 dp (14 dp de margen).
+        int index = 0;
         for (ResolverDefinition definition : resolverCatalog.getProviders()) {
-            Switch groupSwitch = createResolverGroupSwitch(definition);
-            LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
-            row.bottomMargin = dp(4);
-            resolverGroupsContainer.addView(groupSwitch, row);
-            resolverGroupSwitches.put(definition.getId(), groupSwitch);
+            View row = createResolverGroupRow(definition);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.topMargin = index == 0 ? 0 : dp(14);
+            resolverGroupsContainer.addView(row, params);
+            index++;
         }
     }
 
-    private Switch createResolverGroupSwitch(ResolverDefinition definition) {
+    /**
+     * Fila de un proveedor, con el patrón de Video y audio: el Switch dibuja el título y el
+     * detalle en dos líneas (sin bolita ni riel) y el estado va como texto a la derecha
+     * («Activado» en cian o «Desactivado» al 62 %), en la misma línea base del título.
+     * Registra el interruptor en {@link #resolverGroupSwitches}.
+     */
+    private View createResolverGroupRow(ResolverDefinition definition) {
         Switch groupSwitch = new Switch(this);
         AppFonts.exact(groupSwitch);
         groupSwitch.setId(View.generateViewId());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                getResources().getDimensionPixelSize(R.dimen.settings_control_height)
-        );
-        params.topMargin = dp(7);
-        groupSwitch.setLayoutParams(params);
-        groupSwitch.setBackgroundResource(R.drawable.settings_section_card);
+        groupSwitch.setBackgroundResource(android.R.color.transparent);
         groupSwitch.setFocusable(true);
-        groupSwitch.setGravity(Gravity.CENTER_VERTICAL);
+        groupSwitch.setGravity(Gravity.TOP | Gravity.START);
         groupSwitch.setPadding(0, 0, 0, 0);
         groupSwitch.setShowText(false);
+        groupSwitch.setSwitchMinWidth(0);
+        groupSwitch.setSwitchPadding(0);
+        groupSwitch.setIncludeFontPadding(false);
+        groupSwitch.setMinHeight(0);
+        groupSwitch.setMinimumHeight(0);
         Integer storedCount = resolverGroupCounts.get(definition.getId());
         int channelCount = storedCount == null ? 0 : storedCount;
-        // Nombre a 11.5 sp y, debajo, «N canales» a 8.5 sp en gris (oscuro con foco).
-        String name = providerDisplayName(definition);
-        String count = getResources().getQuantityString(
-                R.plurals.resolver_group_count, channelCount, channelCount);
-        android.text.SpannableString text = new android.text.SpannableString(name + "\n" + count);
-        int start = name.length() + 1;
-        text.setSpan(new android.text.style.RelativeSizeSpan(8.5f / 11.5f), start, text.length(), 0);
-        text.setSpan(new android.text.style.ForegroundColorSpan(0), start, text.length(), 0);
-        groupSwitch.setText(text);
+        groupSwitch.setText(twoLine(providerDisplayName(definition),
+                getResources().getQuantityString(
+                        R.plurals.resolver_group_count, channelCount, channelCount),
+                9f / 13f, dp(15)));
         groupSwitch.setTextColor(getColorStateList(R.color.settings_row_title));
-        groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        groupSwitch.setLineSpacing(dp(2), 1f);
-        groupSwitch.setThumbResource(R.drawable.settings_switch_thumb);
-        groupSwitch.setTrackResource(R.drawable.settings_switch_track);
-        groupSwitch.setSwitchMinWidth(dp(26));
+        groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        groupSwitch.setThumbResource(R.drawable.settings_switch_hidden);
+        groupSwitch.setTrackResource(R.drawable.settings_switch_hidden);
         groupSwitch.setThumbTintList(null);
         groupSwitch.setTrackTintList(null);
-        groupSwitch.setOnFocusChangeListener((view, focused) -> tintProviderCount(groupSwitch, focused));
-        tintProviderCount(groupSwitch, false);
+
+        TextView status = new TextView(this);
+        AppFonts.exact(status);
+        status.setIncludeFontPadding(false);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        status.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        row.addView(groupSwitch, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        statusParams.setMarginStart(dp(12));
+        row.addView(status, statusParams);
+
         groupSwitch.setChecked(resolverPreferences.isEnabled(definition));
-        return groupSwitch;
+        updateSwitchStatus(status, groupSwitch.isChecked());
+        groupSwitch.setOnCheckedChangeListener((button, checked) ->
+                updateSwitchStatus(status, checked));
+        resolverGroupSwitches.put(definition.getId(), groupSwitch);
+        return row;
     }
 
 
@@ -1636,11 +1659,12 @@ public final class SettingsActivity extends Activity {
         }
         View firstProvider = null;
         for (int index = 0; index < resolverGroupsContainer.getChildCount(); index++) {
-            View child = resolverGroupsContainer.getChildAt(index);
-            if (!child.isFocusable()) continue;
-            if (child.getId() == View.NO_ID) child.setId(View.generateViewId());
-            if (firstProvider == null) firstProvider = child;
-            if (target != null) child.setNextFocusRightId(target.getId());
+            // Cada hijo es la fila del proveedor; el foco va en su interruptor.
+            Switch provider = findSwitch(resolverGroupsContainer.getChildAt(index));
+            if (provider == null) continue;
+            if (provider.getId() == View.NO_ID) provider.setId(View.generateViewId());
+            if (firstProvider == null) firstProvider = provider;
+            if (target != null) provider.setNextFocusRightId(target.getId());
         }
         if (firstProvider == null) return;
         int[] rightColumn = {R.id.premium_account_row, R.id.premium_region_row,
@@ -1649,6 +1673,18 @@ public final class SettingsActivity extends Activity {
             View view = findViewById(id);
             if (view != null) view.setNextFocusLeftId(firstProvider.getId());
         }
+    }
+
+    private static Switch findSwitch(View view) {
+        if (view instanceof Switch) return (Switch) view;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                Switch found = findSwitch(group.getChildAt(index));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private boolean hiddenChannelsExpanded;
@@ -1876,24 +1912,6 @@ public final class SettingsActivity extends Activity {
             }
         }
         return null;
-    }
-
-    private void tintProviderCount(Switch groupSwitch, boolean focused) {
-        CharSequence current = groupSwitch.getText();
-        if (!(current instanceof android.text.Spanned)) return;
-        android.text.SpannableString text = new android.text.SpannableString(current);
-        for (android.text.style.ForegroundColorSpan span
-                : text.getSpans(0, text.length(), android.text.style.ForegroundColorSpan.class)) {
-            if (span instanceof FocusYellow) continue;
-            int start = text.getSpanStart(span);
-            int end = text.getSpanEnd(span);
-            text.removeSpan(span);
-            text.setSpan(new android.text.style.ForegroundColorSpan(
-                    getColorStateList(R.color.settings_row_detail).getColorForState(
-                            focused ? new int[]{android.R.attr.state_focused} : new int[0], 0)),
-                    start, end, 0);
-        }
-        groupSwitch.setText(text);
     }
 
     private void moveTabFromRemote(int delta) {
