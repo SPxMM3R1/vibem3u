@@ -63,22 +63,19 @@ final class LogoFit {
         final BelowAlign align;
         /** Columna del lienzo (512) sobre la que se centra si {@link #align} es CENTER. */
         final int centerColumn;
-        /** ¿La Guía dibuja lo de abajo? El OSD lo usa siempre ({@link #BELOW}). */
-        final boolean inGuide;
 
-        Below(String fileName, int gap, BelowAlign align, int centerColumn, boolean inGuide) {
+        Below(String fileName, int gap, BelowAlign align, int centerColumn) {
             this.fileName = fileName;
             this.gap = gap;
             this.align = align;
             this.centerColumn = centerColumn;
-            this.inGuide = inGuide;
         }
     }
 
     /** Archivos de abajo, por nombre base del logo. */
     static final Map<String, Below> BELOW = Map.of(
-            "espn-8", new Below("espn-8-abajo.png", 28, BelowAlign.LEFT, 0, false),
-            "espn-premium", new Below("espn-premium-abajo.png", 28, BelowAlign.CENTER, 196, true));
+            "espn-8", new Below("espn-8-abajo.png", 28, BelowAlign.LEFT, 0),
+            "espn-premium", new Below("espn-premium-abajo.png", 28, BelowAlign.CENTER, 196));
 
     /** Familia HBO: el lienzo de letras es el de hbo.png (266×110). */
     static final int HBO_CANVAS_WIDTH = 266;
@@ -191,6 +188,13 @@ final class LogoFit {
      * entre {@link #AUTO_SCALE_MIN} y {@link #AUTO_SCALE_MAX}.
      */
     static final float INK_MEDIAN_FRACTION = 0.44f;
+    /** Lienzo de la familia ESPN (512) sobre lo que ocupa ESPN 7 (509). */
+    static final float ESPN_WIDTH_FACTOR = 512f / 509f;
+    /** De la medida por tinta (182,8 px de ancho) a la de Golden en la hoja (208,4). */
+    static final float GOLDEN_OSD_SCALE = 1.14f;
+    /** Texto de abajo en la Guía: fracción del ancho y del alto de la fila de letras. */
+    static final float GUIDE_BELOW_WIDTH = 0.6f;
+    static final float GUIDE_BELOW_HEIGHT = 0.5f;
     static final float AUTO_SCALE_MIN = 0.8f;
     static final float AUTO_SCALE_MAX = 1.25f;
     /** Ajuste a mano por logo (Opciones › En reproducción › Tamaño del logo). */
@@ -322,10 +326,32 @@ final class LogoFit {
      * corrección por tinta y el ajuste a mano guardado para ese logo.
      */
     static float[] opticalSize(Bitmap bitmap, float area, float maxWidth, float maxHeight) {
+        return opticalSize(bitmap, area, maxWidth, maxHeight, COVERAGE.get(bitmap));
+    }
+
+    /**
+     * Tamaño en la Guía: la superficie del mockup aprobado, sin la corrección por tinta del OSD
+     * (con ella ESPN medía 137×26 px en vez de 153×29). El ajuste a mano sí cuenta.
+     */
+    static float[] guideSize(Bitmap bitmap, float area, float maxWidth, float maxHeight) {
+        return opticalSize(bitmap, area, maxWidth, maxHeight, null);
+    }
+
+    private static float[] opticalSize(Bitmap bitmap, float area, float maxWidth, float maxHeight,
+                                       Float coverage) {
         if (bitmap == null) return new float[] {0f, 0f};
         Float factor = WIDTH_FACTORS.get(bitmap);
-        Float coverage = COVERAGE.get(bitmap);
         String key = LOGO_KEYS.get(bitmap);
+        if (coverage != null && "family:espn".equals(key)) {
+            // En el OSD las hojas aprobadas miden la familia con las 509 columnas de ESPN 7.
+            factor = (factor == null ? 1f : factor) * ESPN_WIDTH_FACTOR;
+        }
+        if (coverage != null && "family:golden".equals(key)) {
+            // La G de los tres mide igual, al tamaño que tiene Golden en la hoja aprobada.
+            area *= GOLDEN_OSD_SCALE * GOLDEN_OSD_SCALE;
+            maxWidth *= GOLDEN_OSD_SCALE;
+            maxHeight *= GOLDEN_OSD_SCALE;
+        }
         int[] hboFile = HBO_BITMAPS.get(bitmap);
         if (hboFile != null) {
             // Toda la familia se mide con el lienzo de hbo.png: el sufijo «2»/«+» solo alarga
@@ -576,6 +602,8 @@ final class LogoFit {
         if (path.contains("golden-familia/") && GOLDEN_FILES.contains(base)) return "golden";
         // ESPN Premium comparte las letras y el lienzo de ESPN 7.
         if ("espn-premium".equals(base)) return "espn";
+        // TNT Sports Premium se mide como sus hermanos y a tamaño de archivo (718×226).
+        if ("tnt-sports-premium".equals(base)) return "tnt-sports";
         return EXACT_FAMILIES.contains(base) ? base : null;
     }
 
@@ -605,6 +633,12 @@ final class LogoFit {
                 || exactFamily(logoUri) != null
                 || baseName(logoUri).endsWith("-abajo");
     }
+
+    /**
+     * Destino mínimo {ancho, alto} con que se decodifican esos logos: cabe el archivo más grande
+     * (718×226) y ninguno se achica antes de medirlo, que le cambiaría la proporción.
+     */
+    static final int[] FILE_SIZE_TARGET = {720, 230};
 
     /** Como {@link #rasterizesAtFileSize(URI)}, pero desde la dirección del logo como texto. */
     static boolean rasterizesAtFileSize(String url) {
@@ -704,6 +738,30 @@ final class LogoFit {
         int left = align == BelowAlign.CENTER
                 ? Math.round(centerColumn * k * (1f - scale))
                 : 0;
+        return stackBelow(row, rowWidth, rowHeight, below, belowWidth, belowHeight,
+                belowW, belowH, left, gapPx);
+    }
+
+    /**
+     * Las dos filas de la Guía como en el mockup aprobado: lo de abajo ocupa el 60 % del ancho
+     * de la fila (sin pasar de la mitad de su alto), centrado y a {@code gapPx}.
+     */
+    static BelowComposite composeGuideBelow(int[] row, int rowWidth, int rowHeight,
+                                            int[] below, int belowWidth, int belowHeight,
+                                            int gapPx) {
+        float scale = Math.min(rowWidth * GUIDE_BELOW_WIDTH / belowWidth,
+                rowHeight * GUIDE_BELOW_HEIGHT / belowHeight);
+        // A 1080p da los 92×8 px («THE OCHO») y 92×13 (PREMIUM) del mockup.
+        int belowW = Math.max(1, Math.round(belowWidth * scale));
+        int belowH = Math.max(1, (int) (belowHeight * scale));
+        return stackBelow(row, rowWidth, rowHeight, below, belowWidth, belowHeight,
+                belowW, belowH, (rowWidth - belowW) / 2, gapPx);
+    }
+
+    /** Copia la fila sin remuestrearla y pone debajo lo de abajo a {@code belowW}×{@code belowH}. */
+    private static BelowComposite stackBelow(int[] row, int rowWidth, int rowHeight,
+                                             int[] below, int belowWidth, int belowHeight,
+                                             int belowW, int belowH, int left, int gapPx) {
         int width = Math.max(rowWidth, left + belowW);
         int height = rowHeight + gapPx + belowH;
         int[] output = new int[width * height];
@@ -743,15 +801,14 @@ final class LogoFit {
 
     /**
      * Escala de pantalla por píxel del archivo para la fila HBO: alto de las letras dividido
-     * por el lienzo de hbo.png (110). Es la misma para hbo, hbo-2 y hbo-plus.
+     * por el lienzo de hbo.png (110). Es la misma para hbo, hbo-2 y hbo-plus. Solo la usa la
+     * Guía, que no corrige por tinta (ver {@link #guideSize}).
      */
-    static float hboRowScale(Bitmap bitmap, float area, float maxWidth, float maxHeight) {
+    static float guideHboRowScale(Bitmap bitmap, float area, float maxWidth, float maxHeight) {
         Float factor = WIDTH_FACTORS.get(bitmap);
-        Float coverage = COVERAGE.get(bitmap);
         String key = LOGO_KEYS.get(bitmap);
         return hboRowSize(area, maxWidth, maxHeight,
-                factor == null ? 1f : factor, coverage == null ? -1f : coverage,
-                userScale(key))[1] / HBO_CANVAS_HEIGHT;
+                factor == null ? 1f : factor, -1f, userScale(key))[1] / HBO_CANVAS_HEIGHT;
     }
 
     private static final class HboRender {

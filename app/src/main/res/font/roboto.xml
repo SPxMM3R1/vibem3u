@@ -18,6 +18,11 @@
     <font
         android:font="@font/roboto_variable"
         android:fontStyle="normal"
+        android:fontVariationSettings="'wght' 600"
+        android:fontWeight="600" />
+    <font
+        android:font="@font/roboto_variable"
+        android:fontStyle="normal"
         android:fontVariationSettings="'wght' 700"
         android:fontWeight="700" />
 </font-family>

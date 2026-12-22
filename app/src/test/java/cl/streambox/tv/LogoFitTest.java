@@ -222,10 +222,22 @@ public class LogoFitTest {
     }
 
     @Test
-    public void onlyEspnPremiumShowsItsBelowTextInTheGuide() {
-        // ESPN 8 en la Guía muestra solo la fila «ESPN 8»; el OSD sigue usando THE OCHO.
-        assertFalse(LogoFit.below(java.net.URI.create("https://x/logos/espn-8.png")).inGuide);
-        assertTrue(LogoFit.below(java.net.URI.create("https://x/logos/espn-premium.png")).inGuide);
+    public void guideStacksTheBelowTextAsInTheApprovedMockup() {
+        // ESPN 8 a 1080p: fila de 153×29 px y «THE OCHO» de 92×8, centrado y a 2 px.
+        int[] row = new int[153 * 29];
+        int[] below = new int[512 * 50];
+        java.util.Arrays.fill(row, 0xFFFF0000);
+        java.util.Arrays.fill(below, 0xFFFFFFFF);
+        LogoFit.BelowComposite logo =
+                LogoFit.composeGuideBelow(row, 153, 29, below, 512, 50, 2);
+        assertEquals(153, logo.width);
+        assertEquals(29 + 2 + 8, logo.height);
+        assertEquals(0xFFFF0000, logo.pixels[28 * 153]);
+        assertEquals(0, logo.pixels[29 * 153 + 76]);
+        assertEquals(0, logo.pixels[31 * 153 + 29]);
+        assertEquals(0xFFFFFFFF, logo.pixels[31 * 153 + 30]);
+        assertEquals(0xFFFFFFFF, logo.pixels[31 * 153 + 121]);
+        assertEquals(0, logo.pixels[31 * 153 + 122]);
     }
 
     @Test

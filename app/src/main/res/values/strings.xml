@@ -104,6 +104,7 @@
     <string name="light_epg_live">● EN VIVO</string>
     <string name="guide_title">Guía</string>
     <string name="guide_filter_all">Todos</string>
+    <string name="guide_filter_hint">Arriba para cambiar de categoría</string>
     <string name="guide_next">Después · %1$s</string>
     <string name="guide_remaining">quedan %1$s</string>
     <string name="guide_since">desde %1$s · quedan %2$s</string>
