@@ -135,8 +135,10 @@ public final class SettingsActivity extends Activity {
     /** Interruptores de las listas (0.6.13); null en el estilo clásico. */
     @Nullable private Switch playlistOneSwitch;
     @Nullable private Switch playlistTwoSwitch;
-    @Nullable private TextView playlistOneLabel;
-    @Nullable private TextView playlistTwoLabel;
+    @Nullable private TextView playlistOneStatus;
+    @Nullable private TextView playlistTwoStatus;
+    /** Al cargar o revertir un interruptor de lista no se guarda de nuevo (solo actualiza). */
+    private boolean suppressPlaylistAutoSave;
     private EditText highflyManifestUrlInput;
     private TextView errorText;
     private Switch invertChannelKeys;
@@ -153,8 +155,6 @@ public final class SettingsActivity extends Activity {
     private boolean hasExistingUrl;
     private TextView[] tabs;
     private View[] tabPages;
-    private Button saveButton;
-    private Button cancelButton;
     private FrameLayout settingsRoot;
     private LinearLayout settingsPanel;
     private ScrollView settingsContent;
@@ -281,17 +281,15 @@ public final class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                    () -> {
-                        if (hasExistingUrl) save();
-                    });
+                    () -> handleSettingsBack());
         }
 
         urlInput = findViewById(R.id.playlist_url);
         urlInput2 = findViewById(R.id.playlist_url_2);
         playlistOneSwitch = findViewById(R.id.playlist_enabled_1);
         playlistTwoSwitch = findViewById(R.id.playlist_enabled_2);
-        playlistOneLabel = findViewById(R.id.playlist_1_label);
-        playlistTwoLabel = findViewById(R.id.playlist_2_label);
+        playlistOneStatus = findViewById(R.id.playlist_1_status);
+        playlistTwoStatus = findViewById(R.id.playlist_2_status);
         highflyManifestUrlInput = findViewById(R.id.highfly_manifest_url);
         errorText = findViewById(R.id.url_error);
         invertChannelKeys = findViewById(R.id.invert_channel_keys);
@@ -306,8 +304,6 @@ public final class SettingsActivity extends Activity {
         findViewById(R.id.reminder_test_button).setOnClickListener(v -> scheduleReminderTest());
         refreshReminderStatus();
         refreshReminderList();
-        cancelButton = findViewById(R.id.cancel_button);
-        saveButton = findViewById(R.id.save_button);
         settingsContent = findViewById(R.id.settings_content);
         currentChannelName = findViewById(R.id.settings_current_channel_name);
         qualityOptionsContainer = findViewById(R.id.settings_quality_options);
@@ -345,12 +341,16 @@ public final class SettingsActivity extends Activity {
         urlInput2.setText(existingUrl2 == null ? "" : existingUrl2);
         // Cursor al final: con ▶ el foco pasa al interruptor sin recorrer la dirección.
         urlInput2.setSelection(urlInput2.length());
-        for (Switch listSwitch : new Switch[] {playlistOneSwitch, playlistTwoSwitch}) {
-            if (listSwitch == null) continue;
-            listSwitch.setOnCheckedChangeListener((button, checked) -> updatePlaylistStates());
+        // Sin «Guardar»: cada lista se guarda al instante al encenderla o apagarla.
+        if (playlistOneSwitch != null) {
+            playlistOneSwitch.setOnCheckedChangeListener(
+                    (button, checked) -> onPlaylistToggled(playlistOneSwitch));
+        }
+        if (playlistTwoSwitch != null) {
+            playlistTwoSwitch.setOnCheckedChangeListener(
+                    (button, checked) -> onPlaylistToggled(playlistTwoSwitch));
         }
         loadPlaylistSwitches(prefs);
-        alignPlaylistRowsWithLastTab();
         String initialHighflyManifest = prefs.getString(
                 KEY_HIGHFLY_MANIFEST_URL,
                 DEFAULT_HIGHFLY_MANIFEST_URL
@@ -373,7 +373,7 @@ public final class SettingsActivity extends Activity {
                 getString(R.string.settings_auto_reconnect_description), 9f / 13f, dp(15)));
         autoBackup.setText(twoLine(getString(R.string.settings_auto_backup),
                 getString(R.string.settings_auto_backup_description), 9f / 13f, dp(15)));
-        // Los interruptores se guardan al instante; las listas, con Guardar. El estado va
+        // Los interruptores se guardan al instante, también los de las listas. El estado va
         // como texto a la derecha («Activado» en cian), sin tocar la bolita dibujada.
         TextView normalizeStatus = findViewById(R.id.normalize_volume_status);
         TextView reconnectStatus = findViewById(R.id.auto_reconnect_status);
@@ -410,9 +410,6 @@ public final class SettingsActivity extends Activity {
         bindLogoSizeRow(getIntent());
         initializeResolverOptions(getIntent());
 
-        // Cancelar deshace lo escrito en las listas; no cierra Opciones.
-        cancelButton.setOnClickListener(v -> revertPlaylistFields());
-        saveButton.setOnClickListener(v -> save());
         if (BuildConfig.ENABLE_APP_UPDATES) {
             updateButton.setOnClickListener(v -> checkForUpdates());
         } else {
@@ -448,6 +445,8 @@ public final class SettingsActivity extends Activity {
     }
 
     private void loadPlaylistSwitches(SharedPreferences prefs) {
+        boolean previous = suppressPlaylistAutoSave;
+        suppressPlaylistAutoSave = true;
         if (playlistOneSwitch != null) {
             String url1 = prefs.getString(KEY_PLAYLIST_URL, "");
             playlistOneSwitch.setChecked(prefs.contains(KEY_PLAYLIST_ENABLED)
@@ -457,60 +456,114 @@ public final class SettingsActivity extends Activity {
         if (playlistTwoSwitch != null) {
             playlistTwoSwitch.setChecked(prefs.getBoolean(KEY_PLAYLIST_ENABLED_2, false));
         }
+        suppressPlaylistAutoSave = previous;
         updatePlaylistStates();
     }
 
     /**
-     * Listas (0.6.13): cada interruptor dice «Encendida»/«Apagada», el título suma el estado y,
-     * apagada, la dirección queda tenue (se conserva para volver a encenderla).
+     * Guardado automático de las listas (rediseño): al encender o apagar una se guarda al
+     * instante, sin cerrar Opciones. Si el cambio no se puede guardar (las dos apagadas y
+     * sin canales de proveedores, o una encendida con dirección vacía o inválida), el
+     * interruptor vuelve a donde estaba y se muestra el error de siempre.
+     */
+    private void onPlaylistToggled(@Nullable Switch toggled) {
+        updatePlaylistStates();
+        if (suppressPlaylistAutoSave || toggled == null || urlInput == null || urlInput2 == null) {
+            return;
+        }
+        String value = urlInput.getText().toString().trim();
+        String value2 = urlInput2.getText().toString().trim();
+        boolean hasPublishedProviderChannels = getIntent().getBooleanExtra(
+                EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS, false);
+        PlaylistSaveRules.Error error = playlistSaveError(value, value2,
+                hasPublishedProviderChannels);
+        if (error != PlaylistSaveRules.Error.NONE) {
+            errorText.setText(playlistErrorText(error));
+            errorText.setVisibility(View.VISIBLE);
+            suppressPlaylistAutoSave = true;
+            toggled.setChecked(!toggled.isChecked());
+            suppressPlaylistAutoSave = false;
+            updatePlaylistStates();
+            return;
+        }
+        errorText.setVisibility(View.GONE);
+        boolean enabled1 = PlaylistSaveRules.isEnabled(playlistOneEnabled(), value);
+        boolean enabled2 = PlaylistSaveRules.isEnabled(playlistTwoEnabled(value2), value2);
+        getSharedPreferences(PREFS, MODE_PRIVATE)
+                .edit()
+                .putString(KEY_PLAYLIST_URL, value)
+                .putString(KEY_PLAYLIST_URL_2, value2)
+                .putBoolean(KEY_PLAYLIST_ENABLED, enabled1)
+                .putBoolean(KEY_PLAYLIST_ENABLED_2, enabled2)
+                .apply();
+        hasExistingUrl = true;
+    }
+
+    /** Las reglas de «se puede guardar» de las listas, con los campos tal como están ahora. */
+    private PlaylistSaveRules.Error playlistSaveError(String value, String value2,
+            boolean hasPublishedProviderChannels) {
+        return PlaylistSaveRules.validate(
+                playlistOneEnabled(), value, isValidPlaylistUrl(value),
+                playlistTwoEnabled(value2), value2, isValidPlaylistUrl(value2),
+                hasPublishedProviderChannels);
+    }
+
+    private int playlistErrorText(PlaylistSaveRules.Error error) {
+        return error == PlaylistSaveRules.Error.SOURCE_REQUIRED
+                ? R.string.playlist_source_required
+                : R.string.url_required;
+    }
+
+    /**
+     * Atrás aplica los cambios y vuelve al canal. La primera vez, sin lista guardada, se
+     * puede salir después de escribir una dirección válida (ya no hay botón «Guardar»).
+     */
+    private void handleSettingsBack() {
+        if (urlInput == null || urlInput2 == null) return;
+        if (hasExistingUrl) {
+            save();
+            return;
+        }
+        String value = urlInput.getText().toString().trim();
+        String value2 = urlInput2.getText().toString().trim();
+        boolean hasPublishedProviderChannels = getIntent().getBooleanExtra(
+                EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS, false);
+        if (playlistSaveError(value, value2, hasPublishedProviderChannels)
+                == PlaylistSaveRules.Error.NONE) {
+            hasExistingUrl = true;
+            save();
+        }
+    }
+
+    /**
+     * Listas (rediseño): el título y el detalle van en el mismo Switch («Encendida» en cian
+     * o «Apagada» al 62 % a la derecha, en la línea base del título); la dirección se ve
+     * igual encendida o apagada.
      */
     private void updatePlaylistStates() {
-        updatePlaylistState(playlistOneSwitch, playlistOneLabel, urlInput,
+        updatePlaylistState(playlistOneSwitch, playlistOneStatus,
                 R.string.settings_primary_list_title, R.string.settings_primary_list_on);
-        updatePlaylistState(playlistTwoSwitch, playlistTwoLabel, urlInput2,
+        updatePlaylistState(playlistTwoSwitch, playlistTwoStatus,
                 R.string.settings_secondary_list_title, R.string.settings_secondary_list_on);
     }
 
-    private void updatePlaylistState(@Nullable Switch listSwitch, @Nullable TextView label,
-                                     EditText input, int title, int onDetail) {
+    private void updatePlaylistState(@Nullable Switch listSwitch, @Nullable TextView status,
+                                     int title, int onDetail) {
         if (listSwitch == null) return;
         boolean on = listSwitch.isChecked();
-        listSwitch.setText(on ? R.string.settings_list_switch_on : R.string.settings_list_switch_off);
+        listSwitch.setText(twoLine(getString(title),
+                getString(on ? onDetail : R.string.settings_list_off), 9f / 13f, dp(15)));
         // El texto nuevo pierde la negrita del foco: se vuelve a marcar.
         if (listSwitch.hasFocus()) styleMinimalFocus(listSwitch, true);
-        if (label != null) {
-            label.setText(twoLine(getString(title),
-                    getString(on ? onDetail : R.string.settings_list_off)));
+        if (status != null) {
+            status.setText(on ? R.string.settings_list_switch_on : R.string.settings_list_switch_off);
+            status.setTextColor(on ? 0xFF00B8D9 : 0x9EFFFFFF);
         }
-        input.setAlpha(on ? 1f : 0.4f);
-    }
-
-    /** Ancho de la columna en la pestaña Canales (0 = el normal de 430 dp). */
-    private int listsColumnWidth;
-
-    /**
-     * En la pestaña Canales la columna llega hasta donde termina la última pestaña («Sistema»):
-     * así las direcciones caben completas y los interruptores quedan alineados con ella (pedido
-     * del usuario, 0.6.13). Las demás pestañas conservan los 430 dp.
-     */
-    private void alignPlaylistRowsWithLastTab() {
-        if (settingsContent == null || tabs.length == 0) return;
-        TextView lastTab = tabs[tabs.length - 1];
-        settingsContent.post(() -> {
-            int[] tab = new int[2];
-            int[] column = new int[2];
-            lastTab.getLocationOnScreen(tab);
-            settingsContent.getLocationOnScreen(column);
-            int width = tab[0] + lastTab.getWidth() - lastTab.getPaddingEnd() - column[0];
-            listsColumnWidth = width > settingsContent.getWidth() ? width : 0;
-            applyContentWidth();
-        });
     }
 
     private void applyContentWidth() {
-        if (settingsContent == null || tabPages == null) return;
-        boolean lists = tabPages[selectedTabIndex].getId() == R.id.tab_page_source;
-        int width = lists && listsColumnWidth > 0 ? listsColumnWidth : dp(430);
+        if (settingsContent == null) return;
+        int width = dp(430);
         ViewGroup.LayoutParams params = settingsContent.getLayoutParams();
         if (params.width == width) return;
         params.width = width;
@@ -585,19 +638,6 @@ public final class SettingsActivity extends Activity {
         boolean inverted = invertChannelKeys.isChecked();
         findViewById(R.id.channel_keys_standard).setSelected(!inverted);
         findViewById(R.id.channel_keys_inverted).setSelected(inverted);
-    }
-
-    private void revertPlaylistFields() {
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        urlInput.setText(prefs.getString(KEY_PLAYLIST_URL, ""));
-        urlInput2.setText(prefs.getString(KEY_PLAYLIST_URL_2, ""));
-        loadPlaylistSwitches(prefs);
-        String manifest = prefs.getString(KEY_HIGHFLY_MANIFEST_URL, DEFAULT_HIGHFLY_MANIFEST_URL);
-        if (AppStrings.isBlank(manifest) || LEGACY_HIGHFLY_MANIFEST_URL.equals(manifest)) {
-            manifest = DEFAULT_HIGHFLY_MANIFEST_URL;
-        }
-        highflyManifestUrlInput.setText(manifest);
-        errorText.setVisibility(View.GONE);
     }
 
     /**
@@ -1503,7 +1543,9 @@ public final class SettingsActivity extends Activity {
                         : findViewById(R.id.reminder_permission_button);
             }
             case TAB_SOURCE:
-                return urlInput;
+                // Rediseño: ▼ desde la pestaña llega al interruptor de la lista principal;
+                // ▼/▲ siguen interruptor → dirección → lista siguiente.
+                return playlistOneSwitch != null ? playlistOneSwitch : urlInput;
             default:
                 return playbackFirstFocus == null ? tabs[TAB_PLAYBACK] : playbackFirstFocus;
         }
@@ -1605,7 +1647,8 @@ public final class SettingsActivity extends Activity {
                 getString(R.string.adult_channels_section),
                 getString(unlocked ? R.string.adult_channels_unlocked_detail
                         : R.string.adult_channels_locked_detail),
-                getString(unlocked ? R.string.adult_channels_lock : R.string.adult_channels_unlock));
+                getString(unlocked ? R.string.adult_channels_lock : R.string.adult_channels_unlock)
+                        + " ›");
         Runnable refresh = () -> {
             renderAdultChannels();
             View first = container.getChildAt(0);
@@ -1621,6 +1664,9 @@ public final class SettingsActivity extends Activity {
                 SceneDialog.hideHostWhileShown(AdultChannelScenes.showUnlock(this, refresh), settingsRoot);
             }
         });
+        // ▼ desde la dirección de la lista secundaria llega a esta fila; ▲ vuelve.
+        row.setNextFocusUpId(R.id.playlist_url_2);
+        if (urlInput2 != null) urlInput2.setNextFocusDownId(row.getId());
         container.addView(row);
     }
 
@@ -1833,9 +1879,7 @@ public final class SettingsActivity extends Activity {
         boolean yellow;
         if (view instanceof Switch) {
             target = (TextView) view;
-            // Interruptores de las listas (0.6.13, pedido del usuario): solo negrita; su
-            // bolita también se aclara con el foco. Se resuelve en su paso del rediseño.
-            yellow = view != playlistOneSwitch && view != playlistTwoSwitch;
+            yellow = true;
         } else if (view instanceof TextView) {
             target = (TextView) view;
             yellow = "rowTitle".equals(view.getTag());
@@ -1968,11 +2012,6 @@ public final class SettingsActivity extends Activity {
                 && (isDescendantOf(target, providersSide) || isDescendantOf(focusedView, providersSide));
     }
 
-    private boolean isFooterButtonFocused() {
-        View focusedView = getCurrentFocus();
-        return focusedView == saveButton || focusedView == cancelButton;
-    }
-
     /** Búsqueda en curso: el botón no se deshabilita para no perder el foco (0.5.98). */
     private boolean checkingUpdates;
 
@@ -2031,27 +2070,29 @@ public final class SettingsActivity extends Activity {
         String highflyManifest = highflyManifestUrlInput.getText().toString().trim();
         // Cada lista M3U se usa con dirección e interruptor encendido (0.6.13); apagada conserva
         // la dirección. El editor web decide qué canales se publican.
-        boolean enabled1 = !AppStrings.isBlank(value) && playlistOneEnabled();
-        boolean enabled2 = !AppStrings.isBlank(value2) && playlistTwoEnabled(value2);
+        boolean enabled1 = PlaylistSaveRules.isEnabled(playlistOneEnabled(), value);
+        boolean enabled2 = PlaylistSaveRules.isEnabled(playlistTwoEnabled(value2), value2);
         boolean hasPublishedProviderChannels = getIntent().getBooleanExtra(
                 EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS,
                 false
         );
-        if (!enabled1 && !enabled2 && !hasPublishedProviderChannels) {
+        PlaylistSaveRules.Error playlistError = playlistSaveError(value, value2,
+                hasPublishedProviderChannels);
+        if (playlistError == PlaylistSaveRules.Error.SOURCE_REQUIRED) {
             errorText.setText(R.string.playlist_source_required);
             errorText.setVisibility(View.VISIBLE);
             showTab(TAB_SOURCE, false);
             urlInput.requestFocus();
             return;
         }
-        if (enabled1 && !isValidPlaylistUrl(value)) {
+        if (playlistError == PlaylistSaveRules.Error.FIRST_URL_REQUIRED) {
             errorText.setText(R.string.url_required);
             errorText.setVisibility(View.VISIBLE);
             showTab(TAB_SOURCE, false);
             urlInput.requestFocus();
             return;
         }
-        if (enabled2 && !isValidPlaylistUrl(value2)) {
+        if (playlistError == PlaylistSaveRules.Error.SECOND_URL_REQUIRED) {
             errorText.setText(R.string.url_required);
             errorText.setVisibility(View.VISIBLE);
             showTab(TAB_SOURCE, false);
@@ -2152,7 +2193,7 @@ public final class SettingsActivity extends Activity {
     @SuppressWarnings("deprecation")
     @android.annotation.SuppressLint("GestureBackNavigation")
     public void onBackPressed() {
-        if (hasExistingUrl) save();
+        handleSettingsBack();
     }
 
     @Override
@@ -2172,7 +2213,7 @@ public final class SettingsActivity extends Activity {
                     );
                     return true;
                 }
-                if (isTextFieldFocused() || isFooterButtonFocused()
+                if (isTextFieldFocused()
                         || hasHorizontalTargetInCurrentPage(event.getKeyCode())) {
                     return dispatchWithBump(event);
                 }

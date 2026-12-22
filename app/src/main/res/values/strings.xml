@@ -38,7 +38,6 @@
     <string name="highfly_manifest_title">Catálogo de Highfly</string>
     <string name="highfly_manifest_url_hint">https://sports.highfly.to/manifest.json</string>
     <string name="highfly_manifest_url_required">Ingresa un manifiesto Highfly válido de sports.highfly.to.</string>
-    <string name="save_and_play">Guardar</string>
     <string name="stay_watching">Seguir viendo</string>
     <string name="exit">Salir</string>
     <string name="cancel">Cancelar</string>
