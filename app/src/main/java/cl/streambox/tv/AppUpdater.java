@@ -19,6 +19,7 @@ import android.os.Handler;
 import android.util.Log;
 import android.provider.Settings;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -193,6 +194,7 @@ final class AppUpdater {
 
         TextView message = dialog.findViewById(R.id.update_message);
         ProgressBar progress = dialog.findViewById(R.id.update_progress);
+        View actions = dialog.findViewById(R.id.update_actions);
         Button laterButton = dialog.findViewById(R.id.update_later_button);
         Button installButton = dialog.findViewById(R.id.update_install_button);
 
@@ -221,7 +223,7 @@ final class AppUpdater {
                 dialog.dismiss();
                 requestInstallPermissionOrLaunch();
             } else {
-                downloadAndInstall(update, message, progress, laterButton, installButton);
+                downloadAndInstall(update, message, progress, actions, laterButton, installButton);
             }
         });
         dialog.setOnShowListener(ignored -> installButton.requestFocus());
@@ -238,6 +240,7 @@ final class AppUpdater {
             UpdateInfo update,
             TextView message,
             ProgressBar progress,
+            View actions,
             Button laterButton,
             Button installButton
     ) {
@@ -248,9 +251,11 @@ final class AppUpdater {
         progress.setIndeterminate(update.getSizeBytes() <= 0);
         progress.setProgress(0);
         progress.setVisibility(View.VISIBLE);
+        // Con la raya visible (borde superior a 52 dp) las acciones quedan 1 dp más abajo
+        // que sin ella: su margen pasa de 15,5 a 16,5 dp y «Descargando» sube a base 66 dp.
+        setUpdateActionsMargin(actions, 16.5f);
         message.setText(activity.getString(R.string.update_downloading, 0));
-        laterButton.setEnabled(false);
-        installButton.setEnabled(false);
+        setUpdateActionsDimmed(laterButton, installButton, true);
 
         executor.submit(() -> {
             try {
@@ -278,17 +283,46 @@ final class AppUpdater {
                     installRequested = false;
                     if (!canUseActivity()) return;
                     progress.setVisibility(View.GONE);
+                    setUpdateActionsMargin(actions, 15.5f);
                     message.setText(activity.getString(
                             R.string.update_download_error,
                             shortMessage(error)
                     ));
-                    laterButton.setEnabled(true);
-                    installButton.setEnabled(true);
+                    setUpdateActionsDimmed(laterButton, installButton, false);
                     installButton.setText(R.string.retry);
                     installButton.requestFocus();
                 });
             }
         });
+    }
+
+    /** Margen superior de las acciones: 15,5 dp normal y 16,5 dp con la raya visible. */
+    private static void setUpdateActionsMargin(View actions, float marginDp) {
+        if (actions == null) return;
+        ViewGroup.LayoutParams params = actions.getLayoutParams();
+        if (!(params instanceof ViewGroup.MarginLayoutParams)) return;
+        float density = actions.getResources().getDisplayMetrics().density;
+        ((ViewGroup.MarginLayoutParams) params).topMargin = Math.round(marginDp * density);
+        actions.setLayoutParams(params);
+    }
+
+    /**
+     * Al bajar, las dos acciones se apagan (Regular blanca al 35 %, sin foco); al volver
+     * (error) recuperan el color y el peso según foco del estilo window24.
+     */
+    private void setUpdateActionsDimmed(Button laterButton, Button installButton, boolean dimmed) {
+        for (Button button : new Button[] {laterButton, installButton}) {
+            if (dimmed) button.clearFocus();
+            button.setEnabled(!dimmed);
+            if (dimmed) {
+                button.setTextColor(0x59FFFFFF);
+                button.setTypeface(AppFonts.regular(activity));
+            } else {
+                button.setTextColor(activity.getColorStateList(R.color.scene24_button_text));
+                button.setTypeface(button.isFocused()
+                        ? AppFonts.semiBold(activity) : AppFonts.regular(activity));
+            }
+        }
     }
 
     private void downloadInBackground(UpdateInfo update) {

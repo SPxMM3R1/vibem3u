@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Tecla del teclado de la clave (rediseño 24): amarilla con foco; Regular blanca al 72 %
+     sin él. El peso SemiBold con foco lo pone SceneDialog (estilo window24). -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:state_focused="true" android:color="@color/on_white" />
-    <item android:color="@color/menu_text" />
+    <item android:state_focused="true" android:color="#FFD54A" />
+    <item android:color="#B8FFFFFF" />
 </selector>

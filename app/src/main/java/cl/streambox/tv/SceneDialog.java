@@ -30,7 +30,8 @@ final class SceneDialog {
                     WindowManager.LayoutParams.MATCH_PARENT);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             // Ventanas chicas del rediseño: foco SemiBold con su ancho reservado (abajo).
-            boolean window24 = layout == R.layout.dialog_scene || layout == R.layout.dialog_exit;
+            boolean window24 = layout == R.layout.dialog_scene || layout == R.layout.dialog_exit
+                    || layout == R.layout.dialog_adult_unlock || layout == R.layout.dialog_update;
             if (window24) setupWindow24Buttons(window.getDecorView());
             // «Flotante minimalista» (0.5.98): la acción con foco va en negrita.
             window.getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
@@ -110,10 +111,14 @@ final class SceneDialog {
     private static void setWindow24Button(View view, boolean focused) {
         if (!(view instanceof android.widget.Button)) return;
         android.widget.Button button = (android.widget.Button) view;
-        int reserve = focused ? 0 : window24Reserve(button);
         button.setTypeface(focused
                 ? AppFonts.semiBold(button.getContext())
                 : AppFonts.regular(button.getContext()));
+        // Las acciones alineadas a la izquierda reservan el ancho SemiBold en el padding
+        // final. Las centradas (teclas del teclado de adultos) no: su celda es fija y el
+        // texto queda centrado en ambos pesos, sin correrse.
+        if ((button.getGravity() & android.view.Gravity.CENTER_HORIZONTAL) != 0) return;
+        int reserve = focused ? 0 : window24Reserve(button);
         button.setPaddingRelative(button.getPaddingStart(), button.getPaddingTop(),
                 reserve, button.getPaddingBottom());
     }

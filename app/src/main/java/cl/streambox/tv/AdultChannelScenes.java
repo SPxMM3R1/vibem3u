@@ -3,6 +3,7 @@ package cl.streambox.tv;
 import android.app.Activity;
 import android.app.Dialog;
 import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
@@ -21,7 +22,7 @@ final class AdultChannelScenes {
      */
     static Dialog showUnlock(Activity activity, Runnable onUnlocked) {
         Dialog dialog = SceneDialog.create(activity, R.layout.dialog_adult_unlock);
-        TextView dots = dialog.findViewById(R.id.adult_pin_dots);
+        AdultPinDotsView dots = dialog.findViewById(R.id.adult_pin_dots);
         TextView status = dialog.findViewById(R.id.adult_pin_status);
         GridLayout pad = dialog.findViewById(R.id.adult_keypad);
         Button cancel = dialog.findViewById(R.id.adult_cancel);
@@ -30,14 +31,7 @@ final class AdultChannelScenes {
         View[] center = {null};
         float density = activity.getResources().getDisplayMetrics().density;
 
-        Runnable draw = () -> {
-            StringBuilder masked = new StringBuilder();
-            for (int index = 0; index < pin.length(); index++) {
-                if (index > 0) masked.append(' ');
-                masked.append('•');
-            }
-            dots.setText(masked);
-        };
+        Runnable draw = () -> dots.setCount(pin.length());
         Consumer<String> press = key -> {
             if (checking[0]) return;
             status.setText("");
@@ -82,27 +76,32 @@ final class AdultChannelScenes {
         };
 
         String[] keys = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "del", "0", "ok"};
-        int margin = Math.round(3 * density);
         for (String key : keys) {
+            boolean word = key.length() > 1;
             Button button = new Button(activity);
             AppFonts.exact(button);
             button.setText("del".equals(key) ? activity.getString(R.string.adult_key_delete)
                     : "ok".equals(key) ? activity.getString(R.string.adult_key_ok) : key);
             button.setAllCaps(false);
-            button.setBackgroundResource(R.drawable.adult_key);
+            button.setBackgroundResource(R.drawable.scene24_button);
             button.setTextColor(activity.getColorStateList(R.color.adult_key_text));
-            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, key.length() > 1 ? 10f : 14f);
+            // Números a 17 sp y «Borrar»/«OK» a 11 sp, centrados en su celda de 62 × 42 dp:
+            // la base de cada fila va al centro de la celda, así que el padding superior
+            // descuenta la subida real de la fuente (21 dp − subida).
+            button.setTextSize(TypedValue.COMPLEX_UNIT_SP, word ? 11f : 17f);
+            button.setIncludeFontPadding(false);
+            button.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
             button.setStateListAnimator(null);
             button.setMinWidth(0);
             button.setMinHeight(0);
             button.setMinimumWidth(0);
             button.setMinimumHeight(0);
-            button.setPadding(0, 0, 0, 0);
+            int topPadding = Math.round(21f * density + button.getPaint().ascent());
+            button.setPadding(0, topPadding, 0, 0);
             button.setOnClickListener(view -> press.accept(key));
             GridLayout.LayoutParams params = new GridLayout.LayoutParams();
-            params.width = Math.round(52 * density);
-            params.height = Math.round(34 * density);
-            params.setMargins(margin, margin, margin, margin);
+            params.width = Math.round(62 * density);
+            params.height = Math.round(42 * density);
             pad.addView(button, params);
             if ("5".equals(key)) center[0] = button;
         }
