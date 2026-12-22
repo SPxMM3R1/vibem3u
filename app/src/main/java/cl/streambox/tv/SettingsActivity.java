@@ -421,6 +421,8 @@ public final class SettingsActivity extends Activity {
             final int tabIndex = index;
             tabs[index].setOnClickListener(v -> showTab(tabIndex, true));
         }
+        readAsText(urlInput);
+        readAsText(urlInput2);
         urlInput.setOnEditorActionListener((v, actionId, event) -> {
             save();
             return true;
@@ -1515,6 +1517,23 @@ public final class SettingsActivity extends Activity {
                     : list.getChildAt(Math.min(focusedIndex, list.getChildCount() - 1));
             if (next != null) next.requestFocus();
         }
+    }
+
+    /**
+     * Una dirección se ve como texto liso: el cursor aparece recién al apretar OK para editar, y
+     * ▲ sube de una vez en lugar de llevar primero el cursor al inicio.
+     */
+    private static void readAsText(EditText field) {
+        field.setCursorVisible(false);
+        field.setOnClickListener(v -> field.setCursorVisible(true));
+        field.setOnKeyListener((v, keyCode, event) -> {
+            if (keyCode != KeyEvent.KEYCODE_DPAD_UP
+                    || event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            View above = v.focusSearch(View.FOCUS_UP);
+            if (above == null || !above.requestFocus(View.FOCUS_UP)) return false;
+            field.setCursorVisible(false);
+            return true;
+        });
     }
 
     private void refreshReminderStatus() {
