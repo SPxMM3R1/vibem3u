@@ -1604,7 +1604,7 @@ abstract class MainOverlays extends MainPlayback {
         noticeOverlay.setTranslationY(0f);
         if (!inGuide) {
             FrameLayout.LayoutParams overlayParams = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(170));
+                    ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(260));
             overlayParams.gravity = Gravity.BOTTOM;
             noticeOverlay.setLayoutParams(overlayParams);
             FrameLayout.LayoutParams textParams = new FrameLayout.LayoutParams(
@@ -1775,6 +1775,7 @@ abstract class MainOverlays extends MainPlayback {
             text.append(" · ").append(where);
             text.setSpan(new android.text.style.ForegroundColorSpan(0x9EFFFFFF),
                     start, text.length(), 0);
+            text.setSpan(new TightSpaceSpan(), start, start + 1, 0);
         }
         return text;
     }

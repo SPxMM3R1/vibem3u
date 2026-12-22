@@ -5,19 +5,20 @@
      49 dp, título a 75 dp y «Ver» a 101 dp. El relojito de 9 dp lo dibuja ReminderOverlay
      (NoticeMark) a la izquierda del rótulo, sin tocar permisos ni toques. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <!-- Óvalo de 800 × 330 dp: vista cuadrada de 330 dp estirada a lo ancho (scaleX). -->
-    <View
-        android:layout_width="330dp"
-        android:layout_height="330dp"
-        android:layout_gravity="top|end"
-        android:layout_marginEnd="15dp"
-        android:background="@drawable/reminder_shade"
-        android:scaleX="2.424242"
-        android:transformPivotX="165dp"
-        android:transformPivotY="165dp" />
+    <!-- shade(1560, 90, 800, 330, 1) del script: la ventana mide 760 dp de ancho y parte a
+         200 dp del borde izquierdo de la pantalla. -->
+    <cl.streambox.tv.OvalShadeView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:shadeCenterX="580dp"
+        app:shadeCenterY="45dp"
+        app:shadeRadiusX="400dp"
+        app:shadeRadiusY="165dp"
+        app:shadeBlur="56.1dp" />
 
     <LinearLayout
         android:layout_width="280dp"
@@ -58,13 +59,13 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <!-- Título→«Ver»: 26 dp (5,5 dp + 10 dp + 10,5 dp). -->
+        <!-- Título→«Ver»: 26 dp (5,5 dp + 10,5 dp + 10 dp). -->
         <Button
             android:id="@+id/reminder_watch"
             style="@style/Widget.VibeM3U.Scene24Button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="10.5dp"
             android:text="@string/reminder_watch_now" />
     </LinearLayout>
 </FrameLayout>

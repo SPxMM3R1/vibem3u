@@ -24,10 +24,9 @@ import android.widget.TextView;
 final class ReminderOverlay {
     static final long AUTO_DISMISS_MS = 15_000L;
 
-    // 640 dp de ancho (antes 520): la sombra ovalada del mockup (centro a 180 dp del
-    // borde derecho, radio horizontal 400 dp) se desvanecería cortada en el borde
-    // izquierdo de una ventana de 520 dp; con 640 llega a transparente dentro.
-    private static final int WINDOW_WIDTH_DP = 640;
+    // Ancho y alto dejan que la sombra ovalada (centro a 180 dp del borde derecho, radios de
+    // 400 × 165 dp más su desenfoque) se desvanezca antes del borde de la ventana.
+    private static final int WINDOW_WIDTH_DP = 760;
     private static final int WINDOW_HEIGHT_DP = 380;
 
     // Ventana del sistema inflada con el contexto de la aplicación: guardarla en un campo
@@ -129,6 +128,8 @@ final class ReminderOverlay {
             text.append(" · ").append(channelName.trim());
             text.setSpan(new ForegroundColorSpan(0x9EFFFFFF),
                     start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            text.setSpan(new TightSpaceSpan(), start, start + 1,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return text;
     }

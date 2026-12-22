@@ -1,18 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Sincronía del audio sobre el video (0.6.31, mockup aprobado «Aplicalo»): se abre desde
      Opciones › Sincronía del audio, solo con el video y una sombra abajo, como el ajuste del logo.
-     Rediseño «ventanas chicas»: una sola sombra ovalada suave #020509 (AudioSyncShadeView) y el
+     Rediseño «ventanas chicas»: una sola sombra ovalada suave #020509 (OvalShadeView) y el
      valor, el rótulo y la ayuda dibujados sobre sus líneas base (AudioSyncAdjustView). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/audio_sync_overlay"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:focusable="false"
     android:visibility="gone">
 
-    <cl.streambox.tv.AudioSyncShadeView
+    <cl.streambox.tv.OvalShadeView
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        app:shadeCenterX="120dp"
+        app:shadeCenterY="550dp"
+        app:shadeRadiusX="625dp"
+        app:shadeRadiusY="165dp"
+        app:shadeBlur="56dp" />
 
     <cl.streambox.tv.AudioSyncAdjustView
         android:id="@+id/audio_sync_value"

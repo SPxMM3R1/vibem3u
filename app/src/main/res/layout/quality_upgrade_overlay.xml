@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Aviso «Mejor calidad disponible»: no detiene el video ni lo atenúa. Rediseño
      «Mejor calidad» (mockup 24-calidad): sin panel, una sombra ovalada suave #020509 a la
-     derecha (QualityUpgradeShadeView) y el bloque de 320 dp a 36 dp del borde derecho.
+     derecha (OvalShadeView) y el bloque de 320 dp a 36 dp del borde derecho.
      Las alturas son líneas base desde arriba: rótulo a 204 dp (7,5 sp, arriba a 197 dp),
      título a 235 dp (22 sp: margen 8,5 dp), primera línea del mensaje 24 dp bajo el título
      (margen 8 dp; líneas cada 16,5 dp y, con el texto del mockup, la última a 292 dp),
@@ -9,14 +9,21 @@
      336 dp (margen 13,5 dp). Con otro largo de texto se conservan las distancias entre
      bloques y la primera línea arriba. La cuenta de 12 s sigue igual. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/quality_upgrade_overlay"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:visibility="gone">
 
-    <cl.streambox.tv.QualityUpgradeShadeView
+    <cl.streambox.tv.OvalShadeView
         android:layout_width="match_parent"
-        android:layout_height="match_parent" />
+        android:layout_height="match_parent"
+        app:shadeCenterX="836dp"
+        app:shadeCenterY="270dp"
+        app:shadeRadiusX="284dp"
+        app:shadeRadiusY="174dp"
+        app:shadeBlur="56dp"
+        app:shadeColor="#FA020509" />
 
     <LinearLayout
         android:layout_width="320dp"

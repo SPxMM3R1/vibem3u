@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sombra ovalada de OvalShadeView, en coordenadas de la vista. shadeBlur es la desviación
+         del desenfoque de los scripts de docs/diseno/rediseno-24/codigo, a escala completa. -->
+    <declare-styleable name="OvalShadeView">
+        <attr name="shadeCenterX" format="dimension" />
+        <attr name="shadeCenterY" format="dimension" />
+        <attr name="shadeRadiusX" format="dimension" />
+        <attr name="shadeRadiusY" format="dimension" />
+        <attr name="shadeBlur" format="dimension" />
+        <attr name="shadeColor" format="color" />
+    </declare-styleable>
+</resources>

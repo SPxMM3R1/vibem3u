@@ -37,11 +37,17 @@
         android:layout_height="match_parent"
         android:background="@android:color/transparent">
 
-        <cl.streambox.tv.LoadingShadeView
+        <cl.streambox.tv.OvalShadeView
             android:id="@+id/loading_shadow"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:visibility="gone" />
+            android:visibility="gone"
+            app:shadeCenterX="480dp"
+            app:shadeCenterY="274dp"
+            app:shadeRadiusX="260dp"
+            app:shadeRadiusY="72dp"
+            app:shadeBlur="36dp"
+            app:shadeColor="#CD020509" />
 
         <!-- Onda de Material 3 (sin pista recta, extremos difuminados), cian #00B8D9. -->
         <cl.streambox.tv.WavyProgressView
