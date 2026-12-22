@@ -188,6 +188,8 @@ final class LogoFit {
      * entre {@link #AUTO_SCALE_MIN} y {@link #AUTO_SCALE_MAX}.
      */
     static final float INK_MEDIAN_FRACTION = 0.44f;
+    /** Lienzo de la familia ESPN (512) sobre lo que ocupa ESPN 7 (509). */
+    static final float ESPN_WIDTH_FACTOR = 512f / 509f;
     /** Texto de abajo en la Guía: fracción del ancho y del alto de la fila de letras. */
     static final float GUIDE_BELOW_WIDTH = 0.6f;
     static final float GUIDE_BELOW_HEIGHT = 0.5f;
@@ -338,6 +340,10 @@ final class LogoFit {
         if (bitmap == null) return new float[] {0f, 0f};
         Float factor = WIDTH_FACTORS.get(bitmap);
         String key = LOGO_KEYS.get(bitmap);
+        if (coverage != null && "family:espn".equals(key)) {
+            // En el OSD las hojas aprobadas miden la familia con las 509 columnas de ESPN 7.
+            factor = (factor == null ? 1f : factor) * ESPN_WIDTH_FACTOR;
+        }
         int[] hboFile = HBO_BITMAPS.get(bitmap);
         if (hboFile != null) {
             // Toda la familia se mide con el lienzo de hbo.png: el sufijo «2»/«+» solo alarga
@@ -617,6 +623,12 @@ final class LogoFit {
                 || exactFamily(logoUri) != null
                 || baseName(logoUri).endsWith("-abajo");
     }
+
+    /**
+     * Destino mínimo {ancho, alto} con que se decodifican esos logos: cabe el archivo más grande
+     * (718×226) y ninguno se achica antes de medirlo, que le cambiaría la proporción.
+     */
+    static final int[] FILE_SIZE_TARGET = {720, 230};
 
     /** Como {@link #rasterizesAtFileSize(URI)}, pero desde la dirección del logo como texto. */
     static boolean rasterizesAtFileSize(String url) {

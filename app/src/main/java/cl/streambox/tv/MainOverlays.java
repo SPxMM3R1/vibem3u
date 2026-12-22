@@ -1091,12 +1091,8 @@ abstract class MainOverlays extends MainPlayback {
             if (belowSpec != null && below != null && !below.isRecycled()) {
                 // La fila ya está en su tamaño exacto: se copia sin volver a escalarla y lo de
                 // abajo se agrega debajo, con el mismo factor de pantalla por píxel de archivo.
-                float rowTop = (height - exactHeight) / 2f;
-                float rowBottom = rowTop + exactHeight;
-                float frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height);
-                // Del borde de abajo de las letras a la línea «027 · …», menos un poco de aire.
-                float budget = (frameHeight - height) / 2f + (height - rowBottom)
-                        + dpToPx(OSD_STACKED_ROOM_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
+                // Va a su tamaño natural (hojas de logos aprobadas): la línea «027 · …» se corre
+                // con el pie visible del logo, así que no hay tope de alto.
                 int[] rowPixels = new int[exactWidth * exactHeight];
                 shown.getPixels(rowPixels, 0, exactWidth, 0, 0, exactWidth, exactHeight);
                 int belowWidth = below.getWidth();
@@ -1106,7 +1102,7 @@ abstract class MainOverlays extends MainPlayback {
                 LogoFit.BelowComposite composite = LogoFit.composeBelow(
                         rowPixels, exactWidth, exactHeight, belowPixels, belowWidth, belowHeight,
                         belowSpec.gap, belowSpec.centerColumn, belowSpec.align,
-                        Math.round(budget));
+                        Integer.MAX_VALUE);
                 if (composite.width > 0 && composite.height > exactHeight) {
                     shown = android.graphics.Bitmap.createBitmap(composite.pixels,
                             composite.width, composite.height,

@@ -429,10 +429,15 @@ public final class ChannelLogoCache {
 
     private static Bitmap decodeLogo(byte[] bytes, String url, int targetWidthPx, int targetHeightPx)
             throws IOException {
+        // Los de familia miden fijo en píxeles del archivo: el destino nunca los achica.
+        boolean atFileSize = LogoFit.rasterizesAtFileSize(url);
+        if (atFileSize && targetWidthPx > 0 && targetHeightPx > 0) {
+            targetWidthPx = Math.max(targetWidthPx, LogoFit.FILE_SIZE_TARGET[0]);
+            targetHeightPx = Math.max(targetHeightPx, LogoFit.FILE_SIZE_TARGET[1]);
+        }
         if (looksLikeSvg(bytes, url)) {
-            // Los de familia miden fijo en píxeles del archivo: se rasterizan a ese tamaño
-            // y siguen el mismo camino que un PNG (fitRasterToTarget en decodeBitmap).
-            boolean atFileSize = LogoFit.rasterizesAtFileSize(url);
+            // El SVG se rasteriza a ese tamaño y sigue el mismo camino que un PNG
+            // (fitRasterToTarget en decodeBitmap).
             return decodeSvg(bytes, targetWidthPx, targetHeightPx, atFileSize);
         }
         return decodeBitmap(bytes, targetWidthPx, targetHeightPx);
