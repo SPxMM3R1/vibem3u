@@ -334,7 +334,7 @@ public final class SettingsActivity extends Activity {
         tabs = foundTabs.toArray(new TextView[0]);
         tabPages = foundPages.toArray(new View[0]);
         updatesTab = tabs.length - 1;
-        fixTabWidths();
+        placeTabs();
         collectSectionLabels();
 
         appUpdater = new AppUpdater(this, updateExecutor, mainHandler);
@@ -365,14 +365,14 @@ public final class SettingsActivity extends Activity {
         autoReconnect.setChecked(prefs.getBoolean(KEY_AUTO_RECONNECT, true));
         PlaybackPreferences playbackPreferences = new PlaybackPreferences(this);
         autoBackup.setChecked(playbackPreferences.isAutoBackupEnabled());
-        // Título a 13 sp y detalle a 9 sp en dos líneas del mismo Switch (rediseño): la
-        // distancia entre líneas base sale del alto de la primera (15 dp del mockup).
+        // Título a 13 sp y detalle a 9 sp en dos líneas del mismo Switch, con 15 dp entre
+        // líneas base (rediseño).
         normalizeVolume.setText(twoLine(getString(R.string.normalize_volume),
-                getString(R.string.normalize_volume_description), 9f / 13f));
+                getString(R.string.normalize_volume_description), 9f / 13f, dp(15)));
         autoReconnect.setText(twoLine(getString(R.string.settings_auto_reconnect),
-                getString(R.string.settings_auto_reconnect_description), 9f / 13f));
+                getString(R.string.settings_auto_reconnect_description), 9f / 13f, dp(15)));
         autoBackup.setText(twoLine(getString(R.string.settings_auto_backup),
-                getString(R.string.settings_auto_backup_description), 9f / 13f));
+                getString(R.string.settings_auto_backup_description), 9f / 13f, dp(15)));
         // Los interruptores se guardan al instante; las listas, con Guardar. El estado va
         // como texto a la derecha («Activado» en cian), sin tocar la bolita dibujada.
         TextView normalizeStatus = findViewById(R.id.normalize_volume_status);
@@ -526,10 +526,11 @@ public final class SettingsActivity extends Activity {
 
     /** Título en blanco y, debajo, la descripción más chica y tenue (filas del estilo moderno). */
     private CharSequence twoLine(String title, String description) {
-        return twoLine(title, description, 0.75f);
+        return twoLine(title, description, 0.75f, 0);
     }
 
-    private CharSequence twoLine(String title, String description, float detailFraction) {
+    private CharSequence twoLine(String title, String description, float detailFraction,
+            int detailGapPx) {
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(title)
                 .append('\n');
         int start = text.length();
@@ -541,7 +542,33 @@ public final class SettingsActivity extends Activity {
         text.setSpan(new android.text.style.TextAppearanceSpan(null, 0, 0,
                         getColorStateList(R.color.settings_row_detail), null),
                 start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (detailGapPx > 0) {
+            text.setSpan(new DetailGap(start, detailGapPx), 0, text.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         return text;
+    }
+
+    /** Distancia fija entre la línea base del título y la de la primera línea del detalle. */
+    private static final class DetailGap implements android.text.style.LineHeightSpan {
+        private final int detailStart;
+        private final int gapPx;
+        private int titleDescent;
+
+        DetailGap(int detailStart, int gapPx) {
+            this.detailStart = detailStart;
+            this.gapPx = gapPx;
+        }
+
+        @Override public void chooseHeight(CharSequence text, int start, int end, int spanStartV,
+                int lineTop, android.graphics.Paint.FontMetricsInt metrics) {
+            if (start < detailStart) {
+                titleDescent = metrics.descent;
+            } else if (start == detailStart) {
+                metrics.ascent = titleDescent - gapPx;
+                metrics.top = metrics.ascent;
+            }
+        }
     }
 
     private void persistToggle(String key, boolean value) {
@@ -1235,6 +1262,7 @@ public final class SettingsActivity extends Activity {
             if (first != null) tabs[index].setNextFocusDownId(first.getId());
         }
         applyContentWidth();
+        placeTabs();
         refreshTabStyles();
         if (requestFocus) tabs[safeIndex].requestFocus();
     }
@@ -1245,25 +1273,38 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * Ancho fijo por pestaña, medido en SemiBold: al cambiar de peso con el foco viajando,
-     * las vecinas no se mueven (rediseño). El texto va alineado a la izquierda de su espacio.
+     * Pestañas a la distancia del mockup: el ancho real de cada texto (SemiBold la actual,
+     * Regular las demás) más 19 dp. Cada vista reserva el ancho SemiBold y la separación
+     * descuenta ese sobrante, para que no se acumule hacia la derecha.
      */
-    private void fixTabWidths() {
+    private void placeTabs() {
         if (tabs == null) return;
-        android.graphics.Typeface semiBold = semiBoldTypeface();
-        for (TextView tab : tabs) {
-            android.graphics.Typeface saved = tab.getTypeface();
-            tab.setTypeface(semiBold);
-            int width = (int) Math.ceil(tab.getPaint().measureText(tab.getText().toString()))
-                    + tab.getPaddingStart() + tab.getPaddingEnd();
-            tab.setTypeface(saved);
+        float gap = 19f * getResources().getDisplayMetrics().density;
+        float expected = 0f;
+        int actual = 0;
+        for (int index = 0; index < tabs.length; index++) {
+            TextView tab = tabs[index];
+            float semiBold = tabTextWidth(tab, semiBoldTypeface());
+            float regular = tabTextWidth(tab, AppFonts.regular(this));
+            int width = Math.max(1, (int) Math.ceil(Math.max(semiBold, regular)));
+            expected += (index == selectedTabIndex ? semiBold : regular) + gap;
+            int marginEnd = Math.round(expected) - actual - width;
+            actual += width + marginEnd;
             LinearLayout.LayoutParams params =
                     (LinearLayout.LayoutParams) tab.getLayoutParams();
-            if (params != null) {
-                params.width = Math.max(width, 1);
-                tab.setLayoutParams(params);
+            if (params == null || params.width == width && params.getMarginEnd() == marginEnd) {
+                continue;
             }
+            params.width = width;
+            params.setMarginEnd(marginEnd);
+            tab.setLayoutParams(params);
         }
+    }
+
+    private static float tabTextWidth(TextView tab, android.graphics.Typeface typeface) {
+        android.text.TextPaint paint = new android.text.TextPaint(tab.getPaint());
+        paint.setTypeface(typeface);
+        return paint.measureText(tab.getText().toString());
     }
 
     /** Actual y enfocada en SemiBold; las demás Regular. El color sale del selector de estado. */

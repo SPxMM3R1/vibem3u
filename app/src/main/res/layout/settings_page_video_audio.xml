@@ -2,7 +2,8 @@
 <!-- Opciones › Video y audio (rediseño, paso 1): tres interruptores con el estado como texto
      a la derecha («Activado» en cian o «Desactivado» al 62 %); el Switch sigue siendo el
      control, sin bolita ni riel dibujados. Ritmo de opciones_tabs.py: fin de bloque → título
-     28 dp. -->
+     28 dp. El estado comparte la línea base del título porque la fila alinea por línea base:
+     sin margen superior, que se sumaría. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_general"
     android:layout_width="match_parent"
@@ -39,7 +40,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:layout_marginTop="2dp"
             android:importantForAccessibility="no"
             android:includeFontPadding="false"
             android:textColor="#9EFFFFFF"
@@ -74,7 +74,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:layout_marginTop="2dp"
             android:importantForAccessibility="no"
             android:includeFontPadding="false"
             android:textColor="#9EFFFFFF"
@@ -109,7 +108,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:layout_marginTop="2dp"
             android:importantForAccessibility="no"
             android:includeFontPadding="false"
             android:textColor="#9EFFFFFF"

@@ -52,7 +52,7 @@
         android:id="@+id/current_channel_playback_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="28.5dp"
+        android:layout_marginTop="28dp"
         android:orientation="vertical">
         <TextView
             android:id="@+id/settings_quality_label"
@@ -90,7 +90,7 @@
         android:id="@+id/settings_subtitles_switch_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="14.5dp"
         android:orientation="horizontal"
         android:visibility="gone">
         <Switch
@@ -116,7 +116,6 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
-            android:layout_marginTop="2dp"
             android:importantForAccessibility="no"
             android:includeFontPadding="false"
             android:textColor="#9EFFFFFF"
@@ -126,7 +125,7 @@
         android:id="@+id/settings_subtitles_unavailable"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="14.5dp"
         android:orientation="vertical">
         <TextView
             android:layout_width="match_parent"
