@@ -166,10 +166,10 @@ public final class EpgGuideView extends View implements GuideSurface {
         descriptionPaint.setTypeface(regular);
         heroTitlePaint.setTypeface(bold);
         heroTitlePaint.setColor(WHITE);
-        heroTitlePaint.setLetterSpacing(-0.015f);
+        AppFonts.track(heroTitlePaint, -0.015f);
         descriptionPaint.setColor(DESCRIPTION);
         labelPaint.setTypeface(medium);
-        labelPaint.setLetterSpacing(0.2f);
+        AppFonts.track(labelPaint, 0.2f);
         // Sombra suave para leer el texto sobre video claro.
         int shadow = 0x73000000;
         for (TextPaint paint : new TextPaint[] {heroTitlePaint, textPaint, smallPaint, labelPaint, descriptionPaint}) {
@@ -1018,7 +1018,7 @@ public final class EpgGuideView extends View implements GuideSurface {
                           long windowStart, long windowEnd) {
         smallPaint.setTypeface(regular);
         smallPaint.setTextSize(sp(7.5f));
-        smallPaint.setLetterSpacing(0.06f);
+        AppFonts.track(smallPaint, 0.06f);
         int slots = (int) (EpgGuideNavigator.WINDOW_MILLIS / EpgGuideNavigator.SLOT_MILLIS);
         for (int slot = 0; slot < slots; slot++) {
             long time = windowStart + slot * EpgGuideNavigator.SLOT_MILLIS;
@@ -1035,7 +1035,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             canvas.drawText(nowLabel, nowX - smallPaint.measureText(nowLabel) / 2f, baseline - dp(13), smallPaint);
             smallPaint.setTypeface(regular);
         }
-        smallPaint.setLetterSpacing(0f);
+        AppFonts.track(smallPaint, 0f);
     }
 
     private void drawRow(Canvas canvas, int row, float rowTop, float rowHeight, float left, float right,
@@ -1046,11 +1046,11 @@ public final class EpgGuideView extends View implements GuideSurface {
         textPaint.setTypeface(regular);
         float numberTextSize = sp(selected ? 10f : 9f);
         textPaint.setTextSize(numberTextSize);
-        textPaint.setLetterSpacing(0.04f);
+        AppFonts.track(textPaint, 0.04f);
         textPaint.setColor(selected || playing ? WHITE : LABEL);
         float centerBaseline = rowTop + rowHeight / 2f + numberTextSize * 0.36f;
         canvas.drawText(rowNumber(row), left, centerBaseline, textPaint);
-        textPaint.setLetterSpacing(0f);
+        AppFonts.track(textPaint, 0f);
         float logoLeft = left + dp(33);
         float logoWidth = dp(60 * LogoFit.LOGO_SCALE);
         Bitmap logo = source.logo(row);
@@ -1137,14 +1137,14 @@ public final class EpgGuideView extends View implements GuideSurface {
         if (onAir && row == source.playingRow()) {
             // Solo lo que se está viendo: «QUEDAN N MIN» en cian, en vez del horario.
             smallPaint.setTypeface(medium);
-            smallPaint.setLetterSpacing(0.14f);
+            AppFonts.track(smallPaint, 0.14f);
             smallPaint.setColor(CYAN);
             String remaining = getContext().getString(R.string.guide_remaining,
                     formatDuration(programme.getStopMillis() - nowMillis))
                     .toUpperCase(Locale.forLanguageTag("es-CL"));
             canvas.drawText(TextUtils.ellipsize(remaining, smallPaint, textWidth,
                     TextUtils.TruncateAt.END).toString(), textLeft, secondBaseline, smallPaint);
-            smallPaint.setLetterSpacing(0f);
+            AppFonts.track(smallPaint, 0f);
             smallPaint.setTypeface(regular);
         } else {
             smallPaint.setTypeface(regular);

@@ -51,7 +51,7 @@ final class OsdLabelSpan extends MetricAffectingSpan {
     public void updateMeasureState(TextPaint paint) {
         paint.setTypeface(typeface);
         paint.setTextSize(sizePx);
-        paint.setLetterSpacing(tracking);
+        AppFonts.track(paint, tracking);
     }
 
     @Override
