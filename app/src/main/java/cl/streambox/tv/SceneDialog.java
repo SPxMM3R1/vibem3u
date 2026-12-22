@@ -121,14 +121,10 @@ final class SceneDialog {
     private static int window24Reserve(android.widget.Button button) {
         CharSequence text = button.getText();
         if (text == null || text.length() == 0) return 0;
-        android.text.TextPaint paint = button.getPaint();
-        Typeface previous = paint.getTypeface();
-        paint.setTypeface(AppFonts.semiBold(button.getContext()));
-        float semibold = paint.measureText(text.toString());
-        paint.setTypeface(AppFonts.regular(button.getContext()));
-        float regular = paint.measureText(text.toString());
-        paint.setTypeface(previous);
-        return Math.max(0, Math.round(semibold - regular));
+        float semibold = window24Width(button, AppFonts.semiBold(button.getContext()));
+        float regular = window24Width(button, AppFonts.regular(button.getContext()));
+        // En píxeles enteros, como mide el botón: así ocupa lo mismo con foco y sin él.
+        return Math.max(0, (int) (Math.ceil(semibold) - Math.ceil(regular)));
     }
 
     /** Reserva el ancho SemiBold de cada acción apenas se conoce (XML o {@code setText}). */
@@ -167,22 +163,40 @@ final class SceneDialog {
     /**
      * Separa las acciones como el mockup con el foco inicial: esa cuenta su ancho SemiBold y las
      * demás el Regular. Queda fijo: al mover el foco ninguna se corre (el SemiBold sobresale).
+     * El botón mide en píxeles enteros hacia arriba; la separación devuelve ese sobrante para
+     * que no se acumule de una acción a la siguiente.
      */
     private static void anchorWindow24Buttons(View view, View initialFocus) {
-        if (view instanceof android.widget.Button) {
-            android.widget.Button button = (android.widget.Button) view;
-            ViewGroup.LayoutParams params = button.getLayoutParams();
-            if (button == initialFocus || !(params instanceof ViewGroup.MarginLayoutParams)) return;
-            ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
-            if (margins.getMarginEnd() <= 0) return;
-            margins.setMarginEnd(margins.getMarginEnd() - window24Reserve(button));
-            button.setLayoutParams(margins);
-        } else if (view instanceof ViewGroup) {
-            ViewGroup group = (ViewGroup) view;
-            for (int index = 0; index < group.getChildCount(); index++) {
-                anchorWindow24Buttons(group.getChildAt(index), initialFocus);
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        float expected = 0f;
+        int actual = 0;
+        for (int index = 0; index < group.getChildCount(); index++) {
+            View child = group.getChildAt(index);
+            if (!(child instanceof android.widget.Button)) {
+                anchorWindow24Buttons(child, initialFocus);
+                continue;
             }
+            ViewGroup.LayoutParams params = child.getLayoutParams();
+            if (child.getVisibility() == View.GONE
+                    || !(params instanceof ViewGroup.MarginLayoutParams)) continue;
+            ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+            if (margins.getMarginEnd() <= 0) continue;
+            android.widget.Button button = (android.widget.Button) child;
+            float regular = window24Width(button, AppFonts.regular(button.getContext()));
+            float semibold = window24Width(button, AppFonts.semiBold(button.getContext()));
+            expected += (button == initialFocus ? semibold : regular) + margins.getMarginEnd();
+            int width = (int) Math.ceil(Math.max(regular, semibold));
+            margins.setMarginEnd(Math.round(expected) - actual - width);
+            actual += width + margins.getMarginEnd();
+            button.setLayoutParams(margins);
         }
+    }
+
+    private static float window24Width(android.widget.Button button, Typeface typeface) {
+        android.text.TextPaint paint = new android.text.TextPaint(button.getPaint());
+        paint.setTypeface(typeface);
+        return paint.measureText(button.getText().toString());
     }
 
     /** Lo mismo para acciones fuera de una escena (aviso de calidad). */
