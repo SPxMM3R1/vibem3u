@@ -1302,16 +1302,7 @@ abstract class MainOverlays extends MainPlayback {
 
     void applyAudioSyncAdjust() {
         AudioSyncOffset.setMs(audioSyncAdjustMs); // se escucha al instante
-        String value = getString(R.string.audio_sync_value, AudioSyncOffset.label(audioSyncAdjustMs));
-        android.text.SpannableString styled = new android.text.SpannableString(value);
-        for (int index = 0; index < value.length(); index++) {
-            char c = value.charAt(index);
-            if (c == '◀' || c == '▶') {
-                styled.setSpan(new android.text.style.RelativeSizeSpan(0.5f), index, index + 1, 0);
-                styled.setSpan(new android.text.style.ForegroundColorSpan(0x8CFFFFFF), index, index + 1, 0);
-            }
-        }
-        audioSyncValueView.setText(styled);
+        audioSyncValueView.setValue(AudioSyncOffset.label(audioSyncAdjustMs));
     }
 
     /** ◀ ▶ de a 20 ms, ▼ vuelve al original (0 ms), OK guarda. Otra tecla cancela. */

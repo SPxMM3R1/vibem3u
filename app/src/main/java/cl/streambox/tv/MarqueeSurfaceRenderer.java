@@ -52,6 +52,9 @@ final class MarqueeSurfaceRenderer implements Choreographer.FrameCallback, AutoC
         }
     }
 
+    /** Margen para que la pantalla ya haya quitado el texto fijo. */
+    private static final long HIDE_STATIC_MS = 100L;
+
     private final Object surfaceLock = new Object();
     private final Surface surface; // Borrowed from SurfaceView: do not release it ourselves.
     private final Spec spec;
@@ -74,6 +77,7 @@ final class MarqueeSurfaceRenderer implements Choreographer.FrameCallback, AutoC
     private float textTop;
     private long startFrameTimeNs = -1L;
     private boolean firstFrameSubmitted;
+    private boolean moving;
 
     MarqueeSurfaceRenderer(Surface surface, Spec spec, Listener listener) {
         this.surface = surface;
@@ -82,6 +86,14 @@ final class MarqueeSurfaceRenderer implements Choreographer.FrameCallback, AutoC
         thread.start();
         handler = new Handler(thread.getLooper());
         handler.post(this::prepare);
+    }
+
+    /**
+     * El texto fijo ya se ocultó: recién ahora se mueve. Hasta entonces los dos calzan en el
+     * mismo lugar; si no, con la app ocupada (arranque) el título se ve doble y corrido.
+     */
+    void startMoving() {
+        handler.postDelayed(() -> moving = true, HIDE_STATIC_MS);
     }
 
     private void prepare() {
@@ -126,9 +138,10 @@ final class MarqueeSurfaceRenderer implements Choreographer.FrameCallback, AutoC
         try {
             synchronized (surfaceLock) {
                 if (closed || !surface.isValid()) return;
-                if (startFrameTimeNs < 0L) startFrameTimeNs = frameTimeNanos;
-                float offset = MarqueeMotion.offset(frameTimeNanos - startFrameTimeNs,
-                        spec.cycleWidth, spec.speedPxPerSecond);
+                if (moving && startFrameTimeNs < 0L) startFrameTimeNs = frameTimeNanos;
+                float offset = startFrameTimeNs < 0L ? 0f
+                        : MarqueeMotion.offset(frameTimeNanos - startFrameTimeNs,
+                                spec.cycleWidth, spec.speedPxPerSecond);
                 Canvas canvas = surface.lockHardwareCanvas(); // Available on the API 29 floor.
                 try {
                     // Hardware buffers are not preserved between frames. Clear the complete

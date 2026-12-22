@@ -49,6 +49,7 @@ final class ReminderOverlay {
         Context themed = new ContextThemeWrapper(app, R.style.Theme_VibeM3U);
         @android.annotation.SuppressLint("InflateParams") // Ventana propia: no hay vista padre.
         View card = LayoutInflater.from(themed).inflate(R.layout.reminder_overlay, null);
+        AppFonts.exact(card);
         ((TextView) card.findViewById(R.id.reminder_kicker)).setText(kicker(app, channelName));
         ((TextView) card.findViewById(R.id.reminder_title)).setText(title);
         View watch = card.findViewById(R.id.reminder_watch);

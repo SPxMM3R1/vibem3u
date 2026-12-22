@@ -164,6 +164,7 @@ public final class MainActivity extends MainSelector {
         android.view.LayoutInflater.from(this).inflate(
                 R.layout.osd_modern,
                 (ViewGroup) channelOverlay, true);
+        AppFonts.exact(findViewById(android.R.id.content));
         loadingPanel = findViewById(R.id.loading_panel);
         loadingText = findViewById(R.id.loading_text);
         loadingKicker = findViewById(R.id.loading_kicker);
@@ -188,6 +189,7 @@ public final class MainActivity extends MainSelector {
         android.view.ViewStub detailStub = findViewById(R.id.programme_detail_stub);
         detailStub.setLayoutResource(R.layout.programme_detail_overlay);
         programmeDetailOverlay = detailStub.inflate();
+        AppFonts.exact(programmeDetailOverlay);
         FrameLayout.LayoutParams detailParams = (FrameLayout.LayoutParams)
                 programmeDetailOverlay.getLayoutParams();
         detailParams.width = panelWidth;
@@ -1137,49 +1139,43 @@ public final class MainActivity extends MainSelector {
         if (isQualityUpgradeVisible() && handleQualityUpgradeKey(event)) return true;
         if (isPlaybackErrorVisible() && handlePlaybackErrorKey(event)) return true;
         if (isSourceSelectorVisible()) {
+            // Paso 3: movimiento por bloques. ◀ ▶ viaja entre bloques (con vuelta) y dentro
+            // de un bloque recorre sus versiones rebotando en los extremos; ◀ ya no cierra.
+            // OK entra o ejecuta/aplica; Atrás sale del bloque y otro Atrás cierra (el mismo
+            // toque no hace las dos cosas: al bajar se marca y `handleBackAction` no repite).
+            // ▲ ▼ (y canal ±) rebota y no cambia nada.
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 if (keyCode == KeyEvent.KEYCODE_BACK
                         && event.getRepeatCount() == 0) {
-                    closePlaybackSourceSelector();
+                    handleSelectorBack();
                     markBackConsumedByPanel();
                     return true;
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_UP
-                        || keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    moveMinimalVertical(keyCode == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1);
-                    return true;
-                }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-                    moveMinimalHorizontal(1);
+                        || keyCode == KeyEvent.KEYCODE_CHANNEL_UP
+                        || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                        || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN) {
+                    bumpSelectorVertical(keyCode == KeyEvent.KEYCODE_DPAD_UP
+                            || keyCode == KeyEvent.KEYCODE_CHANNEL_UP ? -1 : 1);
                     return true;
                 }
                 if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    // En la primera opción de una fila, ◀ cierra como antes.
-                    if (!moveMinimalHorizontal(-1)) closePlaybackSourceSelector();
+                    moveSelectorBlocks(-1);
                     return true;
                 }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_UP
-                        || keyCode == KeyEvent.KEYCODE_CHANNEL_UP) {
-                    moveSourceSelectorFocus(-1);
-                    return true;
-                }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN
-                        || keyCode == KeyEvent.KEYCODE_CHANNEL_DOWN) {
-                    moveSourceSelectorFocus(1);
+                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    moveSelectorBlocks(1);
                     return true;
                 }
                 if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                         || keyCode == KeyEvent.KEYCODE_ENTER)
                         && event.getRepeatCount() == 0) {
-                    selectFocusedSource();
-                    return true;
-                }
-                if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
-                    closePlaybackSourceSelector();
+                    enterSelectorCurrent();
                     return true;
                 }
             }
-            if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+            if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+                    || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
                     || keyCode == KeyEvent.KEYCODE_DPAD_UP
                     || keyCode == KeyEvent.KEYCODE_DPAD_DOWN
                     || keyCode == KeyEvent.KEYCODE_CHANNEL_UP
@@ -1328,7 +1324,10 @@ public final class MainActivity extends MainSelector {
             return;
         }
         if (isSourceSelectorVisible()) {
-            closePlaybackSourceSelector();
+            // Mismo camino que al bajar la tecla (paso 3): un Atrás sale del bloque y el
+            // siguiente cierra. Si ya actuó al bajar, `takeBackConsumedByPanel` salió arriba.
+            handleSelectorBack();
+            markBackConsumedByPanel();
             return;
         }
         if (isProgrammeDetailVisible()) {
@@ -1950,17 +1949,6 @@ public final class MainActivity extends MainSelector {
 
 
     /** Estilo clásico (0.5.40): reloj en pastilla, carga en texto y selector en panel. */
-    /** Difuminado que sube desde abajo (moderno, escenario 0.6.22): sin bordes ni panel. */
-    void applyMinimalSelectorShade() {
-        View shade = findViewById(R.id.source_selector_shade);
-        if (shade == null) return;
-        android.graphics.drawable.GradientDrawable gradient = new android.graphics.drawable.GradientDrawable();
-        gradient.setOrientation(android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP);
-        gradient.setColors(
-                new int[]{0xF2000000, 0xE0000000, 0x8C000000, 0x00000000},
-                new float[]{0f, 0.3f, 0.48f, 0.7f});
-        shade.setBackground(gradient);
-    }
 
 
 

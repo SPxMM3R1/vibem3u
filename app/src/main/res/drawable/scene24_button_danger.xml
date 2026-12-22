@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Acción destructiva de las ventanas chicas del rediseño: sin foco va rosa (color de texto);
+     con foco va amarilla como las demás. Sin subrayado ni borde. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/transparent" />
+</selector>

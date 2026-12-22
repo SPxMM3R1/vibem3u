@@ -2,7 +2,11 @@ package cl.streambox.tv;
 
 import android.app.Activity;
 import android.app.Dialog;
+import android.graphics.Typeface;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -18,18 +22,29 @@ final class SceneDialog {
     static Dialog create(Activity activity, int layout) {
         Dialog dialog = new Dialog(activity, R.style.Theme_VibeM3U_Scene);
         dialog.setContentView(layout);
+        AppFonts.exact(dialog.findViewById(android.R.id.content));
         dialog.setCanceledOnTouchOutside(false);
         Window window = dialog.getWindow();
         if (window != null) {
             window.setLayout(WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            // Ventanas chicas del rediseño: foco SemiBold con su ancho reservado (abajo).
+            boolean window24 = layout == R.layout.dialog_scene || layout == R.layout.dialog_exit;
+            if (window24) setupWindow24Buttons(window.getDecorView());
             // «Flotante minimalista» (0.5.98): la acción con foco va en negrita.
             window.getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
                     (oldFocus, newFocus) -> {
-                        setBold(oldFocus, false);
-                        setBold(newFocus, true);
+                        if (window24) {
+                            setWindow24Button(oldFocus, false);
+                            setWindow24Button(newFocus, true);
+                        } else {
+                            setBold(oldFocus, false);
+                            setBold(newFocus, true);
+                        }
                         // Animaciones B (2026-11-14): la acción marcada crece con resorte.
+                        // En las ventanas chicas el foco es solo color y peso, como el mockup.
+                        if (window24) return;
                         if (oldFocus instanceof android.widget.Button) Motion.focusScale(oldFocus, false, Motion.FOCUS_SCALE);
                         if (newFocus instanceof android.widget.Button) Motion.focusScale(newFocus, true, Motion.FOCUS_SCALE);
                     });
@@ -37,6 +52,12 @@ final class SceneDialog {
             decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override public void onViewAttachedToWindow(View view) {
                     decor.removeOnAttachStateChangeListener(this);
+                    // Al mostrarse ya están los textos que puso quien llama: reserva el ancho.
+                    if (window24) {
+                        applyWindow24Buttons(decor);
+                        // Después del foco inicial, que quien llama pide al mostrarse.
+                        decor.post(() -> anchorWindow24Buttons(decor, decor.findFocus()));
+                    }
                     View content = dialog.findViewById(android.R.id.content);
                     if (content instanceof android.view.ViewGroup) {
                         android.view.ViewGroup frame = (android.view.ViewGroup) content;
@@ -79,6 +100,97 @@ final class SceneDialog {
         ((android.widget.Button) view).setTypeface(bold
                 ? AppFonts.bold(view.getContext())
                 : AppFonts.regular(view.getContext()));
+    }
+
+    /**
+     * Foco de ventana chica: SemiBold con foco y Regular sin él, reservando siempre el ancho
+     * SemiBold en el padding final para que cambiar de foco no mueva a las otras acciones.
+     * El color (amarillo, blanco al 66 %, rosa al 85 %) lo da el estado del estilo.
+     */
+    private static void setWindow24Button(View view, boolean focused) {
+        if (!(view instanceof android.widget.Button)) return;
+        android.widget.Button button = (android.widget.Button) view;
+        int reserve = focused ? 0 : window24Reserve(button);
+        button.setTypeface(focused
+                ? AppFonts.semiBold(button.getContext())
+                : AppFonts.regular(button.getContext()));
+        button.setPaddingRelative(button.getPaddingStart(), button.getPaddingTop(),
+                reserve, button.getPaddingBottom());
+    }
+
+    private static int window24Reserve(android.widget.Button button) {
+        CharSequence text = button.getText();
+        if (text == null || text.length() == 0) return 0;
+        float semibold = AppFonts.width(button, AppFonts.semiBold(button.getContext()));
+        float regular = AppFonts.width(button, AppFonts.regular(button.getContext()));
+        // En píxeles enteros, como mide el botón: así ocupa lo mismo con foco y sin él.
+        return Math.max(0, (int) (Math.ceil(semibold) - Math.ceil(regular)));
+    }
+
+    /** Reserva el ancho SemiBold de cada acción apenas se conoce (XML o {@code setText}). */
+    private static void setupWindow24Buttons(View view) {
+        if (view instanceof android.widget.Button) {
+            android.widget.Button button = (android.widget.Button) view;
+            setWindow24Button(button, button.isFocused());
+            button.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+                @Override public void afterTextChanged(Editable s) {
+                    setWindow24Button(button, button.isFocused());
+                }
+            });
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                setupWindow24Buttons(group.getChildAt(index));
+            }
+        }
+    }
+
+    private static void applyWindow24Buttons(View view) {
+        if (view instanceof android.widget.Button) {
+            setWindow24Button(view, view.isFocused());
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                applyWindow24Buttons(group.getChildAt(index));
+            }
+        }
+    }
+
+    /**
+     * Separa las acciones como el mockup con el foco inicial: esa cuenta su ancho SemiBold y las
+     * demás el Regular. Queda fijo: al mover el foco ninguna se corre (el SemiBold sobresale).
+     * El botón mide en píxeles enteros hacia arriba; la separación devuelve ese sobrante para
+     * que no se acumule de una acción a la siguiente.
+     */
+    private static void anchorWindow24Buttons(View view, View initialFocus) {
+        if (!(view instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) view;
+        float expected = 0f;
+        int actual = 0;
+        for (int index = 0; index < group.getChildCount(); index++) {
+            View child = group.getChildAt(index);
+            if (!(child instanceof android.widget.Button)) {
+                anchorWindow24Buttons(child, initialFocus);
+                continue;
+            }
+            ViewGroup.LayoutParams params = child.getLayoutParams();
+            if (child.getVisibility() == View.GONE
+                    || !(params instanceof ViewGroup.MarginLayoutParams)) continue;
+            ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+            if (margins.getMarginEnd() <= 0) continue;
+            android.widget.Button button = (android.widget.Button) child;
+            float regular = AppFonts.width(button, AppFonts.regular(button.getContext()));
+            float semibold = AppFonts.width(button, AppFonts.semiBold(button.getContext()));
+            expected += (button == initialFocus ? semibold : regular) + margins.getMarginEnd();
+            int width = (int) Math.ceil(Math.max(regular, semibold));
+            margins.setMarginEnd(Math.round(expected) - actual - width);
+            actual += width + margins.getMarginEnd();
+            button.setLayoutParams(margins);
+        }
     }
 
     /** Lo mismo para acciones fuera de una escena (aviso de calidad). */

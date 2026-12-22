@@ -49,6 +49,41 @@ final class SelectorLabels {
         return split > 0 ? label.substring(split + 3) : "";
     }
 
+    /**
+     * Id base estable de una calidad («Auto» o alto + bitrate), para restaurar el foco por id.
+     * Dos pistas del mismo alto (Mega trae dos 1080) no comparten id si el bitrate difiere.
+     */
+    static String qualityItemId(MainState.PlaybackOption option) {
+        if (option.automatic) return "quality:auto";
+        if (option.quality != null) {
+            return "quality:" + option.quality.height + ":" + option.quality.bitrate;
+        }
+        return "quality:" + option.label;
+    }
+
+    /**
+     * Ids de calidad alineados con {@code options}, únicos y estables entre redibujos: si el
+     * alto + bitrate aún se repite, la segunda aparición lleva sufijo «#2», la tercera «#3», etc.,
+     * según el orden en que aparecen. Las opciones que no son calidad quedan en null.
+     */
+    static List<String> qualityItemIds(List<MainState.PlaybackOption> options) {
+        List<String> ids = new ArrayList<>();
+        if (options == null) return ids;
+        Map<String, Integer> seen = new LinkedHashMap<>();
+        for (MainState.PlaybackOption option : options) {
+            if (option == null || option.sourceCandidate != null) {
+                ids.add(null);
+                continue;
+            }
+            String base = qualityItemId(option);
+            Integer count = seen.get(base);
+            int occurrence = count == null ? 1 : count + 1;
+            seen.put(base, occurrence);
+            ids.add(occurrence == 1 ? base : base + "#" + occurrence);
+        }
+        return ids;
+    }
+
     /** Nombre del país de una versión TvVoo por su código («uk» → «Reino Unido»). */
     static String countryName(String code) {
         if (code == null || code.isEmpty()) return "";

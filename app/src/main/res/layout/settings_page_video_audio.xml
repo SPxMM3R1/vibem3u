@@ -1,66 +1,116 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones › general (moderno). Se incluye desde activity_settings.xml (0.6.02). -->
+<!-- Opciones › Video y audio (rediseño, paso 1): tres interruptores con el estado como texto
+     a la derecha («Activado» en cian o «Desactivado» al 62 %); el Switch sigue siendo el
+     control, sin bolita ni riel dibujados. Ritmo de opciones_tabs.py: fin de bloque → título
+     28 dp. El estado comparte la línea base del título porque la fila alinea por línea base:
+     sin margen superior, que se sumaría. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_general"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
+    android:paddingEnd="20dp"
     android:visibility="gone">
-    <Switch
-        android:thumb="@drawable/settings_switch_thumb"
-        android:track="@drawable/settings_switch_track"
-        android:switchMinWidth="26dp"
-        android:id="@+id/normalize_volume"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/settings_section_card"
-        android:focusable="true"
-        android:minHeight="40dp"
-        android:paddingStart="0dp"
-        android:paddingTop="9dp"
-        android:paddingEnd="0dp"
-        android:paddingBottom="9dp"
-        android:showText="false"
-        android:text="@string/normalize_volume"
-        android:textColor="@color/settings_row_title"
-        android:textSize="11.5sp" />
-    <Switch
-        android:thumb="@drawable/settings_switch_thumb"
-        android:track="@drawable/settings_switch_track"
-        android:switchMinWidth="26dp"
-        android:id="@+id/auto_reconnect"
+        android:layout_marginTop="0.5dp"
+        android:gravity="top"
+        android:orientation="horizontal">
+        <Switch
+            android:id="@+id/normalize_volume"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:focusable="true"
+            android:includeFontPadding="false"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:showText="false"
+            android:switchMinWidth="0dp"
+            android:switchPadding="0dp"
+            android:text="@string/normalize_volume"
+            android:textColor="@color/settings_row_title"
+            android:textSize="13sp"
+            android:thumb="@drawable/settings_switch_hidden"
+            android:track="@drawable/settings_switch_hidden" />
+        <TextView
+            android:id="@+id/normalize_volume_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:textColor="#9EFFFFFF"
+            android:textSize="11sp" />
+    </LinearLayout>
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/settings_section_card"
-        android:focusable="true"
-        android:minHeight="40dp"
-        android:paddingStart="0dp"
-        android:paddingTop="9dp"
-        android:paddingEnd="0dp"
-        android:paddingBottom="9dp"
-        android:showText="false"
-        android:text="@string/settings_auto_reconnect"
-        android:textColor="@color/settings_row_title"
-        android:textSize="11.5sp" />
-    <Switch
-        android:thumb="@drawable/settings_switch_thumb"
-        android:track="@drawable/settings_switch_track"
-        android:switchMinWidth="26dp"
-        android:id="@+id/auto_backup"
+        android:layout_marginTop="14dp"
+        android:gravity="top"
+        android:orientation="horizontal">
+        <Switch
+            android:id="@+id/auto_reconnect"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:focusable="true"
+            android:includeFontPadding="false"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:showText="false"
+            android:switchMinWidth="0dp"
+            android:switchPadding="0dp"
+            android:text="@string/settings_auto_reconnect"
+            android:textColor="@color/settings_row_title"
+            android:textSize="13sp"
+            android:thumb="@drawable/settings_switch_hidden"
+            android:track="@drawable/settings_switch_hidden" />
+        <TextView
+            android:id="@+id/auto_reconnect_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:textColor="#9EFFFFFF"
+            android:textSize="11sp" />
+    </LinearLayout>
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/settings_section_card"
-        android:focusable="true"
-        android:minHeight="40dp"
-        android:paddingStart="0dp"
-        android:paddingTop="9dp"
-        android:paddingEnd="0dp"
-        android:paddingBottom="9dp"
-        android:showText="false"
-        android:text="@string/settings_auto_backup"
-        android:textColor="@color/settings_row_title"
-        android:textSize="11.5sp" />
+        android:layout_marginTop="14dp"
+        android:gravity="top"
+        android:orientation="horizontal">
+        <Switch
+            android:id="@+id/auto_backup"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:focusable="true"
+            android:includeFontPadding="false"
+            android:minHeight="0dp"
+            android:padding="0dp"
+            android:showText="false"
+            android:switchMinWidth="0dp"
+            android:switchPadding="0dp"
+            android:text="@string/settings_auto_backup"
+            android:textColor="@color/settings_row_title"
+            android:textSize="13sp"
+            android:thumb="@drawable/settings_switch_hidden"
+            android:track="@drawable/settings_switch_hidden" />
+        <TextView
+            android:id="@+id/auto_backup_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:textColor="#9EFFFFFF"
+            android:textSize="11sp" />
+    </LinearLayout>
 </LinearLayout>

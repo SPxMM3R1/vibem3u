@@ -171,6 +171,8 @@ public final class SettingsActivity extends Activity {
     private TextView qualityStatus;
     private Switch subtitlesSwitch;
     private TextView subtitlesStatus;
+    /** Estado del interruptor de subtítulos, como texto a la derecha (rediseño). */
+    private TextView subtitlesSwitchStatus;
     private LinearLayout resolverGroupsContainer;
     private ResolverCatalogRepository resolverCatalogRepository;
     private ResolverPreferences resolverPreferences;
@@ -186,7 +188,7 @@ public final class SettingsActivity extends Activity {
     private ArrayList<String> audioKeys = new ArrayList<>();
     private int selectedAudioIndex = -1;
     private int initialAudioIndex = -1;
-    private final List<Button> audioOptionButtons = new ArrayList<>();
+    private final List<OptionChip> audioOptionButtons = new ArrayList<>();
     private boolean adjustAudioSyncOnSave;
     private boolean automaticQuality;
     private int selectedQualityIndex = -1;
@@ -194,9 +196,9 @@ public final class SettingsActivity extends Activity {
     private ArrayList<Integer> qualityBitrates = new ArrayList<>();
     private ArrayList<Integer> qualityWidths = new ArrayList<>();
     private ArrayList<Integer> qualityHeights = new ArrayList<>();
-    private Button automaticQualityButton;
-    private final List<Button> qualityOptionButtons = new ArrayList<>();
-    private final List<Button> qualityFocusButtons = new ArrayList<>();
+    private OptionChip automaticQualityButton;
+    private final List<OptionChip> qualityOptionButtons = new ArrayList<>();
+    private final List<View> qualityFocusButtons = new ArrayList<>();
     /**
      * Seeds a completely unconfigured installation and fills only a missing
      * Highfly manifest. Existing playlist choices remain authoritative,
@@ -252,6 +254,7 @@ public final class SettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
+        AppFonts.exact(getWindow().getDecorView());
         bindPremiumSection();
         bindSystemLinks();
         bindSoftwareMp2();
@@ -311,6 +314,7 @@ public final class SettingsActivity extends Activity {
         qualityStatus = findViewById(R.id.settings_quality_status);
         subtitlesSwitch = findViewById(R.id.settings_subtitles_switch);
         subtitlesStatus = findViewById(R.id.settings_subtitles_status);
+        subtitlesSwitchStatus = findViewById(R.id.settings_subtitles_switch_status);
         resolverGroupsContainer = findViewById(R.id.resolver_groups_container);
         int[] tabIds = {R.id.tab_playback, R.id.tab_general, R.id.tab_interface,
                 R.id.tab_reminders, R.id.tab_source, R.id.tab_providers, R.id.tab_updates};
@@ -330,6 +334,8 @@ public final class SettingsActivity extends Activity {
         tabs = foundTabs.toArray(new TextView[0]);
         tabPages = foundPages.toArray(new View[0]);
         updatesTab = tabs.length - 1;
+        placeTabs();
+        collectSectionLabels();
 
         appUpdater = new AppUpdater(this, updateExecutor, mainHandler);
         resolverCatalogRepository = new ResolverCatalogRepository(this);
@@ -359,23 +365,34 @@ public final class SettingsActivity extends Activity {
         autoReconnect.setChecked(prefs.getBoolean(KEY_AUTO_RECONNECT, true));
         PlaybackPreferences playbackPreferences = new PlaybackPreferences(this);
         autoBackup.setChecked(playbackPreferences.isAutoBackupEnabled());
+        // Título a 13 sp y detalle a 9 sp en dos líneas del mismo Switch, con 15 dp entre
+        // líneas base (rediseño).
         normalizeVolume.setText(twoLine(getString(R.string.normalize_volume),
-                getString(R.string.normalize_volume_description)));
+                getString(R.string.normalize_volume_description), 9f / 13f, dp(15)));
         autoReconnect.setText(twoLine(getString(R.string.settings_auto_reconnect),
-                getString(R.string.settings_auto_reconnect_description)));
+                getString(R.string.settings_auto_reconnect_description), 9f / 13f, dp(15)));
         autoBackup.setText(twoLine(getString(R.string.settings_auto_backup),
-                getString(R.string.settings_auto_backup_description)));
-        // Mismo aire entre título y descripción que las demás filas de Opciones (0.5.94).
-        for (TextView twoLineRow : new TextView[] {normalizeVolume, autoReconnect, autoBackup, subtitlesStatus, subtitlesSwitch}) {
-            if (twoLineRow != null) twoLineRow.setLineSpacing(dp(3), 1f);
-        }
-        // Los interruptores se guardan al instante; las listas, con Guardar.
-        normalizeVolume.setOnCheckedChangeListener((button, checked) ->
-                persistToggle(KEY_NORMALIZE_VOLUME, checked));
-        autoReconnect.setOnCheckedChangeListener((button, checked) ->
-                persistToggle(KEY_AUTO_RECONNECT, checked));
-        autoBackup.setOnCheckedChangeListener((button, checked) ->
-                playbackPreferences.setAutoBackupEnabled(checked));
+                getString(R.string.settings_auto_backup_description), 9f / 13f, dp(15)));
+        // Los interruptores se guardan al instante; las listas, con Guardar. El estado va
+        // como texto a la derecha («Activado» en cian), sin tocar la bolita dibujada.
+        TextView normalizeStatus = findViewById(R.id.normalize_volume_status);
+        TextView reconnectStatus = findViewById(R.id.auto_reconnect_status);
+        TextView autoBackupStatus = findViewById(R.id.auto_backup_status);
+        updateSwitchStatus(normalizeStatus, normalizeVolume.isChecked());
+        updateSwitchStatus(reconnectStatus, autoReconnect.isChecked());
+        updateSwitchStatus(autoBackupStatus, autoBackup.isChecked());
+        normalizeVolume.setOnCheckedChangeListener((button, checked) -> {
+            persistToggle(KEY_NORMALIZE_VOLUME, checked);
+            updateSwitchStatus(normalizeStatus, checked);
+        });
+        autoReconnect.setOnCheckedChangeListener((button, checked) -> {
+            persistToggle(KEY_AUTO_RECONNECT, checked);
+            updateSwitchStatus(reconnectStatus, checked);
+        });
+        autoBackup.setOnCheckedChangeListener((button, checked) -> {
+            playbackPreferences.setAutoBackupEnabled(checked);
+            updateSwitchStatus(autoBackupStatus, checked);
+        });
         findViewById(R.id.channel_keys_standard).setOnClickListener(view ->
                 setChannelKeysInverted(false));
         findViewById(R.id.channel_keys_inverted).setOnClickListener(view ->
@@ -468,13 +485,13 @@ public final class SettingsActivity extends Activity {
         input.setAlpha(on ? 1f : 0.4f);
     }
 
-    /** Ancho de la columna en la pestaña Canales (0 = el normal de 390 dp). */
+    /** Ancho de la columna en la pestaña Canales (0 = el normal de 430 dp). */
     private int listsColumnWidth;
 
     /**
      * En la pestaña Canales la columna llega hasta donde termina la última pestaña («Sistema»):
      * así las direcciones caben completas y los interruptores quedan alineados con ella (pedido
-     * del usuario, 0.6.13). Las demás pestañas conservan los 390 dp.
+     * del usuario, 0.6.13). Las demás pestañas conservan los 430 dp.
      */
     private void alignPlaylistRowsWithLastTab() {
         if (settingsContent == null || tabs.length == 0) return;
@@ -493,27 +510,65 @@ public final class SettingsActivity extends Activity {
     private void applyContentWidth() {
         if (settingsContent == null || tabPages == null) return;
         boolean lists = tabPages[selectedTabIndex].getId() == R.id.tab_page_source;
-        int width = lists && listsColumnWidth > 0 ? listsColumnWidth : dp(390);
+        int width = lists && listsColumnWidth > 0 ? listsColumnWidth : dp(430);
         ViewGroup.LayoutParams params = settingsContent.getLayoutParams();
         if (params.width == width) return;
         params.width = width;
         settingsContent.setLayoutParams(params);
     }
 
+    /** Estado de un interruptor del rediseño, como texto a la derecha del título. */
+    private void updateSwitchStatus(TextView status, boolean checked) {
+        if (status == null) return;
+        status.setText(checked ? R.string.settings_switch_on_text : R.string.settings_switch_off_text);
+        status.setTextColor(checked ? 0xFF00B8D9 : 0x9EFFFFFF);
+    }
+
     /** Título en blanco y, debajo, la descripción más chica y tenue (filas del estilo moderno). */
     private CharSequence twoLine(String title, String description) {
+        return twoLine(title, description, 0.75f, 0);
+    }
+
+    private CharSequence twoLine(String title, String description, float detailFraction,
+            int detailGapPx) {
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(title)
                 .append('\n');
         int start = text.length();
         text.append(description);
-        text.setSpan(new android.text.style.RelativeSizeSpan(0.75f), start, text.length(),
+        text.setSpan(new android.text.style.RelativeSizeSpan(detailFraction), start, text.length(),
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         // Color con estado de foco (0.5.94): antes era osd_muted fijo y sobre la fila blanca del
         // foco la descripción quedaba gris claro sobre blanco.
         text.setSpan(new android.text.style.TextAppearanceSpan(null, 0, 0,
                         getColorStateList(R.color.settings_row_detail), null),
                 start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (detailGapPx > 0) {
+            text.setSpan(new DetailGap(start, detailGapPx), 0, text.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         return text;
+    }
+
+    /** Distancia fija entre la línea base del título y la de la primera línea del detalle. */
+    private static final class DetailGap implements android.text.style.LineHeightSpan {
+        private final int detailStart;
+        private final int gapPx;
+        private int titleDescent;
+
+        DetailGap(int detailStart, int gapPx) {
+            this.detailStart = detailStart;
+            this.gapPx = gapPx;
+        }
+
+        @Override public void chooseHeight(CharSequence text, int start, int end, int spanStartV,
+                int lineTop, android.graphics.Paint.FontMetricsInt metrics) {
+            if (start < detailStart) {
+                titleDescent = metrics.descent;
+            } else if (start == detailStart) {
+                metrics.ascent = titleDescent - gapPx;
+                metrics.top = metrics.ascent;
+            }
+        }
     }
 
     private void persistToggle(String key, boolean value) {
@@ -545,26 +600,41 @@ public final class SettingsActivity extends Activity {
         errorText.setVisibility(View.GONE);
     }
 
-    /** «Hardware · MediaTek» y, debajo, el nombre técnico más chico y tenue; sin dato, oculta. */
-    private void setDecoderCell(int cellId, int valueId, String label) {
+    /**
+     * Decodificadores (rediseño): quinta fila de la grilla. «Hardware · MediaTek» como valor y,
+     * debajo, el nombre técnico como detalle; sin dato la celda queda invisible y la fila se
+     * oculta si ninguno de los dos trae dato.
+     */
+    private void setDecoderCells(String videoLabel, String audioLabel) {
+        View row = findViewById(R.id.signal_decoder_row);
+        if (row == null) return;
+        boolean video = setDecoderCell(R.id.signal_video_decoder_cell,
+                R.id.signal_video_decoder, R.id.signal_video_decoder_detail, videoLabel);
+        boolean audio = setDecoderCell(R.id.signal_audio_decoder_cell,
+                R.id.signal_audio_decoder, R.id.signal_audio_decoder_detail, audioLabel);
+        row.setVisibility(video || audio ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean setDecoderCell(int cellId, int valueId, int detailId, String label) {
         View cell = findViewById(cellId);
         TextView value = findViewById(valueId);
-        if (cell == null || value == null) return;
+        TextView detail = findViewById(detailId);
+        if (cell == null || value == null || detail == null) return false;
         String text = safeString(label);
-        cell.setVisibility(text.isEmpty() ? View.GONE : View.VISIBLE);
+        if (text.isEmpty()) {
+            cell.setVisibility(View.INVISIBLE);
+            return false;
+        }
+        cell.setVisibility(View.VISIBLE);
         int split = text.indexOf('\n');
         if (split < 0) {
             value.setText(text);
-            return;
+            detail.setText("");
+            return true;
         }
-        android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder(text.substring(0, split));
-        int start = line.length();
-        line.append('\n').append(text.substring(split + 1));
-        line.setSpan(new android.text.style.ForegroundColorSpan(0x80FFFFFF), start, line.length(),
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        line.setSpan(new android.text.style.RelativeSizeSpan(0.78f), start, line.length(),
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        value.setText(line);
+        value.setText(text.substring(0, split));
+        detail.setText(text.substring(split + 1));
+        return true;
     }
 
     /** En reproducción: imagen y códecs que muestra el OSD; la fuente solo con un canal. */
@@ -594,11 +664,9 @@ public final class SettingsActivity extends Activity {
             backupCell.setVisibility(backup.isEmpty() ? View.INVISIBLE : View.VISIBLE);
             setSignalText(R.id.signal_backup, backup);
         }
-        // Decodificadores (0.6.48, mockup aprobado): «Hardware · MediaTek» y, debajo en chico,
-        // el nombre técnico. Sin dato, la fila no se muestra.
-        setDecoderCell(R.id.signal_video_decoder_cell, R.id.signal_video_decoder,
-                intent.getStringExtra(EXTRA_SIGNAL_VIDEO_DECODER));
-        setDecoderCell(R.id.signal_audio_decoder_cell, R.id.signal_audio_decoder,
+        // Decodificadores (rediseño): «Hardware · MediaTek» y el nombre técnico debajo, en la
+        // quinta fila de la grilla. Sin dato en ambos, la fila no se muestra.
+        setDecoderCells(intent.getStringExtra(EXTRA_SIGNAL_VIDEO_DECODER),
                 intent.getStringExtra(EXTRA_SIGNAL_AUDIO_DECODER));
         // Sin ningún dato: una sola línea (mockup aprobado 0.6.02).
         boolean noData = isUnavailable(picture, 0) && isUnavailable(picture, 1)
@@ -693,12 +761,12 @@ public final class SettingsActivity extends Activity {
 
     private void updateSettingsPanelWidth() {
         if (settingsRoot == null || settingsPanel == null || settingsRoot.getWidth() <= 0) return;
-        // Moderno (0.5.96): pantalla completa con la columna a la izquierda (el layout fija
-        // 390 dp para el contenido); clásico: ancho de pantalla con márgenes.
+        // Rediseño: pantalla completa con la columna a la izquierda (el layout fija 430 dp
+        // para el contenido), a 32 dp del borde izquierdo y 36 dp del derecho.
         int width = settingsRoot.getWidth();
         int gravity = Gravity.TOP | Gravity.START;
-        if (settingsPanel.getPaddingStart() != dp(48)) {
-            settingsPanel.setPaddingRelative(dp(48), 0, dp(36), 0);
+        if (settingsPanel.getPaddingStart() != dp(32)) {
+            settingsPanel.setPaddingRelative(dp(32), 0, dp(36), 0);
         }
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) settingsPanel.getLayoutParams();
         if (params.width == width && params.gravity == gravity) return;
@@ -718,18 +786,12 @@ public final class SettingsActivity extends Activity {
         TextView eyebrow = findViewById(R.id.settings_current_eyebrow);
         TextView programmeTitle = findViewById(R.id.settings_current_programme);
         if (eyebrow != null && programmeTitle != null) {
-            // Moderno: «● TVN · 001 · EN REPRODUCCIÓN» y el programa en curso debajo.
+            // Rediseño: «TVN · 001 · EN REPRODUCCIÓN» en blanco al 62 %, sin punto de color.
             int number = intent.getIntExtra(EXTRA_CHANNEL_NUMBER, -1);
             String label = hasCurrentChannel ? channelName : getString(R.string.settings_no_current_channel);
             if (hasCurrentChannel && number > 0) label += " · " + String.format(Locale.ROOT, "%03d", number);
             if (hasCurrentChannel) label += " · " + getString(R.string.settings_tab_playback);
-            android.text.SpannableString text = new android.text.SpannableString(
-                    (hasCurrentChannel ? "●  " : "") + label);
-            if (hasCurrentChannel) {
-                text.setSpan(new android.text.style.ForegroundColorSpan(0xFF5BE9A0), 0, 1,
-                        android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            eyebrow.setText(text);
+            eyebrow.setText(label);
             String programme = safeString(intent.getStringExtra(EXTRA_PROGRAMME_TITLE));
             programmeTitle.setText(programme);
             programmeTitle.setVisibility(AppStrings.isBlank(programme) ? View.GONE : View.VISIBLE);
@@ -760,11 +822,24 @@ public final class SettingsActivity extends Activity {
         }
         renderQualityOptions();
 
+        // Rótulo combinado de la calidad (rediseño): «CALIDAD DE VIDEO · SE RECUERDA PARA ESTE
+        // CANAL», con el texto que ya traían el título y el detalle.
+        TextView qualityLabel = findViewById(R.id.settings_quality_label);
+        if (qualityLabel != null) {
+            String remembered = getString(R.string.settings_quality_remembered);
+            if (remembered.endsWith(".")) remembered = remembered.substring(0, remembered.length() - 1);
+            qualityLabel.setText(getString(R.string.settings_quality_title) + " · " + remembered);
+        }
         subtitlesAvailable = intent.getBooleanExtra(EXTRA_SUBTITLES_AVAILABLE, false);
-        subtitlesStatus.setText(twoLine(getString(R.string.settings_subtitles_title),
-                getString(R.string.subtitles_waiting_for_text)));
-        subtitlesSwitch.setVisibility(subtitlesAvailable ? View.VISIBLE : View.GONE);
-        subtitlesStatus.setVisibility(subtitlesAvailable ? View.GONE : View.VISIBLE);
+        subtitlesStatus.setText(getString(R.string.subtitles_waiting_for_text));
+        View subtitlesRow = findViewById(R.id.settings_subtitles_switch_row);
+        View subtitlesUnavailable = findViewById(R.id.settings_subtitles_unavailable);
+        if (subtitlesRow != null) {
+            subtitlesRow.setVisibility(subtitlesAvailable ? View.VISIBLE : View.GONE);
+        }
+        if (subtitlesUnavailable != null) {
+            subtitlesUnavailable.setVisibility(subtitlesAvailable ? View.GONE : View.VISIBLE);
+        }
         if (subtitlesAvailable) {
             subtitlesSwitch.setChecked(intent.getBooleanExtra(EXTRA_SUBTITLES_ENABLED, true));
             updateSubtitleSwitchLabel();
@@ -777,7 +852,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /**
-     * Baja el título del programa de 1 sp en 1 sp (23 → 17) hasta que quepa en la columna. Si
+     * Baja el título del programa de 1 sp en 1 sp (28 → 17) hasta que quepa en la columna. Si
      * todavía no tiene ancho, espera al primer layout; con 17 sp y sin caber queda con «…».
      */
     private void fitProgrammeTitle(TextView view, String programme) {
@@ -799,12 +874,17 @@ public final class SettingsActivity extends Activity {
             });
             return;
         }
-        float size = 23f;
+        float size = 28f;
         view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+        android.graphics.Paint.FontMetricsInt full = view.getPaint().getFontMetricsInt();
         while (size > 17f && view.getPaint().measureText(programme) > available) {
             size -= 1f;
             view.setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
         }
+        // Con letra más chica la línea base y todo lo de abajo quedan donde los deja la de 28 sp.
+        android.graphics.Paint.FontMetricsInt fitted = view.getPaint().getFontMetricsInt();
+        view.setPaddingRelative(view.getPaddingStart(), fitted.ascent - full.ascent,
+                view.getPaddingEnd(), full.descent - fitted.descent);
     }
 
     /** Fila «Audio» (0.6.11, mockup aprobado): solo en el moderno y con más de una pista. */
@@ -827,7 +907,8 @@ public final class SettingsActivity extends Activity {
         initialAudioIndex = selectedAudioIndex;
         for (int index = 0; index < labels.size(); index++) {
             final int optionIndex = index;
-            Button chip = createQualityChip(labels.get(index));
+            String[] parts = splitOptionLabel(labels.get(index));
+            OptionChip chip = createQualityChip(parts[0], parts[1]);
             chip.setOnClickListener(view -> {
                 selectedAudioIndex = optionIndex;
                 for (int other = 0; other < audioOptionButtons.size(); other++) {
@@ -969,7 +1050,8 @@ public final class SettingsActivity extends Activity {
 
         if (qualityLabels.size() > 1) {
             automaticQualityButton = createQualityOptionButton(
-                    getString(R.string.stream_quality_automatic)
+                    getString(R.string.stream_quality_automatic),
+                    getString(R.string.source_selector_screens_auto_detail)
             );
             automaticQualityButton.setOnClickListener(view -> {
                 automaticQuality = true;
@@ -982,7 +1064,8 @@ public final class SettingsActivity extends Activity {
 
         for (int index = 0; index < qualityLabels.size(); index++) {
             final int optionIndex = index;
-            Button button = createQualityOptionButton(qualityLabels.get(index));
+            String[] parts = splitOptionLabel(qualityLabels.get(index));
+            OptionChip button = createQualityOptionButton(parts[0], parts[1]);
             button.setOnClickListener(view -> {
                 automaticQuality = false;
                 selectedQualityIndex = optionIndex;
@@ -995,28 +1078,34 @@ public final class SettingsActivity extends Activity {
         updateQualityOptionLabels();
     }
 
-    private Button createQualityOptionButton(String text) {
-        return createQualityChip(text);
+    private OptionChip createQualityOptionButton(String value, String sub) {
+        return createQualityChip(value, sub);
     }
 
     /**
-     * Calidades en el moderno: pasan a la línea siguiente cuando no caben en la columna (390 dp).
-     * Antes iban de a 5 por línea sin medir y la cuarta se partía («480p · 1.2 / Mbps», 0.6.02).
+     * Calidades y pistas (rediseño): opciones en fila con el valor a 12 sp y el subvalor a
+     * 7 sp debajo (12 dp entre líneas base). Pasan a la línea siguiente cuando no caben en
+     * la columna de 410 dp; nunca se parten.
      */
-    private static final int QUALITY_COLUMN_DP = 390;
-    /** Margen, relleno y el punto verde de «en uso» que se suma al texto de cada opción. */
-    private static final int QUALITY_CHIP_EXTRA_DP = 20 + 10 + 16;
-    private void addQualityOption(Button option) {
+    private static final int QUALITY_COLUMN_DP = 410;
+
+    private void addQualityOption(OptionChip option) {
         addWrappedOption(qualityOptionsContainer, option);
     }
 
-    /** Agrega una opción de texto y pasa a otra línea cuando no cabe en la columna. */
-    private void addWrappedOption(LinearLayout container, Button option) {
+    /** «480p · 1.2 Mbps» → valor «480p», subvalor «1.2 Mbps»; sin « · », solo valor. */
+    private static String[] splitOptionLabel(String label) {
+        int split = label.indexOf(" · ");
+        if (split < 0) return new String[] {label, ""};
+        return new String[] {label.substring(0, split), label.substring(split + 3)};
+    }
+
+    /** Agrega una opción y pasa a otra línea cuando no cabe en la columna. */
+    private void addWrappedOption(LinearLayout container, View option) {
         int lines = container.getChildCount();
         LinearLayout line = lines == 0 ? null
                 : (LinearLayout) container.getChildAt(lines - 1);
-        int width = Math.round(option.getPaint().measureText(option.getText().toString()))
-                + dp(QUALITY_CHIP_EXTRA_DP);
+        int width = ((LinearLayout.LayoutParams) option.getLayoutParams()).width + dp(19);
         int lineWidth = line != null && line.getTag() instanceof Integer ? (Integer) line.getTag() : 0;
         if (line == null || (line.getChildCount() > 0
                 && lineWidth + width > dp(QUALITY_COLUMN_DP))) {
@@ -1035,47 +1124,90 @@ public final class SettingsActivity extends Activity {
         line.setTag(lineWidth + width);
     }
 
-    private Button createQualityChip(String text) {
-        Button chip = new Button(this);
-        // Moderno (0.5.96): opción de texto; la elegida con punto verde, el foco con línea.
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, dp(26));
-        params.setMarginEnd(dp(20));
-        chip.setLayoutParams(params);
-        chip.setId(View.generateViewId());
-        chip.setBackgroundResource(R.drawable.segment_option);
-        chip.setTextColor(getColorStateList(R.color.segment_option_text));
-        chip.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        chip.setIncludeFontPadding(false);
-        chip.setMinHeight(0);
-        chip.setMinWidth(0);
-        chip.setMinimumHeight(0);
-        chip.setMinimumWidth(0);
-        chip.setPadding(0, 0, dp(10), 0);
-        chip.setStateListAnimator(null);
-        chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        chip.setAllCaps(false);
-        chip.setText(text);
-        return chip;
+    /**
+     * Opción de calidad o de pista (rediseño): valor y subvalor en dos líneas, con el ancho
+     * fijo medido en negrita para que el foco (negrita) no mueva a las vecinas. En uso va en
+     * cian por el color con estado de cada texto (ver segment_option_text y
+     * settings_option_sub_text); el foco solo pone el valor en negrita.
+     */
+    private final class OptionChip extends LinearLayout {
+        OptionChip(String value, String sub) {
+            super(SettingsActivity.this);
+            setOrientation(LinearLayout.VERTICAL);
+            setTag("optionChip");
+            setId(View.generateViewId());
+            setFocusable(true);
+            setClickable(true);
+            setBackgroundResource(R.drawable.segment_option);
+            TextView valueView = new TextView(SettingsActivity.this);
+            AppFonts.exact(valueView);
+            valueView.setDuplicateParentStateEnabled(true);
+            valueView.setIncludeFontPadding(false);
+            valueView.setSingleLine(true);
+            valueView.setText(value);
+            valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            valueView.setTextColor(getColorStateList(R.color.segment_option_text));
+            addView(valueView);
+            TextView subView = new TextView(SettingsActivity.this);
+            AppFonts.exact(subView);
+            subView.setDuplicateParentStateEnabled(true);
+            subView.setIncludeFontPadding(false);
+            subView.setSingleLine(true);
+            subView.setText(sub);
+            subView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7f);
+            subView.setTextColor(getColorStateList(R.color.settings_option_sub_text));
+            subView.setVisibility(sub.isEmpty() ? View.GONE : View.VISIBLE);
+            LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            subParams.topMargin = Math.round(
+                    2.5f * getResources().getDisplayMetrics().density);
+            addView(subView, subParams);
+            int width = Math.max(measureBold(value), measureRegular(sub, 7f));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    Math.max(width, 1), LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(dp(19));
+            setLayoutParams(params);
+        }
+
+        private int measureBold(String text) {
+            android.graphics.Paint paint = new android.graphics.Paint();
+            paint.setTypeface(android.graphics.Typeface.create(
+                    AppFonts.regular(SettingsActivity.this), 700, false));
+            paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f,
+                    getResources().getDisplayMetrics()));
+            return (int) Math.ceil(paint.measureText(text));
+        }
+
+        private int measureRegular(String text, float sp) {
+            android.graphics.Paint paint = new android.graphics.Paint();
+            paint.setTypeface(AppFonts.regular(SettingsActivity.this));
+            paint.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp,
+                    getResources().getDisplayMetrics()));
+            return (int) Math.ceil(paint.measureText(text));
+        }
+    }
+
+    private OptionChip createQualityChip(String value, String sub) {
+        return new OptionChip(value, sub);
     }
 
     private void updateQualityOptionLabels() {
-        if (automaticQualityButton != null) {
-            // Moderno: lo elegido lo marca el punto verde, sin «✓».
-            automaticQualityButton.setText(getString(R.string.stream_quality_automatic));
-        }
+        // En uso va en cian (color con estado); sin punto verde (rediseño).
         if (automaticQualityButton != null) automaticQualityButton.setSelected(automaticQuality);
         for (int index = 0; index < qualityOptionButtons.size(); index++) {
-            qualityOptionButtons.get(index).setText(qualityLabels.get(index));
             qualityOptionButtons.get(index).setSelected(!automaticQuality
                     && index == selectedQualityIndex);
         }
     }
 
     private void updateSubtitleSwitchLabel() {
-        subtitlesSwitch.setText(twoLine(getString(R.string.settings_subtitles_title),
-                getString(subtitlesSwitch.isChecked()
-                        ? R.string.settings_subtitles_on : R.string.settings_subtitles_off)));
+        subtitlesSwitch.setText(getString(R.string.settings_subtitles_title));
+        if (subtitlesSwitchStatus != null) {
+            boolean checked = subtitlesSwitch.isChecked();
+            subtitlesSwitchStatus.setText(checked
+                    ? R.string.settings_subtitles_on : R.string.settings_subtitles_off);
+            subtitlesSwitchStatus.setTextColor(checked ? 0xFF00B8D9 : 0x9EFFFFFF);
+        }
     }
 
     private void updatePlaybackFirstFocus() {
@@ -1107,8 +1239,6 @@ public final class SettingsActivity extends Activity {
             boolean selected = index == safeIndex;
             tabs[index].setSelected(selected);
             tabs[index].setTextColor(getColorStateList(R.color.settings_tab_text));
-            tabs[index].setTypeface(null, selected ? android.graphics.Typeface.BOLD
-                    : android.graphics.Typeface.NORMAL);
             boolean pageAppears = selected && tabPages[index].getVisibility() != View.VISIBLE;
             tabPages[index].setVisibility(selected ? View.VISIBLE : View.GONE);
             if (pageAppears && tabPages[index] instanceof android.view.ViewGroup) {
@@ -1137,7 +1267,126 @@ public final class SettingsActivity extends Activity {
             if (first != null) tabs[index].setNextFocusDownId(first.getId());
         }
         applyContentWidth();
+        placeTabs();
+        refreshTabStyles();
         if (requestFocus) tabs[safeIndex].requestFocus();
+    }
+
+    /** Roboto SemiBold (600) del rediseño, desde la fuente incluida. */
+    private android.graphics.Typeface semiBoldTypeface() {
+        return android.graphics.Typeface.create(AppFonts.regular(this), 600, false);
+    }
+
+    /**
+     * Pestañas a la distancia del mockup: el ancho real de cada texto (SemiBold la actual,
+     * Regular las demás) más 19 dp. Cada vista reserva el ancho SemiBold y la separación
+     * descuenta ese sobrante, para que no se acumule hacia la derecha.
+     */
+    private void placeTabs() {
+        if (tabs == null) return;
+        // El mockup redondea hacia arriba el avance de cada letra: 0,0225 dp por pestaña dejan
+        // las siete en su mismo píxel, sea cual sea la elegida.
+        float gap = 19.0225f * getResources().getDisplayMetrics().density;
+        float expected = 0f;
+        int actual = 0;
+        for (int index = 0; index < tabs.length; index++) {
+            TextView tab = tabs[index];
+            float semiBold = AppFonts.width(tab, semiBoldTypeface());
+            float regular = AppFonts.width(tab, AppFonts.regular(this));
+            int width = Math.max(1, (int) Math.ceil(Math.max(semiBold, regular)));
+            expected += (index == selectedTabIndex ? semiBold : regular) + gap;
+            int marginEnd = Math.round(expected) - actual - width;
+            actual += width + marginEnd;
+            LinearLayout.LayoutParams params =
+                    (LinearLayout.LayoutParams) tab.getLayoutParams();
+            if (params == null || params.width == width && params.getMarginEnd() == marginEnd) {
+                continue;
+            }
+            params.width = width;
+            params.setMarginEnd(marginEnd);
+            tab.setLayoutParams(params);
+        }
+    }
+
+    /** Actual y enfocada en SemiBold; las demás Regular. El color sale del selector de estado. */
+    private void refreshTabStyles() {
+        if (tabs == null) return;
+        View focused = getCurrentFocus();
+        for (int index = 0; index < tabs.length; index++) {
+            boolean strong = index == selectedTabIndex || tabs[index] == focused;
+            tabs[index].setTypeface(strong ? semiBoldTypeface() : AppFonts.regular(this));
+        }
+    }
+
+    /** Un rótulo de sección y los bloques que le siguen hasta el rótulo siguiente. */
+    private static final class SectionLabel {
+        final TextView label;
+        final List<View> zones = new ArrayList<>();
+        boolean highlighted;
+
+        SectionLabel(TextView label) { this.label = label; }
+    }
+
+    private final List<SectionLabel> sectionLabels = new ArrayList<>();
+
+    /**
+     * Rótulos de sección en las páginas (texto a 7,5 sp con interletrado 0,2): el del bloque
+     * con foco va en amarillo SemiBold; el resto, blanco al 42 % en Medium. El encabezado de
+     * En reproducción y el de la señal no son rótulos de bloque y quedan fuera.
+     */
+    private void collectSectionLabels() {
+        sectionLabels.clear();
+        if (tabPages != null) {
+            for (View page : tabPages) {
+                if (page instanceof ViewGroup) collectSectionLabels((ViewGroup) page);
+            }
+        }
+        View providersSide = findViewById(R.id.providers_side_column);
+        if (providersSide instanceof ViewGroup) {
+            collectSectionLabels((ViewGroup) providersSide);
+        }
+    }
+
+    private void collectSectionLabels(ViewGroup parent) {
+        SectionLabel current = null;
+        for (int index = 0; index < parent.getChildCount(); index++) {
+            View child = parent.getChildAt(index);
+            if (isSectionLabel(child)) {
+                current = new SectionLabel((TextView) child);
+                sectionLabels.add(current);
+                continue;
+            }
+            if (current != null) current.zones.add(child);
+            if (child instanceof ViewGroup) collectSectionLabels((ViewGroup) child);
+        }
+    }
+
+    private boolean isSectionLabel(View view) {
+        if (!(view instanceof TextView) || view.getId() == R.id.settings_current_eyebrow
+                || view.getId() == R.id.settings_current_channel_name) {
+            return false;
+        }
+        TextView text = (TextView) view;
+        return text.getLetterSpacing() > 0.15f && text.getText().length() > 0;
+    }
+
+    private void refreshSectionLabels(View focused) {
+        for (SectionLabel section : sectionLabels) {
+            boolean highlighted = false;
+            if (focused != null) {
+                for (View zone : section.zones) {
+                    if (focused == zone || isDescendantOf(focused, zone)) {
+                        highlighted = true;
+                        break;
+                    }
+                }
+            }
+            if (highlighted == section.highlighted) continue;
+            section.highlighted = highlighted;
+            section.label.setTextColor(highlighted ? 0xFFFFD54A : 0x6BFFFFFF);
+            section.label.setTypeface(highlighted
+                    ? semiBoldTypeface() : AppFonts.medium(this));
+        }
     }
 
     /** Un botón por recordatorio; OK lo elimina y el foco pasa al siguiente. */
@@ -1154,6 +1403,8 @@ public final class SettingsActivity extends Activity {
         float density = getResources().getDisplayMetrics().density;
         for (ProgramReminder reminder : reminders) {
             Button item = new Button(this);
+            AppFonts.exact(item);
+            item.setTag("rowTitle");
             // Fila del estilo de la Guía, con la campana cyan del recordatorio.
             item.setBackgroundResource(R.drawable.focus_button);
             item.setTextColor(getColorStateList(R.color.settings_row_title));
@@ -1302,6 +1553,7 @@ public final class SettingsActivity extends Activity {
 
     private Switch createResolverGroupSwitch(ResolverDefinition definition) {
         Switch groupSwitch = new Switch(this);
+        AppFonts.exact(groupSwitch);
         groupSwitch.setId(View.generateViewId());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1462,6 +1714,7 @@ public final class SettingsActivity extends Activity {
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setDuplicateParentStateEnabled(true);
         TextView title = new TextView(this);
+        AppFonts.exact(title);
         title.setText(titleText);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         title.setTextColor(getColorStateList(R.color.settings_row_title));
@@ -1471,6 +1724,7 @@ public final class SettingsActivity extends Activity {
         title.setDuplicateParentStateEnabled(true);
         texts.addView(title);
         TextView detail = new TextView(this);
+        AppFonts.exact(detail);
         detail.setText(detailText);
         detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
         detail.setTextColor(getColorStateList(R.color.settings_row_detail));
@@ -1482,6 +1736,7 @@ public final class SettingsActivity extends Activity {
         texts.addView(detail, detailParams);
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView value = new TextView(this);
+        AppFonts.exact(value);
         value.setText(valueText);
         value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         value.setTextColor(getColorStateList(R.color.settings_row_title));
@@ -1501,13 +1756,13 @@ public final class SettingsActivity extends Activity {
         return name.replaceAll("(?i)\\s+(din[aá]mico|externo)$", "").trim();
     }
 
-    /** La línea «N canales» va en gris; sobre la tarjeta blanca del foco, en gris oscuro. */
-    /** Foco «Flotante minimalista» (0.5.96, DISENO.md): negrita y, en filas, línea fina. */
+    /** Foco del rediseño: el título de la fila en amarillo y más peso, sin línea ni borde. */
     private static final class FocusBold extends android.text.style.StyleSpan {
         FocusBold() { super(android.graphics.Typeface.BOLD); }
     }
 
-    private static final class FocusLine extends android.text.style.UnderlineSpan {
+    private static final class FocusYellow extends android.text.style.ForegroundColorSpan {
+        FocusYellow() { super(0xFFFFD54A); }
     }
 
     /** Último texto marcado: se limpia siempre, aunque Android no avise quién perdió el foco. */
@@ -1520,34 +1775,11 @@ public final class SettingsActivity extends Activity {
                     minimalFocusTarget = null;
                     styleMinimalFocus(oldFocus, false);
                     styleMinimalFocus(newFocus, true);
-                    // Animaciones B (2026-11-14): lo marcado crece con resorte.
-                    focusMotion(oldFocus, false);
-                    focusMotion(newFocus, true);
+                    // Rediseño: sin agrandar lo marcado ni mover a las vecinas; el rótulo del
+                    // bloque con foco y el peso de las pestañas siguen al foco.
+                    refreshSectionLabels(newFocus);
+                    refreshTabStyles();
                 });
-    }
-
-    /**
-     * Pestañas, opciones y acciones de texto crecen 7 %. En una fila crece solo su título (si
-     * creciera la fila entera, el valor de la derecha se cortaría contra el borde del panel);
-     * los interruptores solo cambian a negrita.
-     */
-    private void focusMotion(View view, boolean focused) {
-        if (view == null || view instanceof EditText || view instanceof Switch) return;
-        View target = view instanceof android.view.ViewGroup
-                ? firstTextView((android.view.ViewGroup) view) : view;
-        if (target == null) return;
-        // El pivote se decide según la columna que recorta (ScrollView), no según la pantalla:
-        // así no se cortan «Buscar actualizaciones» ni «Vincular cuenta Premium».
-        Motion.focusScaleWithin(target, focused, Motion.FOCUS_SCALE, nearestScrollView(target));
-    }
-
-    private static android.widget.ScrollView nearestScrollView(View view) {
-        android.view.ViewParent parent = view.getParent();
-        while (parent instanceof View) {
-            if (parent instanceof android.widget.ScrollView) return (android.widget.ScrollView) parent;
-            parent = parent.getParent();
-        }
-        return null;
     }
 
     /** Rebote corto cuando ◀ ▶ ▲ ▼ no tiene a dónde ir: «no hay más hacia allá». */
@@ -1579,18 +1811,18 @@ public final class SettingsActivity extends Activity {
         if (!(current instanceof android.text.Spanned)) return;
         android.text.Spanned spanned = (android.text.Spanned) current;
         if (spanned.getSpans(0, spanned.length(), FocusBold.class).length == 0
-                && spanned.getSpans(0, spanned.length(), FocusLine.class).length == 0) return;
+                && spanned.getSpans(0, spanned.length(), FocusYellow.class).length == 0) return;
         android.text.SpannableString text = new android.text.SpannableString(current);
         for (Object span : text.getSpans(0, text.length(), FocusBold.class)) text.removeSpan(span);
-        for (Object span : text.getSpans(0, text.length(), FocusLine.class)) text.removeSpan(span);
+        for (Object span : text.getSpans(0, text.length(), FocusYellow.class)) text.removeSpan(span);
         target.setText(text);
     }
 
     /**
-     * Las filas (y los interruptores, salvo los de las listas) ponen su título en negrita con una
-     * línea fina debajo;
-     * las opciones y acciones de texto solo en negrita (su línea la dibuja el fondo). Los
-     * spans propios se quitan al perder el foco, sin tocar el resto del texto.
+     * Foco del rediseño: el título de una fila (y el de un interruptor) va en amarillo y en
+     * negrita, sin subrayado ni borde; las opciones de texto solo en negrita, con el color de
+     * su estado (en uso, cian). Los spans propios se quitan al perder el foco, sin tocar el
+     * resto del texto.
      */
     private void styleMinimalFocus(View view, boolean focused) {
         if (view == null || view instanceof EditText) return;
@@ -1598,18 +1830,20 @@ public final class SettingsActivity extends Activity {
             for (TextView tab : tabs) if (tab == view) return;
         }
         TextView target;
-        boolean line;
+        boolean yellow;
         if (view instanceof Switch) {
             target = (TextView) view;
-            // Interruptores de las listas (0.6.13, pedido del usuario): solo negrita, sin línea;
-            // su bolita también se aclara con el foco.
-            line = view != playlistOneSwitch && view != playlistTwoSwitch;
+            // Interruptores de las listas (0.6.13, pedido del usuario): solo negrita; su
+            // bolita también se aclara con el foco. Se resuelve en su paso del rediseño.
+            yellow = view != playlistOneSwitch && view != playlistTwoSwitch;
         } else if (view instanceof TextView) {
             target = (TextView) view;
-            line = false;
+            yellow = "rowTitle".equals(view.getTag());
         } else if (view instanceof android.view.ViewGroup) {
             target = firstTextView((android.view.ViewGroup) view);
-            line = true;
+            // Las opciones de calidad y pista son grupos con dos textos: foco solo en negrita
+            // sobre el valor, con su color de estado (blanco o cian si está en uso).
+            yellow = !"optionChip".equals(view.getTag());
         } else {
             return;
         }
@@ -1618,12 +1852,14 @@ public final class SettingsActivity extends Activity {
         if (current == null || current.length() == 0) return;
         android.text.SpannableString text = new android.text.SpannableString(current);
         for (Object span : text.getSpans(0, text.length(), FocusBold.class)) text.removeSpan(span);
-        for (Object span : text.getSpans(0, text.length(), FocusLine.class)) text.removeSpan(span);
+        for (Object span : text.getSpans(0, text.length(), FocusYellow.class)) text.removeSpan(span);
         if (focused) {
             int end = android.text.TextUtils.indexOf(text, '\n');
             if (end < 0) end = text.length();
             text.setSpan(new FocusBold(), 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            if (line) text.setSpan(new FocusLine(), 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (yellow) {
+                text.setSpan(new FocusYellow(), 0, end, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             minimalFocusTarget = target;
         }
         target.setText(text);
@@ -1648,6 +1884,7 @@ public final class SettingsActivity extends Activity {
         android.text.SpannableString text = new android.text.SpannableString(current);
         for (android.text.style.ForegroundColorSpan span
                 : text.getSpans(0, text.length(), android.text.style.ForegroundColorSpan.class)) {
+            if (span instanceof FocusYellow) continue;
             int start = text.getSpanStart(span);
             int end = text.getSpanEnd(span);
             text.removeSpan(span);
@@ -2028,6 +2265,7 @@ public final class SettingsActivity extends Activity {
         for (int index = 0; index < regions.length; index++) {
             HighflyPremiumRegion region = regions[index];
             TextView chip = new TextView(this);
+            AppFonts.exact(chip);
             chip.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
             chip.setBackgroundResource(R.drawable.segment_option);
@@ -2108,35 +2346,10 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Reloj con fecha como en la Guía: «Lunes 28 · 21:38», la hora en blanco. */
-    private final Runnable updateSettingsClock = new Runnable() {
-        @Override public void run() {
-            android.widget.TextView clock = findViewById(R.id.settings_clock);
-            if (clock == null) return;
-            java.util.Date now = new java.util.Date();
-            String time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
-                    .format(now);
-            String day = new java.text.SimpleDateFormat("EEEE d",
-                    java.util.Locale.forLanguageTag("es-CL")).format(now);
-            if (!day.isEmpty()) {
-                day = day.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + day.substring(1);
-            }
-            android.text.SpannableString text = new android.text.SpannableString(
-                    day + "  ·  " + time);
-            text.setSpan(new android.text.style.ForegroundColorSpan(getColor(R.color.white)),
-                    text.length() - time.length(), text.length(),
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            clock.setText(text);
-            mainHandler.postDelayed(this, 30_000);
-        }
-    };
-
     @Override
     protected void onResume() {
         super.onResume();
         if (settingsRoot != null) settingsRoot.setVisibility(View.VISIBLE);
-        mainHandler.removeCallbacks(updateSettingsClock);
-        updateSettingsClock.run();
         refreshReminderStatus();
         refreshReminderList();
         refreshPremiumSection();
@@ -2146,7 +2359,6 @@ public final class SettingsActivity extends Activity {
 
     @Override
     protected void onPause() {
-        mainHandler.removeCallbacks(updateSettingsClock);
         if (appUpdater != null) appUpdater.onHostPause();
         super.onPause();
     }

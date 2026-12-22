@@ -85,6 +85,7 @@ final class AdultChannelScenes {
         int margin = Math.round(3 * density);
         for (String key : keys) {
             Button button = new Button(activity);
+            AppFonts.exact(button);
             button.setText("del".equals(key) ? activity.getString(R.string.adult_key_delete)
                     : "ok".equals(key) ? activity.getString(R.string.adult_key_ok) : key);
             button.setAllCaps(false);
