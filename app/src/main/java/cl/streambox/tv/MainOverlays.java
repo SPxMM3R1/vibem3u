@@ -1602,6 +1602,7 @@ abstract class MainOverlays extends MainPlayback {
             guideNoticeShade = noticeOverlay.findViewById(R.id.notice_guide_shade);
         }
         noticeOverlay.setTranslationY(0f);
+        if (guideView instanceof EpgGuideView) ((EpgGuideView) guideView).setClockHidden(inGuide);
         if (!inGuide) {
             FrameLayout.LayoutParams overlayParams = new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, dpToPx(260));

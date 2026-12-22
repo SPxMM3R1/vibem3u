@@ -49,3 +49,6 @@ línea de «Todos», alineados a la derecha, con su sombra suave (texto y duraci
 Ajustes posteriores a `25-guia-final` (mandan sobre la imagen; `guia-0710.jpg`, hecha con
 `guia_0710.py despues out.png`): logos centrados en su celda de 78 dp, detalle centrado entre
 «Todos ▾» y la hora actual, y siete medias horas a la vista en vez de cinco.
+
+Hora, fecha y clima arriba a la derecha: `guia-clima.jpg`, hecha con `guia_clima.py despues out.png`
+(programas, temperatura y ciudad de ejemplo). Los demás íconos del clima están en `GuideClock`.

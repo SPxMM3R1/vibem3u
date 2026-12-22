@@ -14,8 +14,8 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Sin publicar
 
-- Velos y sombras en negro puro, no azulado (`#020509`), por las zonas de luz de la tele.
-- Guía: logos centrados, detalle centrado, 3 h 30.
+- Velos y sombras en negro puro, no azulado (`#020509`).
+- Guía: logos y detalle centrados, 3 h 30; hora, fecha y clima (ciudad por IP).
 
 ## Novedades de la 0.7.09
 

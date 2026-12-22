@@ -53,18 +53,22 @@ public final class OvalShadeView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         if (getWidth() <= 0 || getHeight() <= 0) return;
-        if (shade == null) shade = render();
+        if (shade == null) {
+            shade = render(getWidth(), getHeight(), oval, blur, color,
+                    CELL_DP * getResources().getDisplayMetrics().density);
+        }
         target.set(0f, 0f, getWidth(), getHeight());
         canvas.drawBitmap(shade, null, target, paint);
     }
 
-    private Bitmap render() {
-        float cell = CELL_DP * getResources().getDisplayMetrics().density;
-        int width = Math.max(1, Math.round(getWidth() / cell));
-        int height = Math.max(1, Math.round(getHeight() / cell));
+    /** Mancha de {@code oval} en un área de esas medidas (px), con un punto cada {@code cell} px. */
+    static Bitmap render(float areaWidth, float areaHeight, RectF oval, float blur, int color,
+                         float cell) {
+        int width = Math.max(1, Math.round(areaWidth / cell));
+        int height = Math.max(1, Math.round(areaHeight / cell));
         Bitmap mask = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(mask);
-        canvas.scale(width / (float) getWidth(), height / (float) getHeight());
+        canvas.scale(width / areaWidth, height / areaHeight);
         Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
         fill.setColor(0xFFFFFFFF);
         canvas.drawOval(oval, fill);

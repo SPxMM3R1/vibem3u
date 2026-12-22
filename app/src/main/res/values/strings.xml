@@ -104,6 +104,17 @@
     <string name="guide_title">Guía</string>
     <string name="guide_filter_all">Todos</string>
     <string name="guide_filter_hint">Arriba para cambiar de categoría</string>
+    <string name="weather_degrees">%1$d°</string>
+    <string name="weather_place">%1$s · %2$s</string>
+    <string name="weather_range">"MÁX %1$d°  ·  MÍN %2$d°"</string>
+    <string name="weather_clear">Despejado</string>
+    <string name="weather_partly">Parcialmente nublado</string>
+    <string name="weather_cloudy">Nublado</string>
+    <string name="weather_fog">Niebla</string>
+    <string name="weather_drizzle">Llovizna</string>
+    <string name="weather_rain">Lluvia</string>
+    <string name="weather_snow">Nieve</string>
+    <string name="weather_storm">Tormenta</string>
     <string name="guide_next">Después · %1$s</string>
     <string name="guide_remaining">quedan %1$s</string>
     <string name="guide_since">desde %1$s · quedan %2$s</string>

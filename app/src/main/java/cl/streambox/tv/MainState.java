@@ -382,6 +382,10 @@ abstract class MainState extends Activity {
     GuideSurface guideSurface;
     /** Estilo con que se creó esta pantalla; si cambia en Opciones, se recarga. */
     EpgGuideNavigator guideNavigator;
+    /** Último clima leído para la Guía; null hasta la primera respuesta. */
+    GuideWeather guideWeather;
+    boolean guideWeatherLoading;
+    long guideWeatherRetryAtElapsed;
     /** Filas de la guía: índices en {@link #channels} según el filtro de categoría. */
     final List<Integer> guideRows = new ArrayList<>();
     final List<String> guideFilters = new ArrayList<>();
@@ -1055,7 +1059,12 @@ abstract class MainState extends Activity {
         if (noticeOverlay == null) return;
         noticeOverlay.animate().cancel();
         noticeOverlay.animate().alpha(0f).setDuration(220L)
-                .withEndAction(() -> noticeOverlay.setVisibility(View.GONE)).start();
+                .withEndAction(() -> {
+                    noticeOverlay.setVisibility(View.GONE);
+                    if (guideView instanceof EpgGuideView) {
+                        ((EpgGuideView) guideView).setClockHidden(false);
+                    }
+                }).start();
     };
 
     static boolean isChannelNavigationKey(int keyCode) {

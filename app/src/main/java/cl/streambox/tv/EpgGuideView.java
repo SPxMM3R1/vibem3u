@@ -317,6 +317,12 @@ public final class EpgGuideView extends View implements GuideSurface {
      * foco se movía. Se rehace solo cuando cambia el programa enfocado o el minuto.
      */
     private final RenderNode heroNode = new RenderNode("guide-hero");
+    /** Hora, fecha y clima: se rehace cada minuto o al llegar otro clima. */
+    private final RenderNode clockNode = new RenderNode("guide-clock");
+    private final GuideClock clock = new GuideClock(getContext());
+    private GuideWeather weather;
+    private boolean clockHidden;
+    private long clockKey = Long.MIN_VALUE;
     /*
      * Apertura (0.6.78): fondo+eje, encabezado y cada fila se graban una vez al empezar y en
      * cada cuadro solo cambia su desplazamiento vertical (propiedad del RenderNode, sin volver
@@ -458,6 +464,8 @@ public final class EpgGuideView extends View implements GuideSurface {
             drawSceneContent(canvas, width, height, left, right, axisBaseline, rowsTop, rowHeight,
                     rowPitch, gridLeft, gridWidth, windowStart, windowEnd, visibleRows);
         }
+
+        drawClock(canvas, width, height);
 
         int heroSave = canvas.save();
         canvas.translate(-(1f - springAt(150f, 600f)) * dp(14), 0f);
@@ -742,6 +750,44 @@ public final class EpgGuideView extends View implements GuideSurface {
         return key;
     }
 
+    /** Clima a mostrar junto a la hora; null si no hay o ya venció. */
+    void setWeather(GuideWeather weather) {
+        if (this.weather == weather) return;
+        this.weather = weather;
+        clockKey = Long.MIN_VALUE;
+        invalidate();
+    }
+
+    /** Un aviso ocupa el mismo lugar: mientras se ve, la hora y el clima se esconden. */
+    void setClockHidden(boolean hidden) {
+        if (clockHidden == hidden) return;
+        clockHidden = hidden;
+        invalidate();
+    }
+
+    private void drawClock(Canvas canvas, float width, float height) {
+        if (clockHidden) return;
+        int save = canvas.save();
+        canvas.translate(0f, -(1f - springAt(0f, 500f)) * dp(8));
+        if (canvas.isHardwareAccelerated()) {
+            long key = 31L * (nowMillis / 60_000L) + (int) width;
+            if (key != clockKey) {
+                clockNode.setPosition(0, 0, (int) width, (int) height);
+                RecordingCanvas recording = clockNode.beginRecording((int) width, (int) height);
+                try {
+                    clock.draw(recording, width - dp(32), nowMillis, weather);
+                } finally {
+                    clockNode.endRecording();
+                }
+                clockKey = key;
+            }
+            canvas.drawRenderNode(clockNode);
+        } else {
+            clock.draw(canvas, width - dp(32), nowMillis, weather);
+        }
+        canvas.restoreToCount(save);
+    }
+
     /** Bloque con foco: se dibuja en vivo sobre la escena cacheada (no la rehace). */
     private void updateLifted(int focusedRow, float rowsTop, float rowHeight, float rowPitch,
                               float gridLeft, float gridWidth, long windowStart) {
@@ -776,6 +822,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         releaseRowNodes();
         heroNode.discardDisplayList();
         heroKey = Long.MIN_VALUE;
+        clockNode.discardDisplayList();
+        clockKey = Long.MIN_VALUE;
         sceneRecorded = false;
         sceneWidth = 0;
         sceneHeight = 0;
@@ -823,6 +871,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         shaderPaint.setShader(backgroundHorizontal);
         canvas.drawRect(0f, 0f, width, height, shaderPaint);
         shaderPaint.setShader(null);
+        clock.drawShade(canvas, width - dp(32));
     }
 
     /** Fondo y pie dependen solo del tamaño de la vista. */
@@ -849,7 +898,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         float baseline = dp(36);
 
         // Categoría elegida en amarillo, con su flecha ▾ dibujada con dos líneas (sin pestañas,
-        // sin «GUÍA» y sin fecha/hora; medidas de `guia_final.py`, rama «combo»).
+        // sin «GUÍA»; la hora la pone GuideClock; medidas de `guia_final.py`, rama «combo»).
         List<String> filters = source.filters();
         if (filters == null || filters.isEmpty()) return;
         int selected = Math.max(0, Math.min(source.selectedFilter(), filters.size() - 1));
