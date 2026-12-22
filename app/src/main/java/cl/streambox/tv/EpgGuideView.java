@@ -1246,7 +1246,9 @@ public final class EpgGuideView extends View implements GuideSurface {
                     Math.round((hboFile[0] - LogoFit.HBO_CANVAS_WIDTH) * k));
             Bitmap shown = LogoFit.hboRowForDisplay(bitmap, letterWidth, letterHeight,
                     suffixWidth, letterHeight);
-            int left = Math.round(x + (maxWidth - letterWidth) / 2f);
+            // El sufijo no sale de la celda: si no cabe a la derecha, el logo entero se corre.
+            int left = Math.round(Math.max(x, Math.min(x + (maxWidth - letterWidth) / 2f,
+                    x + maxWidth - shown.getWidth())));
             int top = Math.round(y + (bandHeight - shown.getHeight()) / 2f);
             boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
             if (hboDark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
