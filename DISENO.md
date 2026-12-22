@@ -127,7 +127,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - **OSD y detalle** (rediseño): líneas base a 24, 48 y 72 dp del borde inferior en las dos
   columnas; márgenes 32 y 36 dp. A la derecha, hora, fecha y una sola línea técnica (sin datos no
   reserva espacio y la hora baja). El logo termina a 10 dp de la etiqueta «036 · ESPN 2 · …», que
-  no lleva punto. Velo en `OsdScrimView`, más abierto arriba con el detalle.
+  no lleva punto. Velo `#020509` en `OsdScrimView`, más abierto arriba con el detalle.
 - **Guía** (0.6.14, B1 aprobada; excepción a «sin cajas»): cada programa es un **bloque tenue**
   del largo de su duración (blanco al 5,5 %, al aire 9 %, esquinas de 3 dp, 2 dp entre bloques),
   porque solo con texto parecía terminar donde terminaba el título. Texto a la izquierda,

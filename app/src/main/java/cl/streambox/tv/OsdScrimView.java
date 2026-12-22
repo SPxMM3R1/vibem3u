@@ -11,11 +11,12 @@ import android.view.View;
 /**
  * Velo del OSD del rediseño: dos degradados de pantalla completa (de izquierda a derecha y de
  * arriba abajo) que oscurecen donde va el texto y dejan ver el video. Paradas de
- * {@code docs/diseno/rediseno-24/codigo/osd_24.py} y {@code detalle_24.py}. Es negro puro: sobre
- * la pantalla negra de carga no aclara nada (en teles mini-LED, un gris azulado encendía las
- * zonas de luz detrás del OSD).
+ * {@code docs/diseno/rediseno-24/codigo/osd_24.py} y {@code detalle_24.py}. El color es
+ * el negro azulado {@code #020509} del mockup, a pedido del usuario (antes era negro puro para no
+ * encender las zonas de luz de las teles mini-LED).
  */
 public final class OsdScrimView extends View {
+    private static final int VEIL = 0x020509;
     private static final float[] OSD_X = {0f, .36f, .68f, 1f};
     private static final float[] OSD_X_ALPHA = {.88f, .64f, .14f, 0f};
     private static final float[] OSD_Y = {0f, .34f, .58f, .84f, 1f};
@@ -54,16 +55,16 @@ public final class OsdScrimView extends View {
     private void updateShaders(int width, int height) {
         if (width <= 0 || height <= 0) return;
         horizontalPaint.setShader(new LinearGradient(0f, 0f, width, 0f,
-                blacks(detail ? DETAIL_X_ALPHA : OSD_X_ALPHA), detail ? DETAIL_X : OSD_X,
+                veil(detail ? DETAIL_X_ALPHA : OSD_X_ALPHA), detail ? DETAIL_X : OSD_X,
                 Shader.TileMode.CLAMP));
         verticalPaint.setShader(new LinearGradient(0f, 0f, 0f, height,
-                blacks(detail ? DETAIL_Y_ALPHA : OSD_Y_ALPHA), detail ? DETAIL_Y : OSD_Y,
+                veil(detail ? DETAIL_Y_ALPHA : OSD_Y_ALPHA), detail ? DETAIL_Y : OSD_Y,
                 Shader.TileMode.CLAMP));
     }
 
-    private static int[] blacks(float[] alphas) {
+    private static int[] veil(float[] alphas) {
         int[] colors = new int[alphas.length];
-        for (int i = 0; i < alphas.length; i++) colors[i] = Math.round(alphas[i] * 255f) << 24;
+        for (int i = 0; i < alphas.length; i++) colors[i] = (Math.round(alphas[i] * 255f) << 24) | VEIL;
         return colors;
     }
 
