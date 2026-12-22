@@ -1527,8 +1527,8 @@ public final class SettingsActivity extends Activity {
         field.setCursorVisible(false);
         field.setOnClickListener(v -> field.setCursorVisible(true));
         field.setOnKeyListener((v, keyCode, event) -> {
-            if (keyCode != KeyEvent.KEYCODE_DPAD_UP
-                    || event.getAction() != KeyEvent.ACTION_DOWN) return false;
+            if (keyCode != android.view.KeyEvent.KEYCODE_DPAD_UP
+                    || event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
             View above = v.focusSearch(View.FOCUS_UP);
             if (above == null || !above.requestFocus(View.FOCUS_UP)) return false;
             field.setCursorVisible(false);
