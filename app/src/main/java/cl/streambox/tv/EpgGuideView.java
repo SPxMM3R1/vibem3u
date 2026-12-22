@@ -60,8 +60,8 @@ public final class EpgGuideView extends View implements GuideSurface {
     /** Amarillo del rediseño aprobado: categoría elegida y su flecha en el encabezado. */
     private static final int YELLOW = 0xFFFFD54A;
     private static final int WHITE = 0xFFFFFFFF;
-    /** Negro azulado de los velos del rediseño (antes negro puro). */
-    private static final int VEIL = 0x020509;
+    /** Negro puro: el azulado del mockup encendía las zonas de luz de la tele. */
+    private static final int VEIL = 0x000000;
     // Paradas del velo de fondo, de `docs/diseno/rediseno-24/codigo/guia_final.py`.
     private static final float[] VEIL_Y = {0f, .11f, .24f, .37f, .43f, .47f, .54f, .64f, 1f};
     private static final float[] VEIL_Y_ALPHA = {.94f, .88f, .76f, .66f, .84f, .93f, .96f, 1f, 1f};

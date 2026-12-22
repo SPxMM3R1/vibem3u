@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Vincular GitHub para la papelera desde la TV (0.5.90): QR a github.com/login/device y
      el código de vinculación. Mismo estilo que la vinculación Premium.
-     Rediseño «ventanas chicas»: velo #020509 de dos degradados (WindowVeilView) y contenido
+     Rediseño «ventanas chicas»: velo #000000 de dos degradados (WindowVeilView) y contenido
      abajo a la izquierda. Las alturas son líneas base desde el borde inferior: margen 32 dp
      a la izquierda y, abajo, 21,5 dp = base 24 dp de «Cancelar» (11 sp, con su bajada
      descontada); estado a 48 dp, código a 79 dp y última línea del mensaje a 127 dp; el

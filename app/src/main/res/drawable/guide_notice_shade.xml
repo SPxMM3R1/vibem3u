@@ -1,16 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sombra suave del aviso dentro de la Guía: óvalo #020509 muy difuminado, de 48 dp de
+<!-- Sombra suave del aviso dentro de la Guía: óvalo #000000 muy difuminado, de 48 dp de
      radio vertical; la vista (96 dp) se estira a lo ancho a medio ancho del aviso + 60 dp
      de radio horizontal (MainOverlays). -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:dither="true"
     android:shape="rectangle">
     <gradient
-        android:centerColor="#99020509"
+        android:centerColor="#99000000"
         android:centerX="0.5"
         android:centerY="0.5"
-        android:endColor="#00020509"
+        android:endColor="#00000000"
         android:gradientRadius="48dp"
-        android:startColor="#CC020509"
+        android:startColor="#CC000000"
         android:type="radial" />
 </shape>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones (rediseño, paso 1): velo de dos degradados en #020509 (SettingsScrimView, paradas
+<!-- Opciones (rediseño, paso 1): velo de dos degradados en #000000 (SettingsScrimView, paradas
      de opciones_24.py), pestañas de texto sin «OPCIONES» ni hora (base a 42 dp, la primera a
      32 dp), columna de 430 dp a la izquierda y la información de la señal a la derecha. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"

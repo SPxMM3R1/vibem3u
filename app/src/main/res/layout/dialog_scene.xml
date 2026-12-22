@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Escena genérica con dos acciones (tres en la papelera de un canal con respaldos, 0.6.57);
      MainActivity y Opciones ponen los textos.
-     Rediseño «ventanas chicas»: velo #020509 de dos degradados (WindowVeilView) y contenido
+     Rediseño «ventanas chicas»: velo #000000 de dos degradados (WindowVeilView) y contenido
      abajo a la izquierda. Las alturas son líneas base desde el borde inferior: margen 32 dp
      a la izquierda y, abajo, 21,5 dp = base 24 dp de las acciones (11 sp, con su bajada
      descontada); la última línea del mensaje termina a 52 dp, el título va 24 dp sobre su

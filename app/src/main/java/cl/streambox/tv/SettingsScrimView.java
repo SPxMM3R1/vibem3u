@@ -9,13 +9,13 @@ import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * Velo de Opciones del rediseño: dos degradados de pantalla completa en {@code #020509}
+ * Velo de Opciones del rediseño: dos degradados de pantalla completa en {@code #000000}
  * (horizontal y vertical), con las paradas de {@code opciones_24.py} y {@code opciones_tabs.py}.
  * Interfaz usa las de {@code interfaz_control4.py}, casi opacas también a la derecha, donde va el
  * control dibujado. Reemplaza al drawable {@code menu_backdrop_center}, que no puede expresar cinco paradas.
  */
 public final class SettingsScrimView extends View {
-    private static final int VEIL = 0x020509;
+    private static final int VEIL = 0x000000;
     private static final float[] X = {0f, .38f, .56f, .74f, 1f};
     private static final float[] X_ALPHA = {.96f, .94f, .86f, .64f, .22f};
     private static final float[] INTERFACE_X = {0f, .40f, .58f, .80f, 1f};

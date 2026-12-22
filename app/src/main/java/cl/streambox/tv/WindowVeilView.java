@@ -10,12 +10,12 @@ import android.view.View;
 
 /**
  * Velo de las ventanas chicas del rediseño (salir y papelera): dos degradados de pantalla
- * completa en {@code #020509}. Paradas de {@code docs/diseno/rediseno-24/codigo/ventanas_24.py}:
+ * completa en {@code #000000}. Paradas de {@code docs/diseno/rediseno-24/codigo/ventanas_24.py}:
  * horizontal 0→86 %, .34→62 %, .62→24 %, 1→12 %; vertical 0→16 %, .30→20 %, .52→50 %,
  * .78→92 %, 1→98 %.
  */
 public final class WindowVeilView extends View {
-    private static final int VEIL = 0x020509;
+    private static final int VEIL = 0x000000;
     private static final float[] X = {0f, .34f, .62f, 1f};
     private static final float[] X_ALPHA = {.86f, .62f, .24f, .12f};
     private static final float[] Y = {0f, .30f, .52f, .78f, 1f};

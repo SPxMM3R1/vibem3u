@@ -10,7 +10,7 @@ import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * Sombra ovalada del rediseño: una sola mancha suave {@code #020509} tras un texto que va sobre
+ * Sombra ovalada del rediseño: una sola mancha suave {@code #000000} tras un texto que va sobre
  * el video, sin borde visible. Cada layout da su geometría (ver {@code attrs.xml}), que sale de
  * los scripts de {@code docs/diseno/rediseno-24/codigo} (1 px = 0,5 dp). Como ahí, se calcula a
  * un cuarto del tamaño ({@link SoftGlow}) y se amplía: el desenfoque de Android, con radios tan
@@ -38,7 +38,7 @@ public final class OvalShadeView extends View {
         float radiusX = values.getDimension(R.styleable.OvalShadeView_shadeRadiusX, 0f);
         float radiusY = values.getDimension(R.styleable.OvalShadeView_shadeRadiusY, 0f);
         blur = values.getDimension(R.styleable.OvalShadeView_shadeBlur, 0f);
-        color = values.getColor(R.styleable.OvalShadeView_shadeColor, 0xFF020509);
+        color = values.getColor(R.styleable.OvalShadeView_shadeColor, 0xFF000000);
         values.recycle();
         oval.set(centerX - radiusX, centerY - radiusY, centerX + radiusX, centerY + radiusY);
     }

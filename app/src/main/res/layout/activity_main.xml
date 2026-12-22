@@ -79,7 +79,7 @@
             app:shadeRadiusX="260dp"
             app:shadeRadiusY="72dp"
             app:shadeBlur="36dp"
-            app:shadeColor="#CD020509" />
+            app:shadeColor="#CD000000" />
 
         <!-- Onda de Material 3 (sin pista recta, extremos difuminados), cian #00B8D9. -->
         <cl.streambox.tv.WavyProgressView

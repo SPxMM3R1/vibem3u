@@ -495,7 +495,7 @@ public final class RemoteControlView extends View {
             box(canvas, 36.5f, 18f, 39.3f, 42f, 1.4f, wh(OFF), wh(.04f), LW);
             rect.set(sx(0f), sy(0f), sx(38f), sy(122f));
             float radius = ctrlLen(19f);
-            fillStyle(argb(1f, 3, 6, 10));
+            fillStyle(argb(1f, 0, 0, 0));
             canvas.drawRoundRect(rect, radius, radius, paint);
             fillStyle(wh(.045f));
             canvas.drawRoundRect(rect, radius, radius, paint);
@@ -516,7 +516,7 @@ public final class RemoteControlView extends View {
         }
         // Aro: claro como en el control real, OK oscuro al centro.
         circ(canvas, ox, oy, ringR, wh(ON), wh(.10f), LW);
-        circ(canvas, ox, oy, okR, wh(ON), argb(1f, 6, 10, 15), LW);
+        circ(canvas, ox, oy, okR, wh(ON), argb(1f, 0, 0, 0), LW);
         if (hisense) {
             word(canvas, ox, oy, "OK", 15f, wh(.85f), medium);
         }
@@ -645,7 +645,7 @@ public final class RemoteControlView extends View {
         if (learning) {
             int soft = cyanAlpha(215f / 255f);
             circ(canvas, ox, oy, ringR, soft, cyanAlpha(28f / 255f), LW);
-            circ(canvas, ox, oy, okR, soft, argb(1f, 6, 10, 15), LW);
+            circ(canvas, ox, oy, okR, soft, argb(1f, 0, 0, 0), LW);
             for (int[] v : new int[][] {{0, -1}, {0, 1}, {-1, 0}, {1, 0}}) {
                 chev(canvas, v[0], v[1], soft, 1.6f);
             }
