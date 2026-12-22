@@ -23,6 +23,15 @@ public final class AppFonts {
 
     private AppFonts() {}
 
+    /** Ancho del texto con decimales: {@code Paint.measureText} lo sube al píxel entero. */
+    static float width(TextView view, Typeface typeface) {
+        Paint paint = new Paint(view.getPaint());
+        paint.setTypeface(typeface);
+        String text = view.getText().toString();
+        int length = text.length();
+        return paint.getRunAdvance(text, 0, length, 0, length, false, length);
+    }
+
     /** Aplica {@link #TEXT_FLAGS} a un texto o a todos los que hay dentro de la vista. */
     static void exact(View view) {
         if (view instanceof TextView) {

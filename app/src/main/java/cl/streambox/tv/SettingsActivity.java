@@ -1284,8 +1284,8 @@ public final class SettingsActivity extends Activity {
         int actual = 0;
         for (int index = 0; index < tabs.length; index++) {
             TextView tab = tabs[index];
-            float semiBold = tabTextWidth(tab, semiBoldTypeface());
-            float regular = tabTextWidth(tab, AppFonts.regular(this));
+            float semiBold = AppFonts.width(tab, semiBoldTypeface());
+            float regular = AppFonts.width(tab, AppFonts.regular(this));
             int width = Math.max(1, (int) Math.ceil(Math.max(semiBold, regular)));
             expected += (index == selectedTabIndex ? semiBold : regular) + gap;
             int marginEnd = Math.round(expected) - actual - width;
@@ -1299,12 +1299,6 @@ public final class SettingsActivity extends Activity {
             params.setMarginEnd(marginEnd);
             tab.setLayoutParams(params);
         }
-    }
-
-    private static float tabTextWidth(TextView tab, android.graphics.Typeface typeface) {
-        android.text.TextPaint paint = new android.text.TextPaint(tab.getPaint());
-        paint.setTypeface(typeface);
-        return paint.measureText(tab.getText().toString());
     }
 
     /** Actual y enfocada en SemiBold; las demás Regular. El color sale del selector de estado. */

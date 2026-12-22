@@ -121,8 +121,8 @@ final class SceneDialog {
     private static int window24Reserve(android.widget.Button button) {
         CharSequence text = button.getText();
         if (text == null || text.length() == 0) return 0;
-        float semibold = window24Width(button, AppFonts.semiBold(button.getContext()));
-        float regular = window24Width(button, AppFonts.regular(button.getContext()));
+        float semibold = AppFonts.width(button, AppFonts.semiBold(button.getContext()));
+        float regular = AppFonts.width(button, AppFonts.regular(button.getContext()));
         // En píxeles enteros, como mide el botón: así ocupa lo mismo con foco y sin él.
         return Math.max(0, (int) (Math.ceil(semibold) - Math.ceil(regular)));
     }
@@ -183,20 +183,14 @@ final class SceneDialog {
             ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
             if (margins.getMarginEnd() <= 0) continue;
             android.widget.Button button = (android.widget.Button) child;
-            float regular = window24Width(button, AppFonts.regular(button.getContext()));
-            float semibold = window24Width(button, AppFonts.semiBold(button.getContext()));
+            float regular = AppFonts.width(button, AppFonts.regular(button.getContext()));
+            float semibold = AppFonts.width(button, AppFonts.semiBold(button.getContext()));
             expected += (button == initialFocus ? semibold : regular) + margins.getMarginEnd();
             int width = (int) Math.ceil(Math.max(regular, semibold));
             margins.setMarginEnd(Math.round(expected) - actual - width);
             actual += width + margins.getMarginEnd();
             button.setLayoutParams(margins);
         }
-    }
-
-    private static float window24Width(android.widget.Button button, Typeface typeface) {
-        android.text.TextPaint paint = new android.text.TextPaint(button.getPaint());
-        paint.setTypeface(typeface);
-        return paint.measureText(button.getText().toString());
     }
 
     /** Lo mismo para acciones fuera de una escena (aviso de calidad). */
