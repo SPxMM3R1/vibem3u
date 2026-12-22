@@ -330,6 +330,13 @@ abstract class MainGuide extends MainOverlays {
         mainHandler.removeCallbacks(guideClockTicker);
         if (!isGuideVisible() || exiting || resourcesReleased) return;
         long now = System.currentTimeMillis();
+        String city = WeatherCity.saved(this);
+        if (!city.equals(guideWeatherCity)) {
+            // Cambió en Opciones: el clima de la otra ciudad ya no sirve.
+            guideWeatherCity = city;
+            guideWeather = null;
+            guideWeatherRetryAtElapsed = 0L;
+        }
         showGuideWeather(now);
         requestGuideWeather(now);
         guideSurface.refresh(now);
@@ -350,17 +357,23 @@ abstract class MainGuide extends MainOverlays {
         long elapsed = SystemClock.elapsedRealtime();
         if (guideWeatherRetryAtElapsed > elapsed) return;
         guideWeatherLoading = true;
+        String city = guideWeatherCity;
         try {
             networkExecutor.execute(() -> {
                 GuideWeather loaded = null;
                 try {
-                    loaded = loadGuideWeather(System.currentTimeMillis());
+                    loaded = loadGuideWeather(city, System.currentTimeMillis());
                 } catch (IOException | JSONException | RuntimeException failed) {
                     Log.i("VibeM3U-Guide", "Clima no disponible: " + failed.getClass().getSimpleName());
                 }
                 GuideWeather result = loaded;
                 mainHandler.post(() -> {
                     guideWeatherLoading = false;
+                    if (!city.equals(guideWeatherCity)) {
+                        // Se cambió de ciudad mientras llegaba la respuesta.
+                        startGuideClock();
+                        return;
+                    }
                     if (result == null) {
                         guideWeatherRetryAtElapsed = SystemClock.elapsedRealtime() + GuideWeather.RETRY_MS;
                         return;
@@ -374,27 +387,33 @@ abstract class MainGuide extends MainOverlays {
         }
     }
 
-    private GuideWeather loadGuideWeather(long now) throws IOException, JSONException {
-        SharedPreferences saved = getSharedPreferences("guide_weather", MODE_PRIVATE);
-        String placeJson = saved.getString("place", null);
-        long age = now - saved.getLong("place_at", 0L);
+    private GuideWeather loadGuideWeather(String city, long now) throws IOException, JSONException {
+        WeatherCity chosen = WeatherCity.fromJson(city);
+        GuideWeather.Place place = chosen == null ? detectGuidePlace(now) : chosen.place;
+        return GuideWeather.parseForecast(
+                fetchGuideWeatherText(GuideWeather.forecastUrl(place)), place.city, now);
+    }
+
+    private GuideWeather.Place detectGuidePlace(long now) throws IOException, JSONException {
+        SharedPreferences saved = getSharedPreferences(WeatherCity.WEATHER_PREFS, MODE_PRIVATE);
+        String placeJson = saved.getString(WeatherCity.KEY_PLACE, null);
+        long age = now - saved.getLong(WeatherCity.KEY_PLACE_AT, 0L);
         if (placeJson == null || age < 0L || age >= GuideWeather.PLACE_TTL_MS) {
             try {
                 String fresh = fetchGuideWeatherText(GuideWeather.PLACE_URL);
                 GuideWeather.parsePlace(fresh);
                 placeJson = fresh;
-                saved.edit().putString("place", fresh).putLong("place_at", now).apply();
+                saved.edit().putString(WeatherCity.KEY_PLACE, fresh)
+                        .putLong(WeatherCity.KEY_PLACE_AT, now).apply();
             } catch (IOException | JSONException failed) {
                 // Mejor la ciudad de ayer que ninguna.
                 if (placeJson == null) throw failed;
             }
         }
-        GuideWeather.Place place = GuideWeather.parsePlace(placeJson);
-        return GuideWeather.parseForecast(
-                fetchGuideWeatherText(GuideWeather.forecastUrl(place)), place.city, now);
+        return GuideWeather.parsePlace(placeJson);
     }
 
-    private static String fetchGuideWeatherText(String url) throws IOException {
+    static String fetchGuideWeatherText(String url) throws IOException {
         OkHttpClient client = SharedHttpClient.get().newBuilder()
                 .callTimeout(15_000L, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build();
@@ -405,7 +424,7 @@ abstract class MainGuide extends MainOverlays {
                 .build();
         try (okhttp3.Response response = client.newCall(request).execute()) {
             if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-            // Acotado: las dos respuestas miden menos de 1 KB.
+            // Acotado: las respuestas miden pocos KB.
             return response.peekBody(64L * 1024L).string();
         }
     }

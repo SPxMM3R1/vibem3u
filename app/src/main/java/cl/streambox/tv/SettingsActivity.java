@@ -130,6 +130,7 @@ public final class SettingsActivity extends Activity {
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService updateExecutor = Executors.newSingleThreadExecutor();
 
+    private WeatherCityEditor weatherCityEditor;
     private EditText urlInput;
     private EditText urlInput2;
     /** Interruptores de las listas (0.6.13); null en el estilo clásico. */
@@ -519,6 +520,7 @@ public final class SettingsActivity extends Activity {
      */
     private void handleSettingsBack() {
         if (shortcutsEditor != null && shortcutsEditor.cancelLearning()) return;
+        if (weatherCityEditor != null && weatherCityEditor.handleBack()) return;
         if (urlInput == null || urlInput2 == null) return;
         if (hasExistingUrl) {
             save();
@@ -648,6 +650,9 @@ public final class SettingsActivity extends Activity {
         shortcutsEditor = new RemoteShortcutsEditor(findViewById(R.id.remote_control),
                 playbackPreferences, () -> tabs[selectedTabIndex].requestFocus());
         reset.setOnClickListener(view -> shortcutsEditor.restoreDefaults());
+        weatherCityEditor = new WeatherCityEditor(findViewById(R.id.weather_city),
+                findViewById(R.id.weather_city_status), findViewById(R.id.weather_city_results),
+                updateExecutor);
     }
 
     /** ▶ desde la columna izquierda de Interfaz pasa al control dibujado. */
@@ -656,6 +661,8 @@ public final class SettingsActivity extends Activity {
                 || event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return false;
         View focused = getCurrentFocus();
         if (focused == null || focused.getId() != R.id.channel_up_previous
+                && !(focused.getId() == R.id.weather_city
+                && ((EditText) focused).getSelectionEnd() == ((EditText) focused).length())
                 && focused.getId() != R.id.shortcuts_reset) return false;
         shortcutsEditor.enter(focused);
         return true;
@@ -2509,6 +2516,7 @@ public final class SettingsActivity extends Activity {
                 observer.removeOnGlobalFocusChangeListener(focusVisibilityListener);
             }
         }
+        if (weatherCityEditor != null) weatherCityEditor.close();
         updateExecutor.shutdownNow();
         super.onDestroy();
     }

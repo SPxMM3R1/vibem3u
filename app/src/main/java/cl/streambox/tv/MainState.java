@@ -384,6 +384,8 @@ abstract class MainState extends Activity {
     EpgGuideNavigator guideNavigator;
     /** Último clima leído para la Guía; null hasta la primera respuesta. */
     GuideWeather guideWeather;
+    /** Ciudad elegida con que se pidió ({@link WeatherCity#saved}); vacía si es la automática. */
+    String guideWeatherCity = "";
     boolean guideWeatherLoading;
     long guideWeatherRetryAtElapsed;
     /** Filas de la guía: índices en {@link #channels} según el filtro de categoría. */

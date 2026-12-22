@@ -22,7 +22,30 @@ public final class GuideWeatherTest {
                 "{\"success\":true,\"city\":\"Santiago\",\"latitude\":-33.4489,\"longitude\":-70.6693}");
 
         assertEquals("Santiago", place.city);
-        assertTrue(GuideWeather.forecastUrl(place).contains("latitude=-33.4&longitude=-70.7&"));
+        assertTrue(GuideWeather.forecastUrl(place).contains("latitude=-33.40&longitude=-70.70&"));
+    }
+
+    @Test
+    public void searchedCitiesPutTheOwnCountryFirstAndSurviveSaving() throws Exception {
+        String json = "{\"results\":["
+                + "{\"name\":\"Los Ángeles\",\"latitude\":34.05,\"longitude\":-118.24,"
+                + "\"country_code\":\"US\",\"admin1\":\"California\",\"country\":\"Estados Unidos\"},"
+                + "{\"name\":\"Los Ángeles\",\"latitude\":-37.47,\"longitude\":-72.35,"
+                + "\"country_code\":\"CL\",\"admin1\":\"Biobío\",\"country\":\"Chile\"}]}";
+        java.util.List<WeatherCity> cities = WeatherCity.parseResults(json, "CL");
+        assertEquals(2, cities.size());
+        assertEquals("Biobío, Chile", cities.get(0).region);
+        WeatherCity saved = WeatherCity.fromJson(cities.get(0).toJson());
+        assertEquals("Los Ángeles", saved.place.city);
+        assertEquals("Biobío, Chile", saved.region);
+        assertTrue(GuideWeather.forecastUrl(saved.place).contains("latitude=-37.47&longitude=-72.35&"));
+    }
+
+    @Test
+    public void aSearchWithoutMatchesIsEmptyAndNothingSavedIsAutomatic() throws Exception {
+        assertTrue(WeatherCity.parseResults("{\"generationtime_ms\":0.5}", "CL").isEmpty());
+        assertEquals(null, WeatherCity.fromJson(""));
+        assertTrue(WeatherCity.searchUrl("Viña del Mar").endsWith("name=Vi%C3%B1a+del+Mar"));
     }
 
     @Test
