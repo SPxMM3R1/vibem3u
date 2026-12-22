@@ -9,6 +9,7 @@
     android:clipChildren="false">
 
     <cl.streambox.tv.SettingsScrimView
+        android:id="@+id/settings_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
@@ -754,4 +755,15 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Interfaz (rediseño): control remoto dibujado con sus atajos, en coordenadas de la
+         pantalla completa. Solo en esa pestaña; RemoteShortcutsEditor maneja sus teclas. -->
+    <cl.streambox.tv.RemoteControlView
+        android:id="@+id/remote_control"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@string/settings_shortcuts_title"
+        android:defaultFocusHighlightEnabled="false"
+        android:focusable="true"
+        android:visibility="gone" />
 </FrameLayout>

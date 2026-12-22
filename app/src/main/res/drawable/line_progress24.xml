@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Raya de progreso de la ventana de actualización (rediseño 24): 1 dp, pista blanca al
+     18 % y avance blanco, como en el mockup. La línea cian queda para el resto de la app. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <solid android:color="#2EFFFFFF" />
+            <size android:height="1dp" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <solid android:color="@color/white" />
+                <size android:height="1dp" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

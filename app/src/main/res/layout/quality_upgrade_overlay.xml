@@ -1,23 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aviso «Mejor calidad disponible»: no detiene el video ni lo atenúa. 0.5.98: flota a la
-     derecha sobre una sombra desde el borde, como el selector (antes, abajo a la izquierda). Se cierra solo; si el cambio falla, la app vuelve a la anterior. -->
+<!-- Aviso «Mejor calidad disponible»: no detiene el video ni lo atenúa. Rediseño
+     «Mejor calidad» (mockup 24-calidad): sin panel, una sombra ovalada suave #020509 a la
+     derecha (OvalShadeView) y el bloque de 320 dp a 36 dp del borde derecho.
+     Las alturas son líneas base desde arriba: rótulo a 204 dp (7,5 sp, arriba a 197 dp),
+     título a 235 dp (22 sp: margen 8,5 dp), primera línea del mensaje 24 dp bajo el título
+     (margen 8,5 dp; líneas cada 16,5 dp y, con el texto del mockup, la última a 292 dp),
+     acciones a 28 dp de la última línea (margen 15,5 dp) y línea de tiempo de 110 × 1 dp a
+     336 dp (margen 13,5 dp). Con otro largo de texto se conservan las distancias entre
+     bloques y la primera línea arriba. La cuenta de 12 s sigue igual. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/quality_upgrade_overlay"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:visibility="gone">
 
-    <View
-        android:layout_width="560dp"
+    <cl.streambox.tv.OvalShadeView
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="end"
-        android:background="@drawable/quality_toast_scrim" />
+        app:shadeCenterX="836dp"
+        app:shadeCenterY="270dp"
+        app:shadeRadiusX="284dp"
+        app:shadeRadiusY="174dp"
+        app:shadeBlur="56dp"
+        app:shadeColor="#FA020509" />
 
     <LinearLayout
         android:layout_width="320dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="end|center_vertical"
-        android:layout_marginEnd="60dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="197dp"
+        android:layout_marginEnd="36dp"
         android:orientation="vertical">
 
         <TextView
@@ -26,76 +39,57 @@
             android:includeFontPadding="false"
             android:fontFamily="@font/roboto_medium"
             android:letterSpacing="0.2"
-            android:drawablePadding="7dp"
-            android:drawableStart="@drawable/minimal_live_dot"
-            android:gravity="center_vertical"
             android:text="@string/quality_upgrade_kicker"
             android:textAllCaps="true"
             android:textColor="#9EFFFFFF"
             android:textSize="7.5sp" />
 
+        <!-- Rótulo→título: 31 dp entre líneas base (8,5 dp con la bajada y la subida). -->
         <TextView
             android:id="@+id/quality_upgrade_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="8.5dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:textColor="@color/white"
-            android:textSize="26sp"
+            android:textSize="22sp"
             android:textStyle="bold" />
 
+        <!-- Título→mensaje: 24 dp hasta la primera línea (8,5 dp); líneas cada 16,5 dp
+             (4 dp de aire, como las ventanas chicas). -->
         <TextView
             android:id="@+id/quality_upgrade_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:lineSpacingMultiplier="1.4"
+            android:layout_marginTop="8.5dp"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="4dp"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
+        <!-- Mensaje→acciones: 28 dp entre la última línea y la base de las acciones
+             (15,5 dp); línea de tiempo a 336 dp (13,5 dp). -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="15.5dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/quality_upgrade_switch"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="23dp"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/quality_upgrade_switch"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/quality_upgrade_switch" />
 
             <Button
                 android:id="@+id/quality_upgrade_dismiss"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/scene_button"
-                                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="0dp"
-                android:paddingEnd="0dp"
-                android:paddingTop="4dp"
-                android:paddingBottom="7dp"
-                android:stateListAnimator="@null"
-                android:text="@string/quality_upgrade_dismiss"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/quality_upgrade_dismiss" />
         </LinearLayout>
 
         <ProgressBar
@@ -103,8 +97,9 @@
             style="@style/Widget.VibeM3U.LineProgress"
             android:layout_width="110dp"
             android:layout_height="1dp"
-            android:layout_marginTop="13dp"
+            android:layout_marginTop="13.5dp"
             android:max="1000"
-            android:progress="1000" />
+            android:progress="1000"
+            android:progressDrawable="@drawable/quality_line_progress" />
     </LinearLayout>
 </FrameLayout>

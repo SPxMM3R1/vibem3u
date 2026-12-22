@@ -17,12 +17,14 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
 import java.io.IOException;
 import java.text.DateFormat;
-import java.util.Collections;
+import java.util.EnumMap;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
 
 /** Escenas de Highfly Premium: vincular con QR, token vencido y gestionar la cuenta. */
 final class PremiumScenes {
@@ -37,12 +39,8 @@ final class PremiumScenes {
         ImageView qr = dialog.findViewById(R.id.premium_pair_qr);
         TextView address = dialog.findViewById(R.id.premium_pair_address);
         TextView status = dialog.findViewById(R.id.premium_pair_status);
-        TextView[] digits = {
-                dialog.findViewById(R.id.premium_pair_digit_0),
-                dialog.findViewById(R.id.premium_pair_digit_1),
-                dialog.findViewById(R.id.premium_pair_digit_2),
-                dialog.findViewById(R.id.premium_pair_digit_3)
-        };
+        TextView code = dialog.findViewById(R.id.premium_pair_code);
+        float codeGap = 22f * activity.getResources().getDisplayMetrics().density;
         Button cancel = dialog.findViewById(R.id.premium_pair_cancel_button);
         cancel.setOnClickListener(view -> dialog.dismiss());
         dialog.setOnShowListener(ignored -> cancel.requestFocus());
@@ -98,18 +96,19 @@ final class PremiumScenes {
         if (server == null) {
             qr.setVisibility(View.GONE);
             address.setVisibility(View.GONE);
-            for (TextView digit : digits) digit.setText("–");
+            code.setText(SpacedCodeSpan.of("––––", codeGap));
             status.setText(R.string.premium_pair_no_network);
         } else {
             try {
                 int port = server.start();
                 String url = "http://" + ip + ":" + port + "/";
-                qr.setImageBitmap(qrBitmap(url, 480));
-                address.setText(activity.getString(R.string.premium_pair_address, ip + ":" + port));
-                String code = server.code();
-                for (int index = 0; index < 4; index++) {
-                    digits[index].setText(String.valueOf(code.charAt(index)));
+                qr.setImageBitmap(qrBitmap(url, qrSizePx(activity)));
+                if (qr.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) {
+                    ((android.graphics.drawable.BitmapDrawable) qr.getDrawable())
+                            .setFilterBitmap(false);
                 }
+                address.setText(activity.getString(R.string.premium_pair_address, ip + ":" + port));
+                code.setText(SpacedCodeSpan.of(server.code(), codeGap));
             } catch (IOException | WriterException error) {
                 server.stop();
                 qr.setVisibility(View.GONE);
@@ -150,9 +149,8 @@ final class PremiumScenes {
                 HighflyPremiumCredentialStore.getInstance(activity).state();
         Dialog dialog = SceneDialog.create(activity, R.layout.dialog_scene);
         boolean expired = state.expiresAtMillis > 0L && state.expiresAtMillis <= System.currentTimeMillis();
-        // Sin línea de color: el aviso se marca con la etiqueta en ámbar.
-        ((TextView) dialog.findViewById(R.id.scene_kicker)).setTextColor(
-                activity.getColor(R.color.amber));
+        // Sin línea de color: el aviso se marca con la etiqueta en ámbar pleno #FFC266.
+        ((TextView) dialog.findViewById(R.id.scene_kicker)).setTextColor(0xFFFFC266);
         String kicker = activity.getString(R.string.premium_kicker);
         if (!AppStrings.isBlank(channelName)) kicker += " · " + channelName.trim();
         ((TextView) dialog.findViewById(R.id.scene_kicker)).setText(kicker);
@@ -217,17 +215,37 @@ final class PremiumScenes {
         });
     }
 
+    /** Interior del cuadro del QR (150 dp menos 8 dp por lado) en píxeles del dispositivo. */
+    static int qrSizePx(Activity activity) {
+        return Math.round(134f * activity.getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * QR sin suavizado ni quiet zone: cada módulo ocupa un bloque entero de
+     * {@code k = tamaño // módulos} píxeles (268 // módulos en el mockup a xhdpi), centrado
+     * por el {@code ImageView} dentro del cuadro blanco.
+     */
     static Bitmap qrBitmap(String text, int size) throws WriterException {
-        BitMatrix matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size,
-                Collections.singletonMap(EncodeHintType.MARGIN, 0));
-        int width = matrix.getWidth();
-        int height = matrix.getHeight();
-        int[] pixels = new int[width * height];
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                pixels[y * width + x] = matrix.get(x, y) ? Color.BLACK : Color.WHITE;
+        Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
+        hints.put(EncodeHintType.MARGIN, 0);
+        // Corrección media, como el QR del mockup: se lee mejor de lejos que con la mínima.
+        hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+        BitMatrix matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 1, 1, hints);
+        int modules = matrix.getWidth();
+        int modulePx = Math.max(1, size / modules);
+        int width = modules * modulePx;
+        int[] pixels = new int[width * width];
+        for (int y = 0; y < modules; y++) {
+            for (int x = 0; x < modules; x++) {
+                int color = matrix.get(x, y) ? Color.BLACK : Color.WHITE;
+                for (int dy = 0; dy < modulePx; dy++) {
+                    int row = (y * modulePx + dy) * width + x * modulePx;
+                    for (int dx = 0; dx < modulePx; dx++) {
+                        pixels[row + dx] = color;
+                    }
+                }
             }
         }
-        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.RGB_565);
+        return Bitmap.createBitmap(pixels, width, width, Bitmap.Config.RGB_565);
     }
 }

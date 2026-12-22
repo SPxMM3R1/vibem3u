@@ -1,24 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aviso breve (0.5.99): una línea flotante abajo al centro sobre una sombra suave; reemplaza
-     los Toast grises de Android en el estilo moderno. -->
+<!-- Aviso breve (rediseño «ventanas chicas», mockup 22-aviso): una línea centrada con la
+     base a 24 dp del borde inferior (MainOverlays la ubica al mostrar; el margen de acá
+     descuenta la bajada de 11 sp), sobre una sola sombra ovalada. Dentro de la Guía el
+     aviso va arriba a la derecha con su propia sombra (notice_guide_shade, sin cambios)
+     y este XML solo lo deja como estaba. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/notice_overlay"
     android:layout_width="match_parent"
-    android:layout_height="170dp"
+    android:layout_height="260dp"
     android:layout_gravity="bottom"
     android:alpha="0"
     android:focusable="false"
     android:visibility="gone">
 
-    <!-- Sombra: círculo de 170 dp que se desvanece dentro de su caja, estirado a lo ancho. -->
-    <View
+    <!-- shade(960, 1100, 1150, 270, 1) del script: centro 10 dp bajo el borde inferior. -->
+    <cl.streambox.tv.OvalShadeView
         android:id="@+id/notice_shade_view"
-        android:layout_width="340dp"
-        android:layout_height="170dp"
-        android:layout_gravity="bottom|center_horizontal"
-        android:background="@drawable/notice_shade"
-        android:scaleX="3.2"
-        android:transformPivotY="170dp" />
+        android:layout_width="match_parent"
+        android:layout_height="260dp"
+        android:layout_gravity="bottom"
+        app:shadeCenterX="480dp"
+        app:shadeCenterY="270dp"
+        app:shadeRadiusX="575dp"
+        app:shadeRadiusY="135dp"
+        app:shadeBlur="45.9dp" />
 
     <!-- Sombra del aviso dentro de la Guía (MainOverlays la ubica y estira según el aviso;
          fuera de la Guía queda gone y manda la de arriba). -->
@@ -35,8 +41,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="40dp"
-        android:drawablePadding="8dp"
+        android:layout_marginBottom="21.5dp"
+        android:drawablePadding="7dp"
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:includeFontPadding="false"

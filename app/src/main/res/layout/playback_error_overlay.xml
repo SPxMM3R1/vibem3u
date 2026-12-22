@@ -1,36 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pantalla de error (0.5.99, «Flotante minimalista», DISENO.md): como el OSD, abajo a la
-     izquierda sobre una sola capa oscura; acciones de texto. Solo el estilo moderno. -->
+<!-- Pantalla de error (rediseño «ventanas chicas», mockups 22-error y 22-error-todas de
+     docs/diseno/rediseno-24): fondo negro pleno, sin velo. Las alturas son líneas base desde
+     el borde inferior: ayuda a 24 dp, acciones a 48 dp; la lista de fuentes probadas va a
+     76 dp y el mensaje termina a 76 dp (a 100 dp si hay lista); el título va 24 dp sobre la
+     primera línea del mensaje y el rótulo 36 dp sobre la del título. A la derecha, espejo:
+     código a 24 dp, fecha a 48 dp y hora a 72 dp. Los márgenes entre vistas descuentan la
+     bajada de la de arriba y la subida de la de abajo (includeFontPadding=false). -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/playback_error_overlay"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/black"
     android:visibility="gone">
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#99000000" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="440dp"
-        android:layout_gravity="bottom"
-        android:background="@drawable/scene_scrim" />
 
     <LinearLayout
         android:layout_width="600dp"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
-        android:layout_marginStart="@dimen/channel_overlay_horizontal_margin"
-        android:layout_marginBottom="32dp"
+        android:layout_marginStart="32dp"
+        android:layout_marginBottom="22dp"
         android:orientation="vertical">
 
         <ImageView
             android:id="@+id/playback_error_logo"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="11dp"
             android:adjustViewBounds="true"
             android:alpha="0.85"
             android:contentDescription="@null"
@@ -38,110 +32,98 @@
             android:maxWidth="160dp"
             android:scaleType="fitStart" />
 
+        <!-- Logo→rótulo: el logo se apoya 17 dp sobre la base del rótulo (10 dp + subida 7 dp). -->
         <TextView
             android:id="@+id/playback_error_eyebrow"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:ellipsize="end"
             android:fontFamily="@font/roboto_medium"
             android:includeFontPadding="false"
             android:letterSpacing="0.2"
             android:maxLines="1"
             android:textAllCaps="true"
-            android:textColor="#9EFFFFFF"
+            android:textColor="#FFC266"
             android:textSize="7.5sp" />
 
+        <!-- Rótulo→título: 36 dp entre líneas base (2 dp de bajada + 8 dp + 26 dp de subida). -->
         <TextView
             android:id="@+id/playback_error_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="5dp"
+            android:layout_marginTop="8dp"
             android:includeFontPadding="false"
             android:letterSpacing="-0.015"
             android:textColor="@color/white"
-            android:textSize="30sp"
+            android:textSize="28sp"
             android:textStyle="bold" />
 
+        <!-- Título→mensaje: 24 dp (7 dp de bajada + 7 dp + 10 dp de subida); líneas a 16,5 dp. -->
         <TextView
             android:id="@+id/playback_error_message"
             android:layout_width="450dp"
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
-            android:lineSpacingMultiplier="1.4"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="4dp"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
+        <!-- Mensaje→lista: 24 dp (2,5 dp + 12 dp + 9,5 dp). Sin lista, el mensaje termina
+             a 76 dp; con lista, a 100 dp y la lista a 76 dp. -->
         <TextView
             android:id="@+id/playback_error_tried"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="11dp"
+            android:layout_marginTop="12dp"
             android:includeFontPadding="false"
-            android:textColor="#80FFFFFF"
-            android:textSize="9.5sp"
+            android:textColor="#8CFFFFFF"
+            android:textSize="10sp"
             android:visibility="gone" />
 
+        <!-- Lista/mensaje→acciones: 28 dp (2,5 dp + 15,5 dp + 10 dp). -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
+            android:layout_marginTop="15.5dp"
             android:orientation="horizontal">
 
             <Button
                 android:id="@+id/playback_error_retry"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="23dp"
-                android:background="@drawable/scene_button"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingBottom="7dp"
-                android:paddingEnd="0dp"
-                android:paddingStart="0dp"
-                android:paddingTop="4dp"
-                android:stateListAnimator="@null"
-                android:text="@string/playback_error_retry"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/playback_error_retry" />
 
             <Button
                 android:id="@+id/playback_error_secondary"
+                style="@style/Widget.VibeM3U.Scene24Button"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/scene_button"
-                android:includeFontPadding="false"
-                android:minHeight="0dp"
-                android:minWidth="0dp"
-                android:paddingBottom="7dp"
-                android:paddingEnd="0dp"
-                android:paddingStart="0dp"
-                android:paddingTop="4dp"
-                android:stateListAnimator="@null"
-                android:text="@string/playback_error_other_source"
-                android:textAllCaps="false"
-                android:textColor="@color/scene_button_text"
-                android:textSize="11sp" />
+                android:text="@string/playback_error_other_source" />
         </LinearLayout>
 
+        <!-- Acciones→ayuda: 24 dp (2,5 dp + 13 dp + 8,5 dp). Las flechas van a 7,5 sp
+             (span en MainOverlays), como en el mockup. -->
         <TextView
             android:id="@+id/playback_error_hint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="13dp"
             android:includeFontPadding="false"
             android:text="@string/playback_error_hint"
-            android:textColor="#66FFFFFF"
-            android:textSize="8sp" />
+            android:textColor="#80FFFFFF"
+            android:textSize="9sp" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_marginBottom="32dp"
-        android:layout_marginEnd="@dimen/channel_overlay_horizontal_margin"
+        android:layout_marginBottom="21.5dp"
+        android:layout_marginEnd="36dp"
         android:gravity="end"
         android:orientation="vertical">
 
@@ -151,28 +133,31 @@
             android:layout_height="wrap_content"
             android:fontFamily="@font/roboto_light"
             android:includeFontPadding="false"
+            android:letterSpacing="-0.01"
             android:textColor="@color/white"
-            android:textSize="32sp" />
+            android:textSize="38sp" />
 
+        <!-- Hora→fecha: 24 dp (9,5 dp + 7,5 dp + 7 dp), como la columna del OSD. -->
         <TextView
             android:id="@+id/playback_error_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
+            android:layout_marginTop="7.5dp"
             android:fontFamily="@font/roboto_medium"
             android:includeFontPadding="false"
             android:letterSpacing="0.2"
             android:textAllCaps="true"
-            android:textColor="#8CFFFFFF"
+            android:textColor="#9EFFFFFF"
             android:textSize="7.5sp" />
 
+        <!-- Fecha→código: 24 dp (2 dp + 12,5 dp + 9,5 dp). -->
         <TextView
             android:id="@+id/playback_error_code"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="13dp"
+            android:layout_marginTop="12.5dp"
             android:includeFontPadding="false"
-            android:textColor="#66FFFFFF"
-            android:textSize="8sp" />
+            android:textColor="#80FFFFFF"
+            android:textSize="10sp" />
     </LinearLayout>
 </FrameLayout>

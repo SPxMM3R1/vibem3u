@@ -12,10 +12,11 @@ Referencias aprobadas en `docs/diseno/`:
 | Guía | `rediseno-24/25-guia-final.jpg` | rediseño aprobado |
 | Opciones | `opciones-*.jpg` (mockup) · `opciones-*-app.jpg` (app); pestaña Proveedores: `opciones-canales-app.jpg`, `opciones-proveedores-app.jpg` | implementado (0.5.96); Proveedores en la 0.6.02 |
 | OSD | `rediseno-24/14-osd-24.jpg` | rediseño aprobado |
-| Escenas (salir, actualización, papelera, Premium, GitHub, token vencido) | `*-app.jpg` | implementado (0.5.98) |
+| Escenas (salir, actualización, papelera, Premium, GitHub, adultos) | `rediseno-24/22-*` y `24-*` | rediseño aprobado |
 | Papelera de un canal con respaldos | `papelera-respaldos.jpg` (mockup) · `papelera-respaldos-app.jpg` (app) | implementado (0.6.57): tres acciones, foco inicial en Cancelar y una línea tenue debajo que explica la opción marcada |
-| Avisos (mejor calidad, recordatorio) | `recordatorio-app.jpg` | implementado (0.5.98; MediaFlow se retiró en la 0.6.77) |
-| Pantalla de error, ajuste del logo, avisos breves, «CONECTANDO» | `error-app.jpg`, `logo-ajuste-app.jpg`, `aviso-app.jpg` | implementado (0.5.99) |
+| Avisos (mejor calidad, recordatorio) | `rediseno-24/24-calidad.jpg`, `22-recordatorio.jpg` | rediseño aprobado |
+| Pantalla de error, avisos breves, «CONECTANDO» | `rediseno-24/22-error*`, `22-aviso.jpg`, `23-*` | rediseño aprobado |
+| Ajuste del logo | `logo-ajuste-app.jpg` | implementado (0.5.99) |
 
 En la app no hay desenfoque detrás del texto (Android no puede desenfocar el video de un
 `SurfaceView`): por eso los degradados de la Guía y de Opciones son algo más oscuros que en los
@@ -50,7 +51,7 @@ Colores de texto: blancos con transparencia (`minimal_muted` = #9EFFFFFF para lo
 | Sin señal / no disponible | texto al 25 % |
 | Peligro (Papelera) | rosa `#FF9A9A`, sin fondo |
 | Ahora / activo / interruptor encendido | cian `#00B8D9` (línea de «ahora» de la Guía, barra de avance y «QUEDAN N MIN» del OSD, interruptor) |
-| Recordatorio | anillo cian (borde de 1,5 dp, sin relleno) junto al título |
+| Recordatorio | relojito blanco de 9 dp, trazo de 1 dp |
 
 El foco nunca es un fondo de color, un velo ni un recuadro.
 
@@ -151,7 +152,9 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - Debajo de Opciones solo se ve el video: ni OSD, ni pantalla de error, ni «CONECTANDO».
 - Sin ningún dato de la señal, «Información de la señal» es una sola línea.
 - Las opciones en línea (calidades) pasan a la línea siguiente cuando no caben; nunca se parten.
-- Rediseño (todas las pestañas menos Interfaz): velo `SettingsScrimView` en `#020509`;
+- Interfaz: `RemoteControlView` dibuja el control y rotula sus botones; `RemoteShortcutsEditor`
+  aprende el botón nuevo (OK, luego el botón; Atrás cancela). CH y ▶‖, solo en Hisense.
+- Rediseño: velo `SettingsScrimView` en `#020509`;
   pestañas sin «OPCIONES» ni hora, a 42 dp, la actual amarilla SemiBold con ancho fijo; foco de
   fila = título amarillo en negrita, sin línea ni escala. Encabezado a 93 dp, título 28 sp a
   123 dp, rótulos a 165 dp; columna de 430 dp y señal a x = 489 dp. Interruptores con el estado
@@ -160,8 +163,8 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 ## Rediseño aprobado (21 dic 2026)
 
 En curso: `docs/diseno/rediseno-24/LEEME.md` manda sobre lo anterior de este archivo en cada
-pantalla que se vaya pasando. Solo cambia lo visual, salvo lo que ahí se indica. Las ventanas
-chicas (salir, papelera y sincronía del audio) comparten el velo `#020509`, el foco amarillo
+pantalla que se vaya pasando. Solo cambia lo visual, salvo lo que ahí se indica. Todas las
+ventanas comparten el velo `#020509`, el foco amarillo
 SemiBold sin subrayado y las líneas base a 24 dp del borde inferior.
 
 ## Al implementar

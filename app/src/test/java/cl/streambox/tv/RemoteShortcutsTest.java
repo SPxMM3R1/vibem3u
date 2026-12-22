@@ -211,4 +211,25 @@ public final class RemoteShortcutsTest {
         assertEquals(RemoteShortcuts.Action.ZAP,
                 shortcuts.actionFor(RemoteShortcuts.Button.CHANNEL));
     }
+
+    @Test
+    public void moveSwapsLooseButtonsAndMovesZapBetweenPairs() {
+        RemoteShortcuts shortcuts = RemoteShortcuts.defaults();
+        assertTrue(shortcuts.move(RemoteShortcuts.Button.LEFT, RemoteShortcuts.Button.PLAY_PAUSE));
+        assertEquals(RemoteShortcuts.Action.GUIDE,
+                shortcuts.actionFor(RemoteShortcuts.Button.PLAY_PAUSE));
+        assertEquals(RemoteShortcuts.Action.NONE, shortcuts.actionFor(RemoteShortcuts.Button.LEFT));
+
+        assertTrue(shortcuts.move(RemoteShortcuts.Button.UP_DOWN, RemoteShortcuts.Button.CHANNEL));
+        assertEquals(RemoteShortcuts.Action.NONE,
+                shortcuts.actionFor(RemoteShortcuts.Button.UP_DOWN));
+        assertEquals(RemoteShortcuts.Action.ZAP,
+                shortcuts.actionFor(RemoteShortcuts.Button.CHANNEL));
+        assertTrue(shortcuts.move(RemoteShortcuts.Button.UP_DOWN, RemoteShortcuts.Button.UP_DOWN));
+        assertEquals(RemoteShortcuts.Action.ZAP,
+                shortcuts.actionFor(RemoteShortcuts.Button.UP_DOWN));
+
+        assertFalse(shortcuts.move(RemoteShortcuts.Button.UP_DOWN, RemoteShortcuts.Button.OK));
+        assertFalse(shortcuts.move(RemoteShortcuts.Button.LEFT, RemoteShortcuts.Button.CHANNEL));
+    }
 }

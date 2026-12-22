@@ -213,6 +213,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="7.5dp"
+                android:paddingBottom="0.5dp"
                 android:fontFamily="@font/roboto_medium"
                 android:includeFontPadding="false"
                 android:letterSpacing="0.2"
@@ -227,7 +228,7 @@
             android:id="@+id/osd_tech"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12.5dp"
+            android:layout_marginTop="12dp"
             android:gravity="end"
             android:orientation="vertical"
             android:visibility="gone">

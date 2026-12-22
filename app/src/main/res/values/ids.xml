@@ -2,4 +2,6 @@
 <resources>
     <!-- Contador de escenas abiertas que ocultan el menú de Opciones (SceneDialog). -->
     <item name="scene_host_hidden_count" type="id" />
+    <!-- Margen original de una acción Scene24, para reanclar sin derivar (SceneDialog). -->
+    <item name="scene24_original_margin_end" type="id" />
 </resources>

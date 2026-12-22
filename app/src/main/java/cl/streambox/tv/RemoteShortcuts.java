@@ -105,6 +105,18 @@ final class RemoteShortcuts {
         return true;
     }
 
+    /**
+     * Pasa lo que hace {@code from} a {@code to}. Los botones sueltos se intercambian. Entre los
+     * pares se muda «cambiar de canal»: queda solo en el elegido; un par sin asignar lo recupera
+     * al apretarlo. Entre un par y un botón suelto no se puede, y devuelve falso.
+     */
+    boolean move(Button from, Button to) {
+        if (from == null || to == null || from.isPair() != to.isPair()) return false;
+        if (!from.isPair()) return assign(actionFor(from), to);
+        if (!assign(Action.ZAP, to)) return false;
+        return from == to || assign(Action.NONE, from);
+    }
+
     /** Vuelve a los atajos de siempre. */
     void reset() {
         assignments.put(Button.OK, Action.INFO);
