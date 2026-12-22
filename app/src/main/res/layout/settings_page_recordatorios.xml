@@ -1,20 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones › reminders (moderno). Se incluye desde activity_settings.xml (0.6.02). -->
+<!-- Opciones › Recordatorios (rediseño): rótulos a 93 y 166 dp y bloques con el ritmo de
+     opciones_tabs.py (rótulo → título 22 dp, título → detalle 15 dp, fin de bloque → título
+     28 dp, fin de bloque → rótulo 36 dp, detalle → nota 15 dp). Sin cajas ni fondos; la acción
+     comparte la línea base del título (la fila alinea por línea base, sin margen superior).
+     Vacío: «No tienes recordatorios.» es el título y la ayuda, su detalle (con recordatorios,
+     la ayuda queda como nota tras la lista: su margen lo ajusta refreshReminderList). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_reminders"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
+    android:paddingEnd="20dp"
     android:visibility="gone">
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5.5dp"
-        android:layout_marginBottom="4dp"
-        android:fontFamily="@font/roboto_medium"
-            android:letterSpacing="0.2"
-        android:singleLine="true"
         android:ellipsize="end"
+        android:fontFamily="@font/roboto_medium"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.2"
+        android:singleLine="true"
         android:text="@string/settings_section_scheduled"
         android:textAllCaps="true"
         android:textColor="#6BFFFFFF"
@@ -23,37 +29,35 @@
         android:id="@+id/reminders_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
+        android:layout_marginTop="8dp"
+        android:includeFontPadding="false"
         android:text="@string/settings_reminders_empty"
-        android:textColor="@color/minimal_muted"
-        android:textSize="8.5sp" />
+        android:textColor="@color/settings_row_title"
+        android:textSize="13sp" />
     <LinearLayout
         android:id="@+id/reminders_list"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical" />
     <TextView
+        android:id="@+id/reminders_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
+        android:layout_marginTop="3.5dp"
+        android:includeFontPadding="false"
+        android:lineSpacingExtra="2.5dp"
         android:text="@string/settings_reminders_add_hint"
-        android:textColor="@color/minimal_muted"
-        android:textSize="8.5sp" />
+        android:textColor="@color/settings_row_detail"
+        android:textSize="9sp" />
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="4dp"
-        android:fontFamily="@font/roboto_medium"
-            android:letterSpacing="0.2"
-        android:singleLine="true"
+        android:layout_marginTop="27dp"
         android:ellipsize="end"
+        android:fontFamily="@font/roboto_medium"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.2"
+        android:singleLine="true"
         android:text="@string/settings_section_alerts"
         android:textAllCaps="true"
         android:textColor="#6BFFFFFF"
@@ -62,17 +66,11 @@
         android:id="@+id/reminder_permission_button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/settings_section_card"
-        android:gravity="center_vertical"
-        android:minHeight="40dp"
-        android:orientation="horizontal"
-        android:paddingStart="0dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="0dp"
-        android:paddingBottom="6dp"
+        android:layout_marginTop="8dp"
         android:clickable="true"
-        android:focusable="true">
+        android:focusable="true"
+        android:gravity="top"
+        android:orientation="horizontal">
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -86,40 +84,38 @@
                 android:includeFontPadding="false"
                 android:text="@string/settings_reminders_overlay_title"
                 android:textColor="@color/settings_row_title"
-                android:textSize="11.5sp" />
+                android:textSize="13sp" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3.5dp"
                 android:duplicateParentState="true"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2.5dp"
                 android:text="@string/settings_reminders_overlay_description"
                 android:textColor="@color/settings_row_detail"
-                android:textSize="8.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
+            android:layout_marginTop="2dp"
             android:duplicateParentState="true"
+            android:includeFontPadding="false"
             android:text="@string/settings_reminders_permission_action"
-            android:textColor="@color/settings_row_detail"
-            android:textSize="9.5sp" />
+            android:textColor="#9EFFFFFF"
+            android:textSize="11sp" />
     </LinearLayout>
     <LinearLayout
         android:id="@+id/reminder_test_button"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="4dp"
-        android:background="@drawable/settings_section_card"
-        android:gravity="center_vertical"
-        android:minHeight="40dp"
-        android:orientation="horizontal"
-        android:paddingStart="0dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="0dp"
-        android:paddingBottom="6dp"
+        android:layout_marginTop="14dp"
         android:clickable="true"
-        android:focusable="true">
+        android:focusable="true"
+        android:gravity="top"
+        android:orientation="horizontal">
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -133,33 +129,36 @@
                 android:includeFontPadding="false"
                 android:text="@string/settings_reminders_test"
                 android:textColor="@color/settings_row_title"
-                android:textSize="11.5sp" />
+                android:textSize="13sp" />
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="3.5dp"
                 android:duplicateParentState="true"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2.5dp"
                 android:text="@string/settings_reminders_test_description"
                 android:textColor="@color/settings_row_detail"
-                android:textSize="8.5sp" />
+                android:textSize="9sp" />
         </LinearLayout>
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="12dp"
+            android:layout_marginTop="2dp"
             android:duplicateParentState="true"
+            android:includeFontPadding="false"
             android:text="@string/settings_reminders_test_action"
-            android:textColor="@color/settings_row_detail"
-            android:textSize="9.5sp" />
+            android:textColor="#9EFFFFFF"
+            android:textSize="11sp" />
     </LinearLayout>
     <TextView
         android:id="@+id/reminder_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="4dp"
-        android:paddingStart="0dp"
-        android:paddingEnd="0dp"
-        android:textColor="@color/minimal_muted"
-        android:textSize="8.5sp" />
+        android:layout_marginTop="4.5dp"
+        android:includeFontPadding="false"
+        android:lineSpacingExtra="2.5dp"
+        android:textColor="#8CFFFFFF"
+        android:textSize="9sp" />
 </LinearLayout>

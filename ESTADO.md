@@ -15,13 +15,15 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 ## Sin publicar
 
 - Datos técnicos: una sola línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» pasa a Opciones › Video y audio
+- Atajos del control: base sin pantalla; por defecto, igual que hoy.
 - #161: borra 8 métodos y constantes sin uso.
 - Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
 - Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
 - Rediseño aprobado, por partes: listos el OSD, el detalle del programa, la Guía, el selector y
-  las ventanas de salir, papelera y sincronía del audio; Opciones, solo el marco, En
-  reproducción y Video y audio. Letras con su ancho real en toda la app (`AppFonts.exact`).
+  las ventanas de salir, papelera y sincronía del audio; Opciones, todo menos el contenido de
+  Interfaz. Canales se guarda al encender o apagar, sin «Guardar». Letras con su ancho real
+  (`AppFonts.exact`).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 

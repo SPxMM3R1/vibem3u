@@ -151,11 +151,11 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - Debajo de Opciones solo se ve el video: ni OSD, ni pantalla de error, ni «CONECTANDO».
 - Sin ningún dato de la señal, «Información de la señal» es una sola línea.
 - Las opciones en línea (calidades) pasan a la línea siguiente cuando no caben; nunca se parten.
-- Rediseño paso 1 (marco, En reproducción y Video y audio): velo `SettingsScrimView` en `#020509`;
+- Rediseño (todas las pestañas menos Interfaz): velo `SettingsScrimView` en `#020509`;
   pestañas sin «OPCIONES» ni hora, a 42 dp, la actual amarilla SemiBold con ancho fijo; foco de
   fila = título amarillo en negrita, sin línea ni escala. Encabezado a 93 dp, título 28 sp a
   123 dp, rótulos a 165 dp; columna de 430 dp y señal a x = 489 dp. Interruptores con el estado
-  como texto, sin bolita.
+  como texto, sin bolita. Segunda columna de Proveedores y Sistema, también a 489 dp.
 
 ## Rediseño aprobado (21 dic 2026)
 

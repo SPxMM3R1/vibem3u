@@ -135,8 +135,10 @@ public final class SettingsActivity extends Activity {
     /** Interruptores de las listas (0.6.13); null en el estilo clásico. */
     @Nullable private Switch playlistOneSwitch;
     @Nullable private Switch playlistTwoSwitch;
-    @Nullable private TextView playlistOneLabel;
-    @Nullable private TextView playlistTwoLabel;
+    @Nullable private TextView playlistOneStatus;
+    @Nullable private TextView playlistTwoStatus;
+    /** Al cargar o revertir un interruptor de lista no se guarda de nuevo (solo actualiza). */
+    private boolean suppressPlaylistAutoSave;
     private EditText highflyManifestUrlInput;
     private TextView errorText;
     private Switch invertChannelKeys;
@@ -146,15 +148,13 @@ public final class SettingsActivity extends Activity {
     private View openSourceSelectorButton;
     private boolean openSourceSelectorOnSave;
     private boolean adjustLogoSizeOnSave;
-    private Button updateButton;
+    private View updateButton;
     private TextView updateStatus;
     private TextView reminderStatus;
     private AppUpdater appUpdater;
     private boolean hasExistingUrl;
     private TextView[] tabs;
     private View[] tabPages;
-    private Button saveButton;
-    private Button cancelButton;
     private FrameLayout settingsRoot;
     private LinearLayout settingsPanel;
     private ScrollView settingsContent;
@@ -281,17 +281,15 @@ public final class SettingsActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
-                    () -> {
-                        if (hasExistingUrl) save();
-                    });
+                    () -> handleSettingsBack());
         }
 
         urlInput = findViewById(R.id.playlist_url);
         urlInput2 = findViewById(R.id.playlist_url_2);
         playlistOneSwitch = findViewById(R.id.playlist_enabled_1);
         playlistTwoSwitch = findViewById(R.id.playlist_enabled_2);
-        playlistOneLabel = findViewById(R.id.playlist_1_label);
-        playlistTwoLabel = findViewById(R.id.playlist_2_label);
+        playlistOneStatus = findViewById(R.id.playlist_1_status);
+        playlistTwoStatus = findViewById(R.id.playlist_2_status);
         highflyManifestUrlInput = findViewById(R.id.highfly_manifest_url);
         errorText = findViewById(R.id.url_error);
         invertChannelKeys = findViewById(R.id.invert_channel_keys);
@@ -299,15 +297,13 @@ public final class SettingsActivity extends Activity {
         autoReconnect = findViewById(R.id.auto_reconnect);
         autoBackup = findViewById(R.id.auto_backup);
         openSourceSelectorButton = findViewById(R.id.open_source_selector);
-        updateButton = findViewById(R.id.check_updates_button);
+        updateButton = findViewById(R.id.check_updates_row);
         updateStatus = findViewById(R.id.update_status);
         reminderStatus = findViewById(R.id.reminder_status);
         findViewById(R.id.reminder_permission_button).setOnClickListener(v -> openOverlayPermission());
         findViewById(R.id.reminder_test_button).setOnClickListener(v -> scheduleReminderTest());
         refreshReminderStatus();
         refreshReminderList();
-        cancelButton = findViewById(R.id.cancel_button);
-        saveButton = findViewById(R.id.save_button);
         settingsContent = findViewById(R.id.settings_content);
         currentChannelName = findViewById(R.id.settings_current_channel_name);
         qualityOptionsContainer = findViewById(R.id.settings_quality_options);
@@ -345,12 +341,16 @@ public final class SettingsActivity extends Activity {
         urlInput2.setText(existingUrl2 == null ? "" : existingUrl2);
         // Cursor al final: con ▶ el foco pasa al interruptor sin recorrer la dirección.
         urlInput2.setSelection(urlInput2.length());
-        for (Switch listSwitch : new Switch[] {playlistOneSwitch, playlistTwoSwitch}) {
-            if (listSwitch == null) continue;
-            listSwitch.setOnCheckedChangeListener((button, checked) -> updatePlaylistStates());
+        // Sin «Guardar»: cada lista se guarda al instante al encenderla o apagarla.
+        if (playlistOneSwitch != null) {
+            playlistOneSwitch.setOnCheckedChangeListener(
+                    (button, checked) -> onPlaylistToggled(playlistOneSwitch));
+        }
+        if (playlistTwoSwitch != null) {
+            playlistTwoSwitch.setOnCheckedChangeListener(
+                    (button, checked) -> onPlaylistToggled(playlistTwoSwitch));
         }
         loadPlaylistSwitches(prefs);
-        alignPlaylistRowsWithLastTab();
         String initialHighflyManifest = prefs.getString(
                 KEY_HIGHFLY_MANIFEST_URL,
                 DEFAULT_HIGHFLY_MANIFEST_URL
@@ -373,7 +373,7 @@ public final class SettingsActivity extends Activity {
                 getString(R.string.settings_auto_reconnect_description), 9f / 13f, dp(15)));
         autoBackup.setText(twoLine(getString(R.string.settings_auto_backup),
                 getString(R.string.settings_auto_backup_description), 9f / 13f, dp(15)));
-        // Los interruptores se guardan al instante; las listas, con Guardar. El estado va
+        // Los interruptores se guardan al instante, también los de las listas. El estado va
         // como texto a la derecha («Activado» en cian), sin tocar la bolita dibujada.
         TextView normalizeStatus = findViewById(R.id.normalize_volume_status);
         TextView reconnectStatus = findViewById(R.id.auto_reconnect_status);
@@ -410,9 +410,6 @@ public final class SettingsActivity extends Activity {
         bindLogoSizeRow(getIntent());
         initializeResolverOptions(getIntent());
 
-        // Cancelar deshace lo escrito en las listas; no cierra Opciones.
-        cancelButton.setOnClickListener(v -> revertPlaylistFields());
-        saveButton.setOnClickListener(v -> save());
         if (BuildConfig.ENABLE_APP_UPDATES) {
             updateButton.setOnClickListener(v -> checkForUpdates());
         } else {
@@ -448,6 +445,8 @@ public final class SettingsActivity extends Activity {
     }
 
     private void loadPlaylistSwitches(SharedPreferences prefs) {
+        boolean previous = suppressPlaylistAutoSave;
+        suppressPlaylistAutoSave = true;
         if (playlistOneSwitch != null) {
             String url1 = prefs.getString(KEY_PLAYLIST_URL, "");
             playlistOneSwitch.setChecked(prefs.contains(KEY_PLAYLIST_ENABLED)
@@ -457,60 +456,114 @@ public final class SettingsActivity extends Activity {
         if (playlistTwoSwitch != null) {
             playlistTwoSwitch.setChecked(prefs.getBoolean(KEY_PLAYLIST_ENABLED_2, false));
         }
+        suppressPlaylistAutoSave = previous;
         updatePlaylistStates();
     }
 
     /**
-     * Listas (0.6.13): cada interruptor dice «Encendida»/«Apagada», el título suma el estado y,
-     * apagada, la dirección queda tenue (se conserva para volver a encenderla).
+     * Guardado automático de las listas (rediseño): al encender o apagar una se guarda al
+     * instante, sin cerrar Opciones. Si el cambio no se puede guardar (las dos apagadas y
+     * sin canales de proveedores, o una encendida con dirección vacía o inválida), el
+     * interruptor vuelve a donde estaba y se muestra el error de siempre.
+     */
+    private void onPlaylistToggled(@Nullable Switch toggled) {
+        updatePlaylistStates();
+        if (suppressPlaylistAutoSave || toggled == null || urlInput == null || urlInput2 == null) {
+            return;
+        }
+        String value = urlInput.getText().toString().trim();
+        String value2 = urlInput2.getText().toString().trim();
+        boolean hasPublishedProviderChannels = getIntent().getBooleanExtra(
+                EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS, false);
+        PlaylistSaveRules.Error error = playlistSaveError(value, value2,
+                hasPublishedProviderChannels);
+        if (error != PlaylistSaveRules.Error.NONE) {
+            errorText.setText(playlistErrorText(error));
+            errorText.setVisibility(View.VISIBLE);
+            suppressPlaylistAutoSave = true;
+            toggled.setChecked(!toggled.isChecked());
+            suppressPlaylistAutoSave = false;
+            updatePlaylistStates();
+            return;
+        }
+        errorText.setVisibility(View.GONE);
+        boolean enabled1 = PlaylistSaveRules.isEnabled(playlistOneEnabled(), value);
+        boolean enabled2 = PlaylistSaveRules.isEnabled(playlistTwoEnabled(value2), value2);
+        getSharedPreferences(PREFS, MODE_PRIVATE)
+                .edit()
+                .putString(KEY_PLAYLIST_URL, value)
+                .putString(KEY_PLAYLIST_URL_2, value2)
+                .putBoolean(KEY_PLAYLIST_ENABLED, enabled1)
+                .putBoolean(KEY_PLAYLIST_ENABLED_2, enabled2)
+                .apply();
+        hasExistingUrl = true;
+    }
+
+    /** Las reglas de «se puede guardar» de las listas, con los campos tal como están ahora. */
+    private PlaylistSaveRules.Error playlistSaveError(String value, String value2,
+            boolean hasPublishedProviderChannels) {
+        return PlaylistSaveRules.validate(
+                playlistOneEnabled(), value, isValidPlaylistUrl(value),
+                playlistTwoEnabled(value2), value2, isValidPlaylistUrl(value2),
+                hasPublishedProviderChannels);
+    }
+
+    private int playlistErrorText(PlaylistSaveRules.Error error) {
+        return error == PlaylistSaveRules.Error.SOURCE_REQUIRED
+                ? R.string.playlist_source_required
+                : R.string.url_required;
+    }
+
+    /**
+     * Atrás aplica los cambios y vuelve al canal. La primera vez, sin lista guardada, se
+     * puede salir después de escribir una dirección válida (ya no hay botón «Guardar»).
+     */
+    private void handleSettingsBack() {
+        if (urlInput == null || urlInput2 == null) return;
+        if (hasExistingUrl) {
+            save();
+            return;
+        }
+        String value = urlInput.getText().toString().trim();
+        String value2 = urlInput2.getText().toString().trim();
+        boolean hasPublishedProviderChannels = getIntent().getBooleanExtra(
+                EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS, false);
+        if (playlistSaveError(value, value2, hasPublishedProviderChannels)
+                == PlaylistSaveRules.Error.NONE) {
+            hasExistingUrl = true;
+            save();
+        }
+    }
+
+    /**
+     * Listas (rediseño): el título y el detalle van en el mismo Switch («Encendida» en cian
+     * o «Apagada» al 62 % a la derecha, en la línea base del título); la dirección se ve
+     * igual encendida o apagada.
      */
     private void updatePlaylistStates() {
-        updatePlaylistState(playlistOneSwitch, playlistOneLabel, urlInput,
+        updatePlaylistState(playlistOneSwitch, playlistOneStatus,
                 R.string.settings_primary_list_title, R.string.settings_primary_list_on);
-        updatePlaylistState(playlistTwoSwitch, playlistTwoLabel, urlInput2,
+        updatePlaylistState(playlistTwoSwitch, playlistTwoStatus,
                 R.string.settings_secondary_list_title, R.string.settings_secondary_list_on);
     }
 
-    private void updatePlaylistState(@Nullable Switch listSwitch, @Nullable TextView label,
-                                     EditText input, int title, int onDetail) {
+    private void updatePlaylistState(@Nullable Switch listSwitch, @Nullable TextView status,
+                                     int title, int onDetail) {
         if (listSwitch == null) return;
         boolean on = listSwitch.isChecked();
-        listSwitch.setText(on ? R.string.settings_list_switch_on : R.string.settings_list_switch_off);
+        listSwitch.setText(twoLine(getString(title),
+                getString(on ? onDetail : R.string.settings_list_off), 9f / 13f, dp(15)));
         // El texto nuevo pierde la negrita del foco: se vuelve a marcar.
         if (listSwitch.hasFocus()) styleMinimalFocus(listSwitch, true);
-        if (label != null) {
-            label.setText(twoLine(getString(title),
-                    getString(on ? onDetail : R.string.settings_list_off)));
+        if (status != null) {
+            status.setText(on ? R.string.settings_list_switch_on : R.string.settings_list_switch_off);
+            status.setTextColor(on ? 0xFF00B8D9 : 0x9EFFFFFF);
         }
-        input.setAlpha(on ? 1f : 0.4f);
-    }
-
-    /** Ancho de la columna en la pestaña Canales (0 = el normal de 430 dp). */
-    private int listsColumnWidth;
-
-    /**
-     * En la pestaña Canales la columna llega hasta donde termina la última pestaña («Sistema»):
-     * así las direcciones caben completas y los interruptores quedan alineados con ella (pedido
-     * del usuario, 0.6.13). Las demás pestañas conservan los 430 dp.
-     */
-    private void alignPlaylistRowsWithLastTab() {
-        if (settingsContent == null || tabs.length == 0) return;
-        TextView lastTab = tabs[tabs.length - 1];
-        settingsContent.post(() -> {
-            int[] tab = new int[2];
-            int[] column = new int[2];
-            lastTab.getLocationOnScreen(tab);
-            settingsContent.getLocationOnScreen(column);
-            int width = tab[0] + lastTab.getWidth() - lastTab.getPaddingEnd() - column[0];
-            listsColumnWidth = width > settingsContent.getWidth() ? width : 0;
-            applyContentWidth();
-        });
     }
 
     private void applyContentWidth() {
-        if (settingsContent == null || tabPages == null) return;
-        boolean lists = tabPages[selectedTabIndex].getId() == R.id.tab_page_source;
-        int width = lists && listsColumnWidth > 0 ? listsColumnWidth : dp(430);
+        if (settingsContent == null) return;
+        int width = dp(430);
         ViewGroup.LayoutParams params = settingsContent.getLayoutParams();
         if (params.width == width) return;
         params.width = width;
@@ -585,19 +638,6 @@ public final class SettingsActivity extends Activity {
         boolean inverted = invertChannelKeys.isChecked();
         findViewById(R.id.channel_keys_standard).setSelected(!inverted);
         findViewById(R.id.channel_keys_inverted).setSelected(inverted);
-    }
-
-    private void revertPlaylistFields() {
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        urlInput.setText(prefs.getString(KEY_PLAYLIST_URL, ""));
-        urlInput2.setText(prefs.getString(KEY_PLAYLIST_URL_2, ""));
-        loadPlaylistSwitches(prefs);
-        String manifest = prefs.getString(KEY_HIGHFLY_MANIFEST_URL, DEFAULT_HIGHFLY_MANIFEST_URL);
-        if (AppStrings.isBlank(manifest) || LEGACY_HIGHFLY_MANIFEST_URL.equals(manifest)) {
-            manifest = DEFAULT_HIGHFLY_MANIFEST_URL;
-        }
-        highflyManifestUrlInput.setText(manifest);
-        errorText.setVisibility(View.GONE);
     }
 
     /**
@@ -942,12 +982,29 @@ public final class SettingsActivity extends Activity {
         });
     }
 
+    /**
+     * Opción elegible de Sistema (rediseño): ancho fijo medido en negrita, para que el foco no
+     * mueva a la vecina, que queda a 15 dp del texto en Regular, como en el mockup.
+     */
+    private void fixOptionWidth(Button button) {
+        float regular = AppFonts.width(button, AppFonts.regular(this));
+        int width = (int) Math.ceil(AppFonts.width(button, AppFonts.bold(this)));
+        ViewGroup.MarginLayoutParams params =
+                (ViewGroup.MarginLayoutParams) button.getLayoutParams();
+        params.width = width;
+        params.setMarginEnd(Math.round(regular
+                + 15f * getResources().getDisplayMetrics().density) - width);
+        button.setLayoutParams(params);
+    }
+
     /** Sistema › Audio MP2 por software (0.6.29, mockup aprobado). */
     private void bindSoftwareMp2() {
         Button on = findViewById(R.id.software_mp2_on);
         Button off = findViewById(R.id.software_mp2_off);
         TextView status = findViewById(R.id.software_mp2_status);
         if (on == null || off == null) return;
+        fixOptionWidth(on);
+        fixOptionWidth(off);
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_SOFTWARE_MP2, true);
@@ -976,6 +1033,8 @@ public final class SettingsActivity extends Activity {
         Button off = findViewById(R.id.video_tunneling_off);
         TextView status = findViewById(R.id.video_tunneling_status);
         if (on == null || off == null) return;
+        fixOptionWidth(on);
+        fixOptionWidth(off);
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         Runnable render = () -> {
             boolean enabled = prefs.getBoolean(KEY_VIDEO_TUNNELING, false);
@@ -1262,6 +1321,12 @@ public final class SettingsActivity extends Activity {
                     providersSide.setVisibility(tabPages[index].getId() == R.id.tab_page_providers
                             ? View.VISIBLE : View.GONE);
                 }
+                // Columna de Sistema (rediseño): estado del servicio, solo informativa.
+                View systemSide = findViewById(R.id.system_side_column);
+                if (systemSide != null) {
+                    systemSide.setVisibility(tabPages[index].getId() == R.id.tab_page_updates
+                            ? View.VISIBLE : View.GONE);
+                }
             }
             View first = firstFocusForTab(index);
             if (first != null) tabs[index].setNextFocusDownId(first.getId());
@@ -1389,7 +1454,14 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Un botón por recordatorio; OK lo elimina y el foco pasa al siguiente. */
+    /**
+     * Un botón por recordatorio (rediseño): el programa como título y «cuándo · canal» como
+     * detalle, sin anillo ni relleno; OK lo elimina y el foco pasa al siguiente. Ritmo de
+     * opciones_tabs.py: rótulo → primer título 22 dp (8 dp de margen) y fin de bloque →
+     * título siguiente 28 dp (14 dp). Sin recordatorios, la ayuda va 15 dp bajo el título
+     * vacío (3,5 dp); con recordatorios queda como nota tras la lista, a 15 dp del último
+     * detalle (4,5 dp).
+     */
     private void refreshReminderList() {
         android.widget.LinearLayout list = findViewById(R.id.reminders_list);
         View empty = findViewById(R.id.reminders_empty);
@@ -1400,37 +1472,32 @@ public final class SettingsActivity extends Activity {
         list.removeAllViews();
         java.util.List<ProgramReminder> reminders = ReminderAlerts.list(this);
         empty.setVisibility(reminders.isEmpty() ? View.VISIBLE : View.GONE);
-        float density = getResources().getDisplayMetrics().density;
-        for (ProgramReminder reminder : reminders) {
+        View hint = findViewById(R.id.reminders_hint);
+        if (hint != null && hint.getLayoutParams() instanceof android.view.ViewGroup.MarginLayoutParams) {
+            float density = getResources().getDisplayMetrics().density;
+            ((android.view.ViewGroup.MarginLayoutParams) hint.getLayoutParams()).topMargin =
+                    Math.round((reminders.isEmpty() ? 3.5f : 4.5f) * density);
+        }
+        for (int index = 0; index < reminders.size(); index++) {
+            ProgramReminder reminder = reminders.get(index);
             Button item = new Button(this);
             AppFonts.exact(item);
             item.setTag("rowTitle");
-            // Fila del estilo de la Guía, con la campana cyan del recordatorio.
-            item.setBackgroundResource(R.drawable.focus_button);
+            item.setBackgroundResource(android.R.color.transparent);
+            item.setStateListAnimator(null);
             item.setTextColor(getColorStateList(R.color.settings_row_title));
-            int side = Math.round((0) * density);
-            item.setPadding(side, Math.round(6 * density), Math.round(28 * density),
-                    Math.round(6 * density));
-            // Recordatorio: anillo cian sin relleno (DISENO.md).
-            android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-            ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            ring.setStroke(Math.max(1, Math.round(1.5f * density)), 0xFF00B8D9);
-            int size = Math.round(6 * density);
-            ring.setBounds(0, 0, size, size);
-            item.setCompoundDrawablesRelative(ring, null, null, null);
-            item.setCompoundDrawablePadding(Math.round(9 * density));
-            item.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
-                    getResources().getDimension(R.dimen.settings_action_text_size));
+            item.setPadding(0, 0, 0, 0);
             item.setAllCaps(false);
-            item.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+            item.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
             item.setMaxLines(3);
             item.setEllipsize(android.text.TextUtils.TruncateAt.END);
             item.setIncludeFontPadding(false);
-            item.setMinHeight(Math.round(40 * density));
-            item.setMinimumHeight(Math.round(40 * density));
-            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+            item.setMinHeight(0);
+            item.setMinimumHeight(0);
+            item.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
             item.setText(twoLine(reminder.title,
-                    ReminderAlerts.when(reminder.startMillis) + " · " + reminder.channelName));
+                    ReminderAlerts.when(reminder.startMillis) + " · " + reminder.channelName,
+                    9f / 13f, dp(15)));
             item.setOnClickListener(view -> {
                 ReminderAlerts.remove(this, reminder.id());
                 refreshReminderList();
@@ -1438,8 +1505,8 @@ public final class SettingsActivity extends Activity {
             android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-            params.topMargin = Math.round((0) * density);
-            params.bottomMargin = Math.round((4) * density);
+            params.topMargin = dp(index == 0 ? 8 : 14);
+            params.bottomMargin = 0;
             list.addView(item, params);
         }
         if (focusedIndex >= 0) {
@@ -1481,9 +1548,9 @@ public final class SettingsActivity extends Activity {
 
     private View firstFocusForTab(int tabIndex) {
         if (tabIndex == providersTab) {
-            LinearLayout groups = resolverGroupsContainer;
-            return groups != null && groups.getChildCount() > 0
-                    ? groups.getChildAt(0) : findViewById(R.id.premium_account_row);
+            return !resolverGroupSwitches.isEmpty()
+                    ? resolverGroupSwitches.values().iterator().next()
+                    : findViewById(R.id.premium_account_row);
         }
         if (tabIndex == updatesTab) {
             // Moderno: Vinculaciones va arriba; antes ▲ desde «Buscar actualizaciones»
@@ -1503,7 +1570,9 @@ public final class SettingsActivity extends Activity {
                         : findViewById(R.id.reminder_permission_button);
             }
             case TAB_SOURCE:
-                return urlInput;
+                // Rediseño: ▼ desde la pestaña llega al interruptor de la lista principal;
+                // ▼/▲ siguen interruptor → dirección → lista siguiente.
+                return playlistOneSwitch != null ? playlistOneSwitch : urlInput;
             default:
                 return playbackFirstFocus == null ? tabs[TAB_PLAYBACK] : playbackFirstFocus;
         }
@@ -1539,56 +1608,77 @@ public final class SettingsActivity extends Activity {
         resolverGroupsContainer.removeAllViews();
         resolverGroupSwitches.clear();
 
-        // Una fila por proveedor (0.5.90, mockup aprobado): nombre y, debajo, sus canales.
-        // 38 dp + 4 dp (0.6.09): el usuario prefirió el espacio original entre interruptores.
+        // Una fila por proveedor (rediseño): nombre a 13 sp y, debajo, «N canales» a 9 sp
+        // (título → detalle 15 dp), con el estado a la derecha en la línea base del título.
+        // Entre bloques, fin de bloque → título siguiente 28 dp (14 dp de margen).
+        int index = 0;
         for (ResolverDefinition definition : resolverCatalog.getProviders()) {
-            Switch groupSwitch = createResolverGroupSwitch(definition);
-            LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(38));
-            row.bottomMargin = dp(4);
-            resolverGroupsContainer.addView(groupSwitch, row);
-            resolverGroupSwitches.put(definition.getId(), groupSwitch);
+            View row = createResolverGroupRow(definition);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.topMargin = index == 0 ? 0 : dp(14);
+            resolverGroupsContainer.addView(row, params);
+            index++;
         }
     }
 
-    private Switch createResolverGroupSwitch(ResolverDefinition definition) {
+    /**
+     * Fila de un proveedor, con el patrón de Video y audio: el Switch dibuja el título y el
+     * detalle en dos líneas (sin bolita ni riel) y el estado va como texto a la derecha
+     * («Activado» en cian o «Desactivado» al 62 %), en la misma línea base del título.
+     * Registra el interruptor en {@link #resolverGroupSwitches}.
+     */
+    private View createResolverGroupRow(ResolverDefinition definition) {
         Switch groupSwitch = new Switch(this);
         AppFonts.exact(groupSwitch);
         groupSwitch.setId(View.generateViewId());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                getResources().getDimensionPixelSize(R.dimen.settings_control_height)
-        );
-        params.topMargin = dp(7);
-        groupSwitch.setLayoutParams(params);
-        groupSwitch.setBackgroundResource(R.drawable.settings_section_card);
+        groupSwitch.setBackgroundResource(android.R.color.transparent);
         groupSwitch.setFocusable(true);
-        groupSwitch.setGravity(Gravity.CENTER_VERTICAL);
+        groupSwitch.setGravity(Gravity.TOP | Gravity.START);
         groupSwitch.setPadding(0, 0, 0, 0);
         groupSwitch.setShowText(false);
+        groupSwitch.setSwitchMinWidth(0);
+        groupSwitch.setSwitchPadding(0);
+        groupSwitch.setIncludeFontPadding(false);
+        groupSwitch.setMinHeight(0);
+        groupSwitch.setMinimumHeight(0);
         Integer storedCount = resolverGroupCounts.get(definition.getId());
         int channelCount = storedCount == null ? 0 : storedCount;
-        // Nombre a 11.5 sp y, debajo, «N canales» a 8.5 sp en gris (oscuro con foco).
-        String name = providerDisplayName(definition);
-        String count = getResources().getQuantityString(
-                R.plurals.resolver_group_count, channelCount, channelCount);
-        android.text.SpannableString text = new android.text.SpannableString(name + "\n" + count);
-        int start = name.length() + 1;
-        text.setSpan(new android.text.style.RelativeSizeSpan(8.5f / 11.5f), start, text.length(), 0);
-        text.setSpan(new android.text.style.ForegroundColorSpan(0), start, text.length(), 0);
-        groupSwitch.setText(text);
+        groupSwitch.setText(twoLine(providerDisplayName(definition),
+                getResources().getQuantityString(
+                        R.plurals.resolver_group_count, channelCount, channelCount),
+                9f / 13f, dp(15)));
         groupSwitch.setTextColor(getColorStateList(R.color.settings_row_title));
-        groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        groupSwitch.setLineSpacing(dp(2), 1f);
-        groupSwitch.setThumbResource(R.drawable.settings_switch_thumb);
-        groupSwitch.setTrackResource(R.drawable.settings_switch_track);
-        groupSwitch.setSwitchMinWidth(dp(26));
+        groupSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        groupSwitch.setThumbResource(R.drawable.settings_switch_hidden);
+        groupSwitch.setTrackResource(R.drawable.settings_switch_hidden);
         groupSwitch.setThumbTintList(null);
         groupSwitch.setTrackTintList(null);
-        groupSwitch.setOnFocusChangeListener((view, focused) -> tintProviderCount(groupSwitch, focused));
-        tintProviderCount(groupSwitch, false);
+
+        TextView status = new TextView(this);
+        AppFonts.exact(status);
+        status.setIncludeFontPadding(false);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        status.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.TOP);
+        row.addView(groupSwitch, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams statusParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        statusParams.setMarginStart(dp(12));
+        row.addView(status, statusParams);
+
         groupSwitch.setChecked(resolverPreferences.isEnabled(definition));
-        return groupSwitch;
+        updateSwitchStatus(status, groupSwitch.isChecked());
+        groupSwitch.setOnCheckedChangeListener((button, checked) ->
+                updateSwitchStatus(status, checked));
+        resolverGroupSwitches.put(definition.getId(), groupSwitch);
+        return row;
     }
 
 
@@ -1605,7 +1695,8 @@ public final class SettingsActivity extends Activity {
                 getString(R.string.adult_channels_section),
                 getString(unlocked ? R.string.adult_channels_unlocked_detail
                         : R.string.adult_channels_locked_detail),
-                getString(unlocked ? R.string.adult_channels_lock : R.string.adult_channels_unlock));
+                getString(unlocked ? R.string.adult_channels_lock : R.string.adult_channels_unlock)
+                        + " ›");
         Runnable refresh = () -> {
             renderAdultChannels();
             View first = container.getChildAt(0);
@@ -1621,6 +1712,9 @@ public final class SettingsActivity extends Activity {
                 SceneDialog.hideHostWhileShown(AdultChannelScenes.showUnlock(this, refresh), settingsRoot);
             }
         });
+        // ▼ desde la dirección de la lista secundaria llega a esta fila; ▲ vuelve.
+        row.setNextFocusUpId(R.id.playlist_url_2);
+        if (urlInput2 != null) urlInput2.setNextFocusDownId(row.getId());
         container.addView(row);
     }
 
@@ -1636,11 +1730,12 @@ public final class SettingsActivity extends Activity {
         }
         View firstProvider = null;
         for (int index = 0; index < resolverGroupsContainer.getChildCount(); index++) {
-            View child = resolverGroupsContainer.getChildAt(index);
-            if (!child.isFocusable()) continue;
-            if (child.getId() == View.NO_ID) child.setId(View.generateViewId());
-            if (firstProvider == null) firstProvider = child;
-            if (target != null) child.setNextFocusRightId(target.getId());
+            // Cada hijo es la fila del proveedor; el foco va en su interruptor.
+            Switch provider = findSwitch(resolverGroupsContainer.getChildAt(index));
+            if (provider == null) continue;
+            if (provider.getId() == View.NO_ID) provider.setId(View.generateViewId());
+            if (firstProvider == null) firstProvider = provider;
+            if (target != null) provider.setNextFocusRightId(target.getId());
         }
         if (firstProvider == null) return;
         int[] rightColumn = {R.id.premium_account_row, R.id.premium_region_row,
@@ -1649,6 +1744,18 @@ public final class SettingsActivity extends Activity {
             View view = findViewById(id);
             if (view != null) view.setNextFocusLeftId(firstProvider.getId());
         }
+    }
+
+    private static Switch findSwitch(View view) {
+        if (view instanceof Switch) return (Switch) view;
+        if (view instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                Switch found = findSwitch(group.getChildAt(index));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private boolean hiddenChannelsExpanded;
@@ -1700,54 +1807,55 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Fila de Opciones con título, detalle y valor a la derecha (estilo moderno 0.5.90). */
+    /**
+     * Fila de Opciones: título con la acción en su línea base y, debajo, el detalle a 15 dp,
+     * que ocupa la columna menos 20 dp. Entre filas, 28 dp de línea base a línea base.
+     */
     private View settingsActionRow(String titleText, String detailText, String valueText) {
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundResource(R.drawable.settings_section_card);
+        row.setOrientation(LinearLayout.VERTICAL);
         row.setFocusable(true);
         row.setClickable(true);
         row.setId(View.generateViewId());
-        row.setPadding(0, dp(6), 0, dp(6));
-        LinearLayout texts = new LinearLayout(this);
-        texts.setOrientation(LinearLayout.VERTICAL);
-        texts.setDuplicateParentStateEnabled(true);
-        TextView title = new TextView(this);
-        AppFonts.exact(title);
-        title.setText(titleText);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
-        title.setTextColor(getColorStateList(R.color.settings_row_title));
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        heading.setGravity(Gravity.TOP);
+        heading.setDuplicateParentStateEnabled(true);
+        TextView title = rowText(titleText, 13f, getColorStateList(R.color.settings_row_title));
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setIncludeFontPadding(false);
-        title.setDuplicateParentStateEnabled(true);
-        texts.addView(title);
-        TextView detail = new TextView(this);
-        AppFonts.exact(detail);
-        detail.setText(detailText);
-        detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
-        detail.setTextColor(getColorStateList(R.color.settings_row_detail));
-        detail.setIncludeFontPadding(false);
-        detail.setDuplicateParentStateEnabled(true);
-        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+        heading.addView(title, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams valueParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        detailParams.topMargin = dp(3);
-        texts.addView(detail, detailParams);
-        row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView value = new TextView(this);
-        AppFonts.exact(value);
-        value.setText(valueText);
-        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
-        value.setTextColor(getColorStateList(R.color.settings_row_title));
-        value.setIncludeFontPadding(false);
-        value.setDuplicateParentStateEnabled(true);
-        row.addView(value);
+        valueParams.setMarginStart(dp(12));
+        heading.addView(rowText(valueText, 11f,
+                android.content.res.ColorStateList.valueOf(0x9EFFFFFF)), valueParams);
+        row.addView(heading);
+        TextView detail = rowText(detailText, 9f, getColorStateList(R.color.settings_row_detail));
+        float density = getResources().getDisplayMetrics().density;
+        detail.setLineSpacing(2.5f * density, 1f);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        detailParams.topMargin = Math.round(3.5f * density);
+        detailParams.setMarginEnd(dp(20));
+        row.addView(detail, detailParams);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = dp(4);
+        params.bottomMargin = dp(14);
         row.setLayoutParams(params);
         return row;
+    }
+
+    private TextView rowText(String text, float sizeSp, android.content.res.ColorStateList color) {
+        TextView view = new TextView(this);
+        AppFonts.exact(view);
+        view.setText(text);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
+        view.setTextColor(color);
+        view.setIncludeFontPadding(false);
+        view.setDuplicateParentStateEnabled(true);
+        return view;
     }
 
     /** Nombre corto del proveedor: el catálogo trae «Meganoticias dinamico» o «TvVoo externo». */
@@ -1833,9 +1941,7 @@ public final class SettingsActivity extends Activity {
         boolean yellow;
         if (view instanceof Switch) {
             target = (TextView) view;
-            // Interruptores de las listas (0.6.13, pedido del usuario): solo negrita; su
-            // bolita también se aclara con el foco. Se resuelve en su paso del rediseño.
-            yellow = view != playlistOneSwitch && view != playlistTwoSwitch;
+            yellow = true;
         } else if (view instanceof TextView) {
             target = (TextView) view;
             yellow = "rowTitle".equals(view.getTag());
@@ -1876,24 +1982,6 @@ public final class SettingsActivity extends Activity {
             }
         }
         return null;
-    }
-
-    private void tintProviderCount(Switch groupSwitch, boolean focused) {
-        CharSequence current = groupSwitch.getText();
-        if (!(current instanceof android.text.Spanned)) return;
-        android.text.SpannableString text = new android.text.SpannableString(current);
-        for (android.text.style.ForegroundColorSpan span
-                : text.getSpans(0, text.length(), android.text.style.ForegroundColorSpan.class)) {
-            if (span instanceof FocusYellow) continue;
-            int start = text.getSpanStart(span);
-            int end = text.getSpanEnd(span);
-            text.removeSpan(span);
-            text.setSpan(new android.text.style.ForegroundColorSpan(
-                    getColorStateList(R.color.settings_row_detail).getColorForState(
-                            focused ? new int[]{android.R.attr.state_focused} : new int[0], 0)),
-                    start, end, 0);
-        }
-        groupSwitch.setText(text);
     }
 
     private void moveTabFromRemote(int delta) {
@@ -1968,11 +2056,6 @@ public final class SettingsActivity extends Activity {
                 && (isDescendantOf(target, providersSide) || isDescendantOf(focusedView, providersSide));
     }
 
-    private boolean isFooterButtonFocused() {
-        View focusedView = getCurrentFocus();
-        return focusedView == saveButton || focusedView == cancelButton;
-    }
-
     /** Búsqueda en curso: el botón no se deshabilita para no perder el foco (0.5.98). */
     private boolean checkingUpdates;
 
@@ -2031,27 +2114,31 @@ public final class SettingsActivity extends Activity {
         String highflyManifest = highflyManifestUrlInput.getText().toString().trim();
         // Cada lista M3U se usa con dirección e interruptor encendido (0.6.13); apagada conserva
         // la dirección. El editor web decide qué canales se publican.
-        boolean enabled1 = !AppStrings.isBlank(value) && playlistOneEnabled();
-        boolean enabled2 = !AppStrings.isBlank(value2) && playlistTwoEnabled(value2);
+        boolean enabled1 = PlaylistSaveRules.isEnabled(playlistOneEnabled(), value);
+        boolean enabled2 = PlaylistSaveRules.isEnabled(playlistTwoEnabled(value2), value2);
         boolean hasPublishedProviderChannels = getIntent().getBooleanExtra(
                 EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS,
                 false
         );
-        if (!enabled1 && !enabled2 && !hasPublishedProviderChannels) {
+        // Al salir, una lista encendida pero sin dirección cuenta como apagada (como siempre).
+        PlaylistSaveRules.Error playlistError = PlaylistSaveRules.validate(
+                enabled1, value, isValidPlaylistUrl(value),
+                enabled2, value2, isValidPlaylistUrl(value2), hasPublishedProviderChannels);
+        if (playlistError == PlaylistSaveRules.Error.SOURCE_REQUIRED) {
             errorText.setText(R.string.playlist_source_required);
             errorText.setVisibility(View.VISIBLE);
             showTab(TAB_SOURCE, false);
             urlInput.requestFocus();
             return;
         }
-        if (enabled1 && !isValidPlaylistUrl(value)) {
+        if (playlistError == PlaylistSaveRules.Error.FIRST_URL_REQUIRED) {
             errorText.setText(R.string.url_required);
             errorText.setVisibility(View.VISIBLE);
             showTab(TAB_SOURCE, false);
             urlInput.requestFocus();
             return;
         }
-        if (enabled2 && !isValidPlaylistUrl(value2)) {
+        if (playlistError == PlaylistSaveRules.Error.SECOND_URL_REQUIRED) {
             errorText.setText(R.string.url_required);
             errorText.setVisibility(View.VISIBLE);
             showTab(TAB_SOURCE, false);
@@ -2152,7 +2239,7 @@ public final class SettingsActivity extends Activity {
     @SuppressWarnings("deprecation")
     @android.annotation.SuppressLint("GestureBackNavigation")
     public void onBackPressed() {
-        if (hasExistingUrl) save();
+        handleSettingsBack();
     }
 
     @Override
@@ -2172,7 +2259,7 @@ public final class SettingsActivity extends Activity {
                     );
                     return true;
                 }
-                if (isTextFieldFocused() || isFooterButtonFocused()
+                if (isTextFieldFocused()
                         || hasHorizontalTargetInCurrentPage(event.getKeyCode())) {
                     return dispatchWithBump(event);
                 }
@@ -2212,8 +2299,7 @@ public final class SettingsActivity extends Activity {
                 getString(githubLinked
                         ? R.string.github_link_row_detail_linked : R.string.github_link_row_detail),
                 getString(githubLinked
-                        ? R.string.github_link_linked : R.string.premium_link_action)),
-                linkRowParams());
+                        ? R.string.github_link_linked : R.string.premium_link_action)));
         View githubRow = container.getChildAt(0);
         githubRow.setOnClickListener(view -> {
             Runnable startLink = () -> SceneDialog.hideHostWhileShown(
@@ -2225,14 +2311,6 @@ public final class SettingsActivity extends Activity {
                 startLink.run();
             }
         });
-    }
-
-    private LinearLayout.LayoutParams linkRowParams() {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        // Igual separación que el resto de filas (0.5.94); antes quedaban pegadas.
-        params.bottomMargin = dp(4);
-        return params;
     }
 
     private void showPremiumPairing() {
@@ -2266,14 +2344,14 @@ public final class SettingsActivity extends Activity {
             HighflyPremiumRegion region = regions[index];
             TextView chip = new TextView(this);
             AppFonts.exact(chip);
-            chip.setLayoutParams(new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            chipParams.setMarginEnd(dp(15));
+            chip.setLayoutParams(chipParams);
             chip.setBackgroundResource(R.drawable.segment_option);
             chip.setTextColor(getColorStateList(R.color.segment_option_text));
-            chip.setGravity(Gravity.CENTER);
             chip.setIncludeFontPadding(false);
-            chip.setPadding(dp(9), 0, dp(9), 0);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10f);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
             chip.setText(labels[index]);
             chip.setTag(region);
             chip.setClickable(true);
