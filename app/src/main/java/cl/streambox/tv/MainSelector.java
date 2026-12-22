@@ -2144,6 +2144,14 @@ abstract class MainSelector extends MainGuide {
 
     /** Bloque que tiene lo que está sonando (TvVoo o Señales), o null si no se sabe. */
     SelectorBlocks.Block playingSelectorBlock() {
+        // Mientras TvVoo responde ninguna versión figura en uso todavía: si suena una, el foco
+        // abre ya en su bloque y no salta de Calidad a TvVoo cuando llegan los datos.
+        if (providerPending && currentPlaybackSource != null
+                && !AppStrings.isBlank(currentPlaybackSource.getVariantId())
+                && !currentPlaybackSource.getVariantId().startsWith("direct-")
+                && selectorItemBlocks.contains(SelectorBlocks.Block.TVVOO)) {
+            return SelectorBlocks.Block.TVVOO;
+        }
         SelectorBlocks.Block[] preference = {
                 SelectorBlocks.Block.TVVOO, SelectorBlocks.Block.SIGNALS,
                 SelectorBlocks.Block.OPTIONS, SelectorBlocks.Block.QUALITY};
