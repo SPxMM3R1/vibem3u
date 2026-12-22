@@ -65,8 +65,9 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   escalonado 55 ms por elemento (Guía: 45 ms por fila).
 - **Salir**: baja 8 dp y se funde en 220 ms.
 - **Foco**: la línea fina viaja desde la opción anterior (420 ms) en vez de saltar; el texto
-  marcado crece 7 % (en las filas de Opciones solo el título). En la Guía el texto con foco viaja
-  con resorte desde el anterior, sin fondo ni borde. En el Pulso la barra marcada se ensancha.
+  marcado crece 7 % (en las filas de Opciones solo el título). En la Guía el texto con foco aparece
+  directo en su lugar: si viajara, pasaría por encima de otros títulos. En el Pulso la barra
+  marcada se ensancha.
 - **Borde**: si ◀ ▶ ▲ ▼ no tiene a dónde ir, lo marcado rebota 5 dp hacia ese lado (320 ms).
 - **Cambio de canal**: velo negro en 140 ms que se abre en 450 ms con el primer cuadro.
 - El video nunca se anima (`SurfaceView`). Solo alfa, traslación y escala (GPU). Con las
