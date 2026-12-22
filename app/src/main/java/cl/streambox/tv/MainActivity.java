@@ -164,6 +164,7 @@ public final class MainActivity extends MainSelector {
         android.view.LayoutInflater.from(this).inflate(
                 R.layout.osd_modern,
                 (ViewGroup) channelOverlay, true);
+        AppFonts.exact(findViewById(android.R.id.content));
         loadingPanel = findViewById(R.id.loading_panel);
         loadingText = findViewById(R.id.loading_text);
         loadingKicker = findViewById(R.id.loading_kicker);
@@ -188,6 +189,7 @@ public final class MainActivity extends MainSelector {
         android.view.ViewStub detailStub = findViewById(R.id.programme_detail_stub);
         detailStub.setLayoutResource(R.layout.programme_detail_overlay);
         programmeDetailOverlay = detailStub.inflate();
+        AppFonts.exact(programmeDetailOverlay);
         FrameLayout.LayoutParams detailParams = (FrameLayout.LayoutParams)
                 programmeDetailOverlay.getLayoutParams();
         detailParams.width = panelWidth;

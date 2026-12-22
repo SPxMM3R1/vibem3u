@@ -87,11 +87,16 @@ public final class EpgGuideView extends View implements GuideSurface {
     /** Hueco entre las letras y el texto de abajo (THE OCHO, PREMIUM). */
     private static final float GUIDE_BELOW_GAP_DP = 1f;
 
-    private final TextPaint heroTitlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint smallPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint descriptionPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint heroTitlePaint = new TextPaint(
+            Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
+    private final TextPaint textPaint = new TextPaint(
+            Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
+    private final TextPaint smallPaint = new TextPaint(
+            Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
+    private final TextPaint labelPaint = new TextPaint(
+            Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
+    private final TextPaint descriptionPaint = new TextPaint(
+            Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shaderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     // Degradados reutilizados (0.6.01): antes se creaban en cada cuadro de onDraw. Se rehacen
@@ -854,8 +859,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         textPaint.setColor(YELLOW);
         canvas.drawText(category, left, baseline, textPaint);
         // En píxeles enteros y con puntas rectas, como el mockup: 15×9 px a 1080p.
-        float chevronX = (float) Math.floor(left + textPaint.measureText(category) + dp(8));
-        float chevronCenterX = chevronX + 0.5f;
+        float chevronX = left + textPaint.measureText(category) + dp(9);
+        float chevronCenterX = (float) Math.floor(chevronX) + 0.5f;
         float chevronCenterY = (float) Math.floor(baseline - dp(4)) + 0.5f;
         fillPaint.setStyle(Paint.Style.STROKE);
         fillPaint.setStrokeWidth(dp(1.75f));
@@ -875,7 +880,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             textPaint.setTextSize(sp(9));
             textPaint.setColor(0x73FFFFFF);
             canvas.drawText(getContext().getString(R.string.guide_filter_hint),
-                    chevronX + dp(12.5f), baseline, textPaint);
+                    Math.round(chevronX + dp(12)), baseline, textPaint);
         }
         textPaint.setTypeface(regular);
     }

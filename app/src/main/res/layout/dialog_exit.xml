@@ -31,7 +31,7 @@
             android:textStyle="bold" />
 
         <!-- Título→mensaje: 24 dp entre líneas base (7 dp con la bajada y la subida contadas);
-             mensaje→acciones: última línea a 52 dp y acciones a 24 dp (15 dp). -->
+             mensaje→acciones: última línea a 52 dp y acciones a 24 dp (15,5 dp). -->
         <TextView
             android:layout_width="450dp"
             android:layout_height="wrap_content"
@@ -45,7 +45,7 @@
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
+            android:layout_marginTop="15.5dp"
             android:orientation="horizontal">
 
             <Button

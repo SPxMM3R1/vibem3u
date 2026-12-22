@@ -21,7 +21,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
 - Rediseño aprobado, por partes: listos el OSD, el detalle del programa, la Guía, el selector y
   las ventanas de salir, papelera y sincronía del audio; Opciones, solo el marco, En
-  reproducción y Video y audio.
+  reproducción y Video y audio. Letras con su ancho real en toda la app (`AppFonts.exact`).
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 

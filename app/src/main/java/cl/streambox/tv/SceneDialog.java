@@ -22,6 +22,7 @@ final class SceneDialog {
     static Dialog create(Activity activity, int layout) {
         Dialog dialog = new Dialog(activity, R.style.Theme_VibeM3U_Scene);
         dialog.setContentView(layout);
+        AppFonts.exact(dialog.findViewById(android.R.id.content));
         dialog.setCanceledOnTouchOutside(false);
         Window window = dialog.getWindow();
         if (window != null) {

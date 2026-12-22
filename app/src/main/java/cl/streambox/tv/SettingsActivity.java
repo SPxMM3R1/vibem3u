@@ -254,6 +254,7 @@ public final class SettingsActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
+        AppFonts.exact(getWindow().getDecorView());
         bindPremiumSection();
         bindSystemLinks();
         bindSoftwareMp2();
@@ -1107,6 +1108,7 @@ public final class SettingsActivity extends Activity {
             setClickable(true);
             setBackgroundResource(R.drawable.segment_option);
             TextView valueView = new TextView(SettingsActivity.this);
+            AppFonts.exact(valueView);
             valueView.setDuplicateParentStateEnabled(true);
             valueView.setIncludeFontPadding(false);
             valueView.setSingleLine(true);
@@ -1115,6 +1117,7 @@ public final class SettingsActivity extends Activity {
             valueView.setTextColor(getColorStateList(R.color.segment_option_text));
             addView(valueView);
             TextView subView = new TextView(SettingsActivity.this);
+            AppFonts.exact(subView);
             subView.setDuplicateParentStateEnabled(true);
             subView.setIncludeFontPadding(false);
             subView.setSingleLine(true);
@@ -1358,6 +1361,7 @@ public final class SettingsActivity extends Activity {
         float density = getResources().getDisplayMetrics().density;
         for (ProgramReminder reminder : reminders) {
             Button item = new Button(this);
+            AppFonts.exact(item);
             item.setTag("rowTitle");
             // Fila del estilo de la Guía, con la campana cyan del recordatorio.
             item.setBackgroundResource(R.drawable.focus_button);
@@ -1507,6 +1511,7 @@ public final class SettingsActivity extends Activity {
 
     private Switch createResolverGroupSwitch(ResolverDefinition definition) {
         Switch groupSwitch = new Switch(this);
+        AppFonts.exact(groupSwitch);
         groupSwitch.setId(View.generateViewId());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -1667,6 +1672,7 @@ public final class SettingsActivity extends Activity {
         texts.setOrientation(LinearLayout.VERTICAL);
         texts.setDuplicateParentStateEnabled(true);
         TextView title = new TextView(this);
+        AppFonts.exact(title);
         title.setText(titleText);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         title.setTextColor(getColorStateList(R.color.settings_row_title));
@@ -1676,6 +1682,7 @@ public final class SettingsActivity extends Activity {
         title.setDuplicateParentStateEnabled(true);
         texts.addView(title);
         TextView detail = new TextView(this);
+        AppFonts.exact(detail);
         detail.setText(detailText);
         detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8.5f);
         detail.setTextColor(getColorStateList(R.color.settings_row_detail));
@@ -1687,6 +1694,7 @@ public final class SettingsActivity extends Activity {
         texts.addView(detail, detailParams);
         row.addView(texts, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView value = new TextView(this);
+        AppFonts.exact(value);
         value.setText(valueText);
         value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.5f);
         value.setTextColor(getColorStateList(R.color.settings_row_title));
@@ -2215,6 +2223,7 @@ public final class SettingsActivity extends Activity {
         for (int index = 0; index < regions.length; index++) {
             HighflyPremiumRegion region = regions[index];
             TextView chip = new TextView(this);
+            AppFonts.exact(chip);
             chip.setLayoutParams(new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
             chip.setBackgroundResource(R.drawable.segment_option);

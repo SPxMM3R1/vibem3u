@@ -292,6 +292,7 @@ abstract class MainSelector extends MainGuide {
 
     TextView minimalSectionLabel(String text) {
         TextView label = new TextView(this);
+        AppFonts.exact(label);
         label.setText(text.toUpperCase(java.util.Locale.ROOT));
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_LABEL_SP);
         label.setLetterSpacing(0.2f);
@@ -317,6 +318,7 @@ abstract class MainSelector extends MainGuide {
         titleLine.setOrientation(LinearLayout.HORIZONTAL);
         titleLine.setGravity(Gravity.CENTER_VERTICAL);
         TextView titleView = new TextView(this);
+        AppFonts.exact(titleView);
         titleView.setText(title);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, titleSp);
         titleView.setTypeface(AppFonts.regular(this));
@@ -348,7 +350,8 @@ abstract class MainSelector extends MainGuide {
 
     /** Ancho (px) de un texto con otro grosor, sin dibujarlo: reserva el ancho del foco. */
     int measureTextPx(TextView view, android.graphics.Typeface typeface, CharSequence text) {
-        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        android.graphics.Paint paint = new android.graphics.Paint(
+                android.graphics.Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
         paint.setTypeface(typeface);
         paint.setTextSize(view.getTextSize());
         paint.setLetterSpacing(view.getLetterSpacing());
@@ -368,6 +371,7 @@ abstract class MainSelector extends MainGuide {
         LinearLayout text = new LinearLayout(this);
         text.setOrientation(LinearLayout.VERTICAL);
         TextView titleView = new TextView(this);
+        AppFonts.exact(titleView);
         titleView.setText(title);
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_OPTION_SP);
         titleView.setTypeface(AppFonts.regular(this));
@@ -394,6 +398,7 @@ abstract class MainSelector extends MainGuide {
         text.addView(titleView, titleParams);
         box.setClipChildren(false);
         TextView subtitleView = new TextView(this);
+        AppFonts.exact(subtitleView);
         subtitleView.setText(subtitle == null ? "" : subtitle);
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_DETAIL_SP);
         subtitleView.setTypeface(AppFonts.regular(this));
@@ -1080,6 +1085,7 @@ abstract class MainSelector extends MainGuide {
         shape.setCornerRadius(0);
         bar.setBackground(shape);
         TextView tag = new TextView(this);
+        AppFonts.exact(tag);
         tag.setText(mark);
         tag.setTextSize(TypedValue.COMPLEX_UNIT_SP, PULSE_MARK_SP);
         tag.setTypeface(AppFonts.medium(this));
@@ -1460,6 +1466,7 @@ abstract class MainSelector extends MainGuide {
         String line = techLine();
         if (line.isEmpty()) return null;
         TextView meta = new TextView(this);
+        AppFonts.exact(meta);
         meta.setText(line);
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, TYPE_TECH_SP);
         meta.setTextColor(0x9EFFFFFF);

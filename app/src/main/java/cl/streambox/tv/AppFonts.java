@@ -1,7 +1,11 @@
 package cl.streambox.tv;
 
 import android.content.Context;
+import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 /** Roboto 3 incluida en la app; una sola instancia por peso (ver res/font/roboto*.xml). */
 public final class AppFonts {
@@ -11,7 +15,24 @@ public final class AppFonts {
     private static Typeface semiBold;
     private static Typeface bold;
 
+    /**
+     * Ancho real de cada letra. Sin esto Android redondea cada avance a un píxel entero y un
+     * texto largo queda hasta 6 px más corto o más largo que en los mockups.
+     */
+    static final int TEXT_FLAGS = Paint.SUBPIXEL_TEXT_FLAG | Paint.LINEAR_TEXT_FLAG;
+
     private AppFonts() {}
+
+    /** Aplica {@link #TEXT_FLAGS} a un texto o a todos los que hay dentro de la vista. */
+    static void exact(View view) {
+        if (view instanceof TextView) {
+            TextView text = (TextView) view;
+            text.setPaintFlags(text.getPaintFlags() | TEXT_FLAGS);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) exact(group.getChildAt(index));
+        }
+    }
 
     public static synchronized Typeface regular(Context context) {
         if (regular == null) {
