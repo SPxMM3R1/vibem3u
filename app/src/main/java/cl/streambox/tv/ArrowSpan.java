@@ -6,9 +6,9 @@ import android.graphics.Path;
 import android.text.style.ReplacementSpan;
 
 /**
- * «▲ » o «▼ » dibujados con las medidas de DejaVu Sans, como en los mockups: la flecha de la
- * fuente del sistema es más chica y va más separada. Cubre la flecha y el espacio que la sigue, y
- * toma el color del texto.
+ * «▲» o «▼» dibujados con las medidas de DejaVu Sans, como en los mockups: la flecha de la
+ * fuente del sistema es más chica y va más separada. Cubre la flecha y, si lo hay, el espacio que
+ * la sigue, y toma el color del texto.
  */
 final class ArrowSpan extends ReplacementSpan {
     /** Medidas en fracción del tamaño de la letra. */
@@ -32,7 +32,7 @@ final class ArrowSpan extends ReplacementSpan {
     public int getSize(Paint paint, CharSequence text, int start, int end,
                        Paint.FontMetricsInt metrics) {
         if (metrics != null) paint.getFontMetricsInt(metrics);
-        return Math.round((ADVANCE + SPACE) * sizePx);
+        return Math.round((ADVANCE + (end - start > 1 ? SPACE : 0f)) * sizePx);
     }
 
     @Override

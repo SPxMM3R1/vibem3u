@@ -152,7 +152,9 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 - Debajo de Opciones solo se ve el video: ni OSD, ni pantalla de error, ni «CONECTANDO».
 - Sin ningún dato de la señal, «Información de la señal» es una sola línea.
 - Las opciones en línea (calidades) pasan a la línea siguiente cuando no caben; nunca se parten.
-- Rediseño (todas las pestañas menos Interfaz): velo `SettingsScrimView` en `#020509`;
+- Interfaz: `RemoteControlView` dibuja el control y rotula sus botones; `RemoteShortcutsEditor`
+  aprende el botón nuevo (OK, luego el botón; Atrás cancela). CH y ▶‖, solo en Hisense.
+- Rediseño: velo `SettingsScrimView` en `#020509`;
   pestañas sin «OPCIONES» ni hora, a 42 dp, la actual amarilla SemiBold con ancho fijo; foco de
   fila = título amarillo en negrita, sin línea ni escala. Encabezado a 93 dp, título 28 sp a
   123 dp, rótulos a 165 dp; columna de 430 dp y señal a x = 489 dp. Interruptores con el estado

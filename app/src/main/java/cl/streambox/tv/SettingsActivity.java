@@ -141,7 +141,8 @@ public final class SettingsActivity extends Activity {
     private boolean suppressPlaylistAutoSave;
     private EditText highflyManifestUrlInput;
     private TextView errorText;
-    private Switch invertChannelKeys;
+    private boolean channelKeysInverted;
+    private RemoteShortcutsEditor shortcutsEditor;
     private Switch normalizeVolume;
     private Switch autoReconnect;
     private Switch autoBackup;
@@ -292,7 +293,6 @@ public final class SettingsActivity extends Activity {
         playlistTwoStatus = findViewById(R.id.playlist_2_status);
         highflyManifestUrlInput = findViewById(R.id.highfly_manifest_url);
         errorText = findViewById(R.id.url_error);
-        invertChannelKeys = findViewById(R.id.invert_channel_keys);
         normalizeVolume = findViewById(R.id.normalize_volume);
         autoReconnect = findViewById(R.id.auto_reconnect);
         autoBackup = findViewById(R.id.auto_backup);
@@ -360,7 +360,7 @@ public final class SettingsActivity extends Activity {
             initialHighflyManifest = DEFAULT_HIGHFLY_MANIFEST_URL;
         }
         highflyManifestUrlInput.setText(initialHighflyManifest);
-        invertChannelKeys.setChecked(prefs.getBoolean(KEY_INVERT_CHANNEL_KEYS, false));
+        channelKeysInverted = prefs.getBoolean(KEY_INVERT_CHANNEL_KEYS, false);
         normalizeVolume.setChecked(prefs.getBoolean(KEY_NORMALIZE_VOLUME, false));
         autoReconnect.setChecked(prefs.getBoolean(KEY_AUTO_RECONNECT, true));
         PlaybackPreferences playbackPreferences = new PlaybackPreferences(this);
@@ -393,10 +393,7 @@ public final class SettingsActivity extends Activity {
             playbackPreferences.setAutoBackupEnabled(checked);
             updateSwitchStatus(autoBackupStatus, checked);
         });
-        findViewById(R.id.channel_keys_standard).setOnClickListener(view ->
-                setChannelKeysInverted(false));
-        findViewById(R.id.channel_keys_inverted).setOnClickListener(view ->
-                setChannelKeysInverted(true));
+        bindInterfacePage(playbackPreferences);
         updateChannelKeysSelection();
         TextView versionText = findViewById(R.id.current_version);
         versionText.setText(getString(R.string.settings_updated_title, BuildConfig.VERSION_NAME));
@@ -521,6 +518,7 @@ public final class SettingsActivity extends Activity {
      * puede salir después de escribir una dirección válida (ya no hay botón «Guardar»).
      */
     private void handleSettingsBack() {
+        if (shortcutsEditor != null && shortcutsEditor.cancelLearning()) return;
         if (urlInput == null || urlInput2 == null) return;
         if (hasExistingUrl) {
             save();
@@ -630,16 +628,46 @@ public final class SettingsActivity extends Activity {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(key, value).apply();
     }
 
+    /** Interfaz: «Al apretar ▲» (siguiente = invertido, anterior = como siempre) y los atajos. */
+    private void bindInterfacePage(PlaybackPreferences playbackPreferences) {
+        TextView title = findViewById(R.id.channel_up_title);
+        android.text.SpannableString text = new android.text.SpannableString(title.getText());
+        int arrow = text.toString().indexOf('▲');
+        if (arrow >= 0) {
+            text.setSpan(new ArrowSpan(true, title.getTextSize() * 10f / 12f), arrow, arrow + 1,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            title.setText(text);
+        }
+        View next = findViewById(R.id.channel_up_next);
+        View previous = findViewById(R.id.channel_up_previous);
+        View reset = findViewById(R.id.shortcuts_reset);
+        next.setOnClickListener(view -> setChannelKeysInverted(true));
+        previous.setOnClickListener(view -> setChannelKeysInverted(false));
+        shortcutsEditor = new RemoteShortcutsEditor(findViewById(R.id.remote_control),
+                playbackPreferences, () -> tabs[selectedTabIndex].requestFocus());
+        reset.setOnClickListener(view -> shortcutsEditor.restoreDefaults());
+    }
+
+    /** ▶ desde la columna izquierda de Interfaz pasa al control dibujado. */
+    private boolean enterRemoteControl(android.view.KeyEvent event) {
+        if (event.getAction() != android.view.KeyEvent.ACTION_DOWN
+                || event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return false;
+        View focused = getCurrentFocus();
+        if (focused == null || focused.getId() != R.id.channel_up_previous
+                && focused.getId() != R.id.shortcuts_reset) return false;
+        shortcutsEditor.enter(focused);
+        return true;
+    }
+
     private void setChannelKeysInverted(boolean inverted) {
-        invertChannelKeys.setChecked(inverted);
+        channelKeysInverted = inverted;
         persistToggle(KEY_INVERT_CHANNEL_KEYS, inverted);
         updateChannelKeysSelection();
     }
 
     private void updateChannelKeysSelection() {
-        boolean inverted = invertChannelKeys.isChecked();
-        findViewById(R.id.channel_keys_standard).setSelected(!inverted);
-        findViewById(R.id.channel_keys_inverted).setSelected(inverted);
+        findViewById(R.id.channel_up_next).setSelected(channelKeysInverted);
+        findViewById(R.id.channel_up_previous).setSelected(!channelKeysInverted);
     }
 
     /**
@@ -1330,6 +1358,12 @@ public final class SettingsActivity extends Activity {
                             ? View.VISIBLE : View.GONE);
                 }
             }
+            if (selected && shortcutsEditor != null) {
+                boolean interfacePage = tabPages[index].getId() == R.id.tab_page_interface;
+                if (interfacePage) shortcutsEditor.refreshModel();
+                findViewById(R.id.remote_control).setVisibility(
+                        interfacePage ? View.VISIBLE : View.GONE);
+            }
             View first = firstFocusForTab(index);
             if (first != null) tabs[index].setNextFocusDownId(first.getId());
         }
@@ -1581,7 +1615,7 @@ public final class SettingsActivity extends Activity {
             case TAB_GENERAL:
                 return normalizeVolume;
             case TAB_INTERFACE:
-                return findViewById(R.id.channel_keys_standard);
+                return findViewById(R.id.channel_up_next);
             case TAB_REMINDERS: {
                 LinearLayout list = findViewById(R.id.reminders_list);
                 return list != null && list.getChildCount() > 0
@@ -2178,7 +2212,7 @@ public final class SettingsActivity extends Activity {
                 .putString(KEY_HIGHFLY_MANIFEST_URL, highflyManifest)
                 .putBoolean(KEY_PLAYLIST_ENABLED, enabled1)
                 .putBoolean(KEY_PLAYLIST_ENABLED_2, enabled2)
-                .putBoolean(KEY_INVERT_CHANNEL_KEYS, invertChannelKeys.isChecked())
+                .putBoolean(KEY_INVERT_CHANNEL_KEYS, channelKeysInverted)
                 .putBoolean(KEY_NORMALIZE_VOLUME, normalizeVolume.isChecked())
                 .putBoolean(KEY_AUTO_RECONNECT, autoReconnect.isChecked())
                 .apply();
@@ -2263,6 +2297,8 @@ public final class SettingsActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (shortcutsEditor != null
+                && (shortcutsEditor.dispatchKey(event) || enterRemoteControl(event))) return true;
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
             boolean horizontalKey = event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_LEFT
                     || event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
