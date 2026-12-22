@@ -86,8 +86,8 @@ public final class EpgGuideView extends View implements GuideSurface {
     private static final int NEXT_LABEL = 0x73FFFFFF;
     private static final int NEXT_TITLE = 0xD9FFFFFF;
     private static final int TRACK = 0x2EFFFFFF;
-    /** Hueco del archivo entre las letras y el texto de abajo en la Guía (no el del OSD). */
-    private static final int GUIDE_BELOW_GAP_FILE_PX = 6;
+    /** En la Guía el texto de abajo no pasa de la mitad del alto de las letras. */
+    private static final float GUIDE_BELOW_MAX_SHARE = 0.5f;
 
     private final TextPaint heroTitlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
@@ -1263,10 +1263,16 @@ public final class EpgGuideView extends View implements GuideSurface {
         Bitmap exact = LogoFit.exactForDisplay(bitmap, width, height);
         Bitmap shown = exact;
         if (belowSpec != null && below != null && !below.isRecycled()) {
-            // Del borde de abajo de las letras al borde de la franja, menos medio dp de aire.
-            int budget = Math.round((y + bandHeight) - (top + height) - dp(0.5f));
+            // Las dos filas (ESPN 8 «THE OCHO», ESPN Premium) se centran juntas en la franja,
+            // como en el mockup, con medio dp de aire arriba y abajo.
+            int gap = Math.round(belowSpec.guideGap * width / 512f);
+            int budget = Math.min(gap + Math.round(height * GUIDE_BELOW_MAX_SHARE),
+                    (int) (bandHeight - height - 2f * dp(0.5f)));
             Bitmap composite = guideComposite(exact, below, belowSpec, budget);
-            if (composite != null) shown = composite;
+            if (composite != null) {
+                shown = composite;
+                top = Math.round(y + (bandHeight - composite.getHeight()) / 2f);
+            }
         }
         boolean darkWordmark = LogoFit.isDarkMonochrome(bitmap);
         if (darkWordmark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
@@ -1295,7 +1301,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
         LogoFit.BelowComposite composite = LogoFit.composeBelow(
                 rowPixels, rowWidth, rowHeight, belowPixels, belowWidth, belowHeight,
-                GUIDE_BELOW_GAP_FILE_PX, spec.centerColumn, spec.align, budgetPx);
+                spec.guideGap, spec.centerColumn, spec.align, budgetPx);
         if (composite.width <= 0 || composite.height <= rowHeight) return null;
         Bitmap result = Bitmap.createBitmap(composite.pixels, composite.width, composite.height,
                 Bitmap.Config.ARGB_8888);

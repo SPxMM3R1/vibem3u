@@ -131,7 +131,7 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   columnas; márgenes 32 y 36 dp. A la derecha, hora, fecha y una sola línea técnica (sin datos no
   reserva espacio y la hora baja). El logo termina a 10 dp de la etiqueta «036 · ESPN 2 · …», que
   no lleva punto. Velo `#020509` en `OsdScrimView`, más abierto arriba con el detalle.
-- **Guía** (rediseño aprobado, `rediseno-24/25-guia-final.jpg`): sin bloques ni bordes; 8 filas a 24 dp del borde inferior, foco = título en negrita blanca y solo lo que se está viendo lleva «QUEDAN N MIN» en cian.
+- **Guía** (rediseño aprobado, `rediseno-24/25-guia-final.jpg`): sin bloques ni bordes; 8 filas a 24 dp del borde inferior, foco = título en negrita blanca y solo lo que se está viendo lleva «QUEDAN N MIN» en cian. Los logos de dos filas (ESPN 8 «THE OCHO», ESPN Premium, HBO Family/Pop/Xtreme) van completos y centrados en la fila.
   Recordatorio = relojito del color del título; el número va en blanco en la fila con foco o en curso.
   Velo `#020509`; los avisos van en la línea del encabezado, a la derecha.
 

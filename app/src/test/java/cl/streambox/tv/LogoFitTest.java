@@ -222,10 +222,10 @@ public class LogoFitTest {
     }
 
     @Test
-    public void onlyEspnPremiumShowsItsBelowTextInTheGuide() {
-        // ESPN 8 en la Guía muestra solo la fila «ESPN 8»; el OSD sigue usando THE OCHO.
-        assertFalse(LogoFit.below(java.net.URI.create("https://x/logos/espn-8.png")).inGuide);
-        assertTrue(LogoFit.below(java.net.URI.create("https://x/logos/espn-premium.png")).inGuide);
+    public void bothTwoRowEspnLogosHaveAGuideGap() {
+        // ESPN 8 lleva «THE OCHO» también en la Guía, con el mismo hueco del OSD.
+        assertEquals(28, LogoFit.below(java.net.URI.create("https://x/logos/espn-8.png")).guideGap);
+        assertEquals(6, LogoFit.below(java.net.URI.create("https://x/logos/espn-premium.png")).guideGap);
     }
 
     @Test
