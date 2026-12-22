@@ -59,34 +59,34 @@
             android:textSize="28sp"
             android:textStyle="bold" />
 
-        <!-- Título→mensaje: 24 dp (7 dp de bajada + 6,5 dp + 10,5 dp de subida); líneas a 16,5 dp. -->
+        <!-- Título→mensaje: 24 dp (7 dp de bajada + 7 dp + 10 dp de subida); líneas a 16,5 dp. -->
         <TextView
             android:id="@+id/playback_error_message"
             android:layout_width="450dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6.5dp"
+            android:layout_marginTop="7dp"
             android:includeFontPadding="false"
-            android:lineSpacingMultiplier="1.28"
+            android:lineSpacingExtra="4dp"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
-        <!-- Mensaje→lista: 24 dp (2,5 dp + 11,5 dp + 10 dp). Sin lista, el mensaje termina
+        <!-- Mensaje→lista: 24 dp (2,5 dp + 12 dp + 9,5 dp). Sin lista, el mensaje termina
              a 76 dp; con lista, a 100 dp y la lista a 76 dp. -->
         <TextView
             android:id="@+id/playback_error_tried"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="11.5dp"
+            android:layout_marginTop="12dp"
             android:includeFontPadding="false"
             android:textColor="#8CFFFFFF"
             android:textSize="10sp"
             android:visibility="gone" />
 
-        <!-- Lista/mensaje→acciones: 28 dp (2,5 dp + 15 dp + 10,5 dp). -->
+        <!-- Lista/mensaje→acciones: 28 dp (2,5 dp + 15,5 dp + 10 dp). -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="15dp"
+            android:layout_marginTop="15.5dp"
             android:orientation="horizontal">
 
             <Button
@@ -150,12 +150,12 @@
             android:textColor="#9EFFFFFF"
             android:textSize="7.5sp" />
 
-        <!-- Fecha→código: 24 dp (2 dp + 12 dp + 10 dp). -->
+        <!-- Fecha→código: 24 dp (2 dp + 12,5 dp + 9,5 dp). -->
         <TextView
             android:id="@+id/playback_error_code"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="12.5dp"
             android:includeFontPadding="false"
             android:textColor="#80FFFFFF"
             android:textSize="10sp" />

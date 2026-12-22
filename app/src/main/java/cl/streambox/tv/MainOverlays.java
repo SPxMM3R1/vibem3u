@@ -1693,12 +1693,13 @@ abstract class MainOverlays extends MainPlayback {
             // Cada nombre va seguido de un punto rosa de 4 dp (6 dp antes, 12 dp después),
             // centrado 3,5 dp sobre la línea base, como en el mockup 22-error-todas.
             android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder();
-            TriedDotSpan dot = new TriedDotSpan(dpToPx(6), dpToPx(4), dpToPx(12), dpToPx(3.5f));
             for (String label : tried) {
                 line.append(label);
                 int start = line.length();
                 line.append("●");
-                line.setSpan(dot, start, start + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                // Un span nuevo por punto: el mismo objeto se movería al último.
+                line.setSpan(new TriedDotSpan(dpToPx(6), dpToPx(4), dpToPx(12), dpToPx(3.5f)),
+                        start, start + 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             playbackErrorTried.setText(line);
             playbackErrorTried.setVisibility(View.VISIBLE);
@@ -1751,13 +1752,15 @@ abstract class MainOverlays extends MainPlayback {
         SceneDialog.applyAndAnchorWindow24Buttons(playbackErrorOverlay, playbackErrorRetry);
     }
 
-    /** «▲ ▼ cambia de canal»: las flechas van a 7,5 sp, como en el mockup (DejaVu chico). */
+    /** «▲ ▼ cambia de canal»: las flechas van dibujadas a 7,5 sp, como en el mockup. */
     CharSequence errorHintText() {
         String hint = getString(R.string.playback_error_hint);
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(hint);
-        int words = hint.indexOf('c');
-        if (words > 0) {
-            text.setSpan(new android.text.style.RelativeSizeSpan(7.5f / 9f), 0, words,
+        float size = playbackErrorHint.getTextSize() * 7.5f / 9f;
+        for (int index = 0; index + 1 < hint.length(); index++) {
+            char letter = hint.charAt(index);
+            if (letter != '▲' && letter != '▼') continue;
+            text.setSpan(new ArrowSpan(letter == '▲', size), index, index + 2,
                     android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return text;

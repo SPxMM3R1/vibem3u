@@ -56,7 +56,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"
             android:includeFontPadding="false"
-            android:lineSpacingMultiplier="1.28"
+            android:lineSpacingExtra="4dp"
             android:textColor="#BDFFFFFF"
             android:maxLines="3"
             android:textSize="11sp" />

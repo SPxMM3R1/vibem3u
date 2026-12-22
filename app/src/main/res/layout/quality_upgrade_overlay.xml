@@ -50,14 +50,14 @@
             android:textStyle="bold" />
 
         <!-- Título→mensaje: 24 dp hasta la primera línea (8 dp); líneas cada 16,5 dp
-             (1,28 como las ventanas chicas del rediseño). -->
+             (4 dp de aire, como las ventanas chicas). -->
         <TextView
             android:id="@+id/quality_upgrade_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:includeFontPadding="false"
-            android:lineSpacingMultiplier="1.28"
+            android:lineSpacingExtra="4dp"
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
