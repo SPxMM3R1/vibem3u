@@ -24,61 +24,66 @@
         android:background="@color/black"
         android:visibility="gone" />
 
+    <!-- Carga (rediseño «Conectando»): posiciones fijas desde arriba, sin depender del alto
+         del texto. Onda de 230 × 14 dp centrada, con su centro a 251 dp (arriba a 244 dp);
+         rótulo con la base a 275 dp (7,5 sp: arriba a 268 dp, 10 dp bajo la onda) y paso
+         actual con la base a 294 dp (11 sp: arriba a 283,5 dp). La sombra ovalada va solo
+         con el aviso de señal inestable sobre el video (MainOverlays); sin video no hay
+         sombra. El 70 % sobre negro, la animación y el corrimiento con el selector abierto
+         quedan como antes (son del panel completo). -->
     <FrameLayout
         android:id="@+id/loading_panel"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="center"
-        android:background="@android:color/transparent"
-        android:gravity="center">
+        android:background="@android:color/transparent">
 
-        <!-- Carga con el estilo de la Guía: onda cyan y el paso actual en gris. El
-             logo y el nombre del canal los muestra el OSD mientras el canal arranca. -->
-        <LinearLayout
+        <cl.streambox.tv.LoadingShadeView
+            android:id="@+id/loading_shadow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- Onda de Material 3 (sin pista recta, extremos difuminados), cian #00B8D9. -->
+        <cl.streambox.tv.WavyProgressView
+            android:id="@+id/loading_progress"
+            android:layout_width="230dp"
+            android:layout_height="14dp"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="244dp" />
+
+        <!-- «CONECTANDO» 7,5 sp Medium, interletrado 0,2, blanco al 62 %; en ámbar con
+             el aviso de señal inestable (MainOverlays). -->
+        <TextView
+            android:id="@+id/loading_kicker"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|center_horizontal"
+            android:layout_marginTop="268dp"
+            android:fontFamily="@font/roboto_medium"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.2"
+            android:text="@string/loading_kicker"
+            android:textAllCaps="true"
+            android:textColor="#9EFFFFFF"
+            android:textSize="7.5sp"
+            android:visibility="gone" />
+
+        <!-- Paso actual: 11 sp Regular, sin mayúsculas ni interletrado, blanco al 86 %. -->
+        <TextView
+            android:id="@+id/loading_text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center_horizontal"
-            android:orientation="vertical">
-
-            <!-- Onda de Material 3 (sin pista recta, extremos difuminados). -->
-            <cl.streambox.tv.WavyProgressView
-                android:id="@+id/loading_progress"
-                android:layout_width="230dp"
-                android:layout_height="14dp" />
-
-            <!-- «CONECTANDO» sobre el paso (0.5.99, solo moderno). -->
-            <TextView
-                android:id="@+id/loading_kicker"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:fontFamily="@font/roboto_medium"
-                android:includeFontPadding="false"
-                android:letterSpacing="0.2"
-                android:text="@string/loading_kicker"
-                android:textAllCaps="true"
-                android:textColor="#80FFFFFF"
-                android:textSize="7.5sp"
-                android:visibility="gone" />
-
-            <TextView
-                android:id="@+id/loading_text"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="9dp"
-                android:ellipsize="end"
-                android:fontFamily="@font/roboto_medium"
-                android:gravity="center"
-                android:letterSpacing="0.2"
-                android:textAllCaps="true"
-                android:includeFontPadding="false"
-                android:maxLines="1"
-                android:paddingHorizontal="32dp"
-                android:text="@string/loading_playlist"
-                android:textColor="#80FFFFFF"
-                android:textSize="7.5sp" />
-        </LinearLayout>
+            android:layout_gravity="top"
+            android:layout_marginTop="283.5dp"
+            android:ellipsize="end"
+            android:fontFamily="@font/roboto"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:paddingHorizontal="32dp"
+            android:text="@string/loading_playlist"
+            android:textColor="#DBFFFFFF"
+            android:textSize="11sp" />
     </FrameLayout>
 
     <TextView

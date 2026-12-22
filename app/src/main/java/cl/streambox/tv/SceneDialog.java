@@ -193,7 +193,32 @@ final class SceneDialog {
         }
     }
 
-    /** Lo mismo para acciones fuera de una escena (aviso de calidad). */
+    /**
+     * Acciones de ventana chica fuera de una escena (aviso de calidad): el mismo trato que
+     * {@link #create} da a {@code dialog_scene}/{@code dialog_exit} —foco SemiBold amarillo
+     * con su ancho reservado y separación anclada a la acción que parte con el foco—, sin
+     * subrayado ni cambio de tamaño.
+     */
+    static void window24Buttons(ViewGroup group, View initialFocus) {
+        if (group == null) return;
+        setupWindow24Buttons(group);
+        applyWindow24Buttons(group);
+        installWindow24Focus(group);
+        anchorWindow24Buttons(group, initialFocus);
+    }
+
+    private static void installWindow24Focus(View view) {
+        if (view instanceof android.widget.Button) {
+            view.setOnFocusChangeListener((v, focused) -> setWindow24Button(v, focused));
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                installWindow24Focus(group.getChildAt(index));
+            }
+        }
+    }
+
+    /** Negrita con foco para acciones fuera de una escena (pantalla de error). */
     static void boldWhenFocused(View... views) {
         for (View view : views) {
             if (view == null) continue;

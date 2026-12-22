@@ -117,6 +117,28 @@ abstract class MainOverlays extends MainPlayback {
         mainHandler.removeCallbacks(hideResourceWarning);
         resourceWarningVisible = false;
         resourceWarningUntilElapsedRealtime = 0L;
+        // Sin aviso no hay sombra sobre el video y el rótulo vuelve a blanco al 62 %.
+        if (loadingShadow != null) loadingShadow.setVisibility(View.GONE);
+        if (loadingKicker != null) {
+            loadingKicker.setText(R.string.loading_kicker);
+            loadingKicker.setTextColor(0x9EFFFFFF);
+        }
+    }
+
+    /**
+     * Rótulo de la carga: «Conectando» blanco al 62 %, o «Señal inestable» en ámbar
+     * {@code #FFC266} con su sombra ovalada detrás, solo sobre el video.
+     */
+    void setLoadingKickerUnstable(boolean unstable) {
+        if (loadingKicker != null) {
+            loadingKicker.setText(unstable
+                    ? R.string.loading_kicker_unstable : R.string.loading_kicker);
+            loadingKicker.setTextColor(unstable ? 0xFFFFC266 : 0x9EFFFFFF);
+            loadingKicker.setVisibility(View.VISIBLE);
+        }
+        if (loadingShadow != null) {
+            loadingShadow.setVisibility(unstable ? View.VISIBLE : View.GONE);
+        }
     }
 
     void resetResourceWarningState() {
@@ -163,7 +185,7 @@ abstract class MainOverlays extends MainPlayback {
         clearResourceWarning();
         showLoadingState(getString(messageId));
         resourceWarningVisible = true;
-        if (loadingKicker != null) loadingKicker.setText(R.string.loading_kicker_unstable);
+        setLoadingKickerUnstable(true);
         resourceWarningUntilElapsedRealtime = now + RESOURCE_WARNING_VISIBLE_MS;
         resourceWarningCooldownUntilElapsedRealtime =
                 now + RESOURCE_WARNING_COOLDOWN_MS;
@@ -434,11 +456,7 @@ abstract class MainOverlays extends MainPlayback {
      */
     void showModernLoadingStep(String step) {
         if (loadingProgress != null) loadingProgress.setVisibility(View.VISIBLE);
-        if (loadingKicker != null) {
-            loadingKicker.setText(resourceWarningVisible
-                    ? R.string.loading_kicker_unstable : R.string.loading_kicker);
-            loadingKicker.setVisibility(View.VISIBLE);
-        }
+        setLoadingKickerUnstable(resourceWarningVisible);
         if (step.equals(loadingMessageBase)) return;
         loadingMessageBase = step;
         loadingText.animate().cancel();

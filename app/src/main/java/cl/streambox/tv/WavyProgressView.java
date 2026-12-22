@@ -22,8 +22,8 @@ import android.view.View;
  * reinicia cada vez que la vista aparece, para que nunca empiece a mitad de camino.
  */
 public final class WavyProgressView extends View {
-    private static final int CYAN = 0xFF00B8E6;
-    private static final int CYAN_CLEAR = 0x0000B8E6;
+    private static final int CYAN = 0xFF00B8D9;
+    private static final int CYAN_CLEAR = 0x0000B8D9;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /*

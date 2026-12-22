@@ -168,6 +168,7 @@ public final class MainActivity extends MainSelector {
         loadingPanel = findViewById(R.id.loading_panel);
         loadingText = findViewById(R.id.loading_text);
         loadingKicker = findViewById(R.id.loading_kicker);
+        loadingShadow = findViewById(R.id.loading_shadow);
         playbackErrorOverlay = findViewById(R.id.playback_error_overlay);
         playbackErrorTitle = findViewById(R.id.playback_error_title);
         playbackErrorEyebrow = findViewById(R.id.playback_error_eyebrow);
@@ -221,7 +222,9 @@ public final class MainActivity extends MainSelector {
         qualityUpgradeMessage = findViewById(R.id.quality_upgrade_message);
         qualityUpgradeSwitch = findViewById(R.id.quality_upgrade_switch);
         qualityUpgradeDismiss = findViewById(R.id.quality_upgrade_dismiss);
-        SceneDialog.boldWhenFocused(qualityUpgradeSwitch, qualityUpgradeDismiss);
+        ViewGroup qualityActions = qualityUpgradeSwitch.getParent() instanceof ViewGroup
+                ? (ViewGroup) qualityUpgradeSwitch.getParent() : null;
+        SceneDialog.window24Buttons(qualityActions, qualityUpgradeSwitch);
         qualityUpgradeTimer = findViewById(R.id.quality_upgrade_timer);
         qualityUpgradeSwitch.setOnClickListener(view -> acceptQualityUpgrade());
         qualityUpgradeDismiss.setOnClickListener(view -> hideQualityUpgrade());
