@@ -167,6 +167,7 @@ public final class ContinuousMarqueeTextView extends FrameLayout implements Surf
                         post(() -> {
                             if (renderer == source && activeSpec != null && canScroll()) {
                                 staticTitle.setVisibility(INVISIBLE);
+                                source.startMoving();
                             }
                         });
                     }
