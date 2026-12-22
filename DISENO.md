@@ -126,12 +126,10 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   Android trae su propio grosor y en la Hisense se veía gorda (aviso de actualización). Sin avance
   conocido es la misma línea en cian tenue, quieta.
 - **Título del programa**: usa hasta 740 dp en una sola línea; se desplaza solo si no cabe.
-- **Datos técnicos del OSD** (0.6.78, mockup «B» aprobado; sin rótulos desde la 0.6.79): dos filas
-  abajo a la derecha, solo los datos: «1920 × 1080 · 30 FPS · H.264 · 4.4 Mbps» y
-  «AC-3 · 5.1 · 48 kHz · 384 kbps · Español». Lo que la señal no informa no se muestra;
-  sin punto de estado. Mientras no hay datos, el bloque no reserva espacio: el reloj y la fecha
-  quedan abajo, a la altura de la fila de audio, y suben animados al aparecer las dos filas
-  (0.6.80).
+- **OSD y detalle** (rediseño): líneas base a 24, 48 y 72 dp del borde inferior en las dos
+  columnas; márgenes 32 y 36 dp. A la derecha, hora, fecha y una sola línea técnica (sin datos no
+  reserva espacio y la hora baja). El logo termina a 10 dp de la etiqueta «036 · ESPN 2 · …», que
+  no lleva punto. Velo `#020509` en `OsdScrimView`, más abierto arriba con el detalle.
 - **Guía** (rediseño aprobado, `rediseno-24/25-guia-final.jpg`): sin bloques ni bordes; 8 filas a 24 dp del borde inferior, foco = título en negrita blanca y solo lo que se está viendo lleva «QUEDAN N MIN» en cian.
   Recordatorio = relojito del color del título; el número va en blanco en la fila con foco o en curso.
 
