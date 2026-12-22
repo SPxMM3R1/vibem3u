@@ -1079,12 +1079,10 @@ abstract class MainOverlays extends MainPlayback {
                 drawnTop = Math.round((height - shown.getHeight()) / 2f);
                 matrix.postTranslate(0f, drawnTop);
             } else {
-            // El bitmap se achica en la CPU al tamaño con que FIT_CENTER lo dibujaría dentro del
-            // cuadro y luego se dibuja 1:1, centrado en la vista.
-            float fit = Math.min(width / (float) bitmap.getWidth(),
-                    height / (float) bitmap.getHeight());
-            int exactWidth = Math.max(1, Math.round(bitmap.getWidth() * fit));
-            int exactHeight = Math.max(1, Math.round(bitmap.getHeight() * fit));
+            // El bitmap se achica en la CPU a la medida óptica, que ya trae su proporción, y se
+            // dibuja 1:1. Ajustarlo otra vez al cuadro redondeado le quitaba hasta 1 px de ancho.
+            int exactWidth = width;
+            int exactHeight = height;
             shown = LogoFit.exactForDisplay(bitmap, exactWidth, exactHeight);
             LogoFit.Below belowSpec = displayedLogoBelowSpec;
             android.graphics.Bitmap below = displayedLogoBelow;
