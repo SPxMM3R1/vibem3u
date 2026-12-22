@@ -3,9 +3,9 @@ package cl.streambox.tv;
 import android.graphics.Bitmap;
 
 /**
- * Resplandor de lo encendido en el control: el {@code GaussianBlur} de Pillow que usa el mockup
- * (tres pasadas de caja), sobre los colores sin premultiplicar. Solo trabaja en el recuadro que
- * tiene algo dibujado.
+ * El {@code GaussianBlur} de Pillow que usan los mockups (tres pasadas de caja): resplandor de lo
+ * encendido en el control, sobre los colores sin premultiplicar y solo en el recuadro que tiene
+ * algo dibujado, y sombras de {@link OvalShadeView}.
  */
 final class SoftGlow {
     private static final int PASSES = 3;
@@ -42,7 +42,6 @@ final class SoftGlow {
         int areaHeight = bottom - top + 1;
         int[] result = new int[areaWidth * areaHeight];
         float[] channel = new float[areaWidth * areaHeight];
-        float[] line = new float[Math.max(areaWidth, areaHeight)];
         for (int shift = 0; shift <= 24; shift += 8) {
             for (int y = 0; y < areaHeight; y++) {
                 for (int x = 0; x < areaWidth; x++) {
@@ -50,20 +49,24 @@ final class SoftGlow {
                             pixels[(top + y) * width + left + x] >>> shift & 0xFF;
                 }
             }
-            for (int pass = 0; pass < PASSES; pass++) {
-                for (int y = 0; y < areaHeight; y++) {
-                    boxBlur(channel, y * areaWidth, 1, areaWidth, radius, line);
-                }
-                for (int x = 0; x < areaWidth; x++) {
-                    boxBlur(channel, x, areaWidth, areaHeight, radius, line);
-                }
-            }
+            blur(channel, areaWidth, areaHeight, deviation);
             for (int index = 0; index < result.length; index++) {
                 result[index] |= Math.min(255, Math.round(channel[index])) << shift;
             }
         }
         glow.setPixels(result, 0, areaWidth, left, top, areaWidth, areaHeight);
         return glow;
+    }
+
+    /** Desenfoca un canal en su sitio. Más allá del borde vale lo mismo que en el borde. */
+    static void blur(float[] channel, int width, int height, float deviation) {
+        if (deviation <= 0f) return;
+        float radius = boxRadius(deviation);
+        float[] line = new float[Math.max(width, height)];
+        for (int pass = 0; pass < PASSES; pass++) {
+            for (int y = 0; y < height; y++) boxBlur(channel, y * width, 1, width, radius, line);
+            for (int x = 0; x < width; x++) boxBlur(channel, x, width, height, radius, line);
+        }
     }
 
     /** Radio de caja, con decimales, que en tres pasadas equivale a la desviación pedida. */
@@ -82,15 +85,18 @@ final class SoftGlow {
         float edge = radius - whole;
         float weight = 1f / (2f * radius + 1f);
         for (int index = 0; index < count; index++) line[index] = values[offset + index * step];
+        int last = count - 1;
         float sum = 0f;
-        for (int index = 0; index <= Math.min(whole, count - 1); index++) sum += line[index];
+        for (int index = -whole; index <= whole; index++) sum += line[clamp(index, last)];
         for (int index = 0; index < count; index++) {
-            int before = index - whole - 1;
-            int after = index + whole + 1;
-            float sides = (before >= 0 ? line[before] : 0f) + (after < count ? line[after] : 0f);
-            values[offset + index * step] = Math.max(0f, (sum + edge * sides) * weight);
-            if (after < count) sum += line[after];
-            if (index - whole >= 0) sum -= line[index - whole];
+            float before = line[clamp(index - whole - 1, last)];
+            float after = line[clamp(index + whole + 1, last)];
+            values[offset + index * step] = Math.max(0f, (sum + edge * (before + after)) * weight);
+            sum += after - line[clamp(index - whole, last)];
         }
+    }
+
+    private static int clamp(int index, int last) {
+        return Math.max(0, Math.min(last, index));
     }
 }

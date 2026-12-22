@@ -2,7 +2,7 @@ package cl.streambox.tv;
 
 import android.content.Context;
 import android.content.res.TypedArray;
-import android.graphics.BlurMaskFilter;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
@@ -12,38 +12,73 @@ import android.view.View;
 /**
  * Sombra ovalada del rediseño: una sola mancha suave {@code #020509} tras un texto que va sobre
  * el video, sin borde visible. Cada layout da su geometría (ver {@code attrs.xml}), que sale de
- * los scripts de {@code docs/diseno/rediseno-24/codigo} (1 px = 0,5 dp).
+ * los scripts de {@code docs/diseno/rediseno-24/codigo} (1 px = 0,5 dp). Como ahí, se calcula a
+ * un cuarto del tamaño ({@link SoftGlow}) y se amplía: el desenfoque de Android, con radios tan
+ * grandes, dejaba pasar el video.
  */
 public final class OvalShadeView extends View {
-    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
-    private final RectF bounds = new RectF();
+    /** Un punto de la imagen chica cada 2 dp, como los scripts (480 × 270). */
+    private static final float CELL_DP = 2f;
+
+    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final RectF oval = new RectF();
+    private final RectF target = new RectF();
+    private final float blur;
+    private final int color;
+    private Bitmap shade;
 
     public OvalShadeView(Context context) { this(context, null); }
 
     public OvalShadeView(Context context, AttributeSet attrs) {
         super(context, attrs);
         setWillNotDraw(false);
-        // El desenfoque de máscara exige capa de software; es un dibujo quieto tras el texto.
-        setLayerType(LAYER_TYPE_SOFTWARE, null);
         TypedArray values = context.obtainStyledAttributes(attrs, R.styleable.OvalShadeView);
         float centerX = values.getDimension(R.styleable.OvalShadeView_shadeCenterX, 0f);
         float centerY = values.getDimension(R.styleable.OvalShadeView_shadeCenterY, 0f);
         float radiusX = values.getDimension(R.styleable.OvalShadeView_shadeRadiusX, 0f);
         float radiusY = values.getDimension(R.styleable.OvalShadeView_shadeRadiusY, 0f);
-        float blur = values.getDimension(R.styleable.OvalShadeView_shadeBlur, 0f);
-        paint.setColor(values.getColor(R.styleable.OvalShadeView_shadeColor, 0xFF020509));
+        blur = values.getDimension(R.styleable.OvalShadeView_shadeBlur, 0f);
+        color = values.getColor(R.styleable.OvalShadeView_shadeColor, 0xFF020509);
         values.recycle();
-        bounds.set(centerX - radiusX, centerY - radiusY, centerX + radiusX, centerY + radiusY);
-        // Skia pide el radio, que es (desviación − 0,5) / 0,57735.
-        if (blur > 0.5f) {
-            paint.setMaskFilter(new BlurMaskFilter((blur - 0.5f) / 0.57735f,
-                    BlurMaskFilter.Blur.NORMAL));
-        }
+        oval.set(centerX - radiusX, centerY - radiusY, centerX + radiusX, centerY + radiusY);
+    }
+
+    @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        shade = null;
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        canvas.drawOval(bounds, paint);
+        if (getWidth() <= 0 || getHeight() <= 0) return;
+        if (shade == null) shade = render();
+        target.set(0f, 0f, getWidth(), getHeight());
+        canvas.drawBitmap(shade, null, target, paint);
+    }
+
+    private Bitmap render() {
+        float cell = CELL_DP * getResources().getDisplayMetrics().density;
+        int width = Math.max(1, Math.round(getWidth() / cell));
+        int height = Math.max(1, Math.round(getHeight() / cell));
+        Bitmap mask = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(mask);
+        canvas.scale(width / (float) getWidth(), height / (float) getHeight());
+        Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        fill.setColor(0xFFFFFFFF);
+        canvas.drawOval(oval, fill);
+        int[] pixels = new int[width * height];
+        mask.getPixels(pixels, 0, width, 0, 0, width, height);
+        mask.recycle();
+        float[] alpha = new float[pixels.length];
+        for (int index = 0; index < pixels.length; index++) alpha[index] = pixels[index] >>> 24;
+        SoftGlow.blur(alpha, width, height, blur / cell);
+        float strength = (color >>> 24) / 255f;
+        for (int index = 0; index < pixels.length; index++) {
+            int value = Math.min(255, Math.round(alpha[index] * strength));
+            pixels[index] = value << 24 | color & 0xFFFFFF;
+        }
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888);
     }
 }
