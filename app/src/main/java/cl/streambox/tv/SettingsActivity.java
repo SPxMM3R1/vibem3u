@@ -1284,9 +1284,9 @@ public final class SettingsActivity extends Activity {
      */
     private void placeTabs() {
         if (tabs == null) return;
-        // El mockup redondea hacia arriba el avance de cada letra: 0,0125 dp por pestaña dejan
+        // El mockup redondea hacia arriba el avance de cada letra: 0,0225 dp por pestaña dejan
         // las siete en su mismo píxel, sea cual sea la elegida.
-        float gap = 19.0125f * getResources().getDisplayMetrics().density;
+        float gap = 19.0225f * getResources().getDisplayMetrics().density;
         float expected = 0f;
         int actual = 0;
         for (int index = 0; index < tabs.length; index++) {
