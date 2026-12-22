@@ -1621,6 +1621,9 @@ abstract class MainSelector extends MainGuide {
         // pulso en línea es el bloque Señales.
         List<String> ladderIds = new ArrayList<>();
         List<String> inlineIds = new ArrayList<>();
+        // Ids de calidad únicos por alto + bitrate (con sufijo si aún se repiten), alineados
+        // con playbackOptions: las dos 1080 de Mega no comparten id y el foco puede pasar entre ellas.
+        List<String> qualityIds = SelectorLabels.qualityItemIds(playbackOptions);
         if (pulse) inlineLabelBlock = SelectorBlocks.Block.SIGNALS;
         for (int index = 0; index < playbackOptions.size(); index++) {
             final int optionIndex = index;
@@ -1664,9 +1667,9 @@ abstract class MainSelector extends MainGuide {
                         option.automatic ? getString(R.string.source_selector_screens_auto_detail)
                                 : SelectorLabels.qualitySubtitle(option),
                         option.selected, false, segment);
-                ladderIds.add(qualityItemId(option));
+                ladderIds.add(qualityIds.get(index));
                 stageAdd(view, ladder, segment);
-                registerMinimalItem(view, SelectorBlocks.Block.OPTIONS, qualityItemId(option),
+                registerMinimalItem(view, SelectorBlocks.Block.OPTIONS, qualityIds.get(index),
                         option.selected, SELECTOR_ITEM_SEGMENT,
                         () -> selectPlaybackOption(optionIndex));
             }
@@ -1711,13 +1714,6 @@ abstract class MainSelector extends MainGuide {
         }
         addActionDefs(defs);
         installSelectorBlocks(defs);
-    }
-
-    /** Id estable de una calidad («Auto» o su alto), para restaurar el foco por id. */
-    String qualityItemId(PlaybackOption option) {
-        if (option.automatic) return "quality:auto";
-        if (option.quality != null) return "quality:" + option.quality.height;
-        return "quality:" + option.label;
     }
 
     // Pantallas (nombre histórico del modo con calidades + señales): las calidades van como
@@ -1853,6 +1849,9 @@ abstract class MainSelector extends MainGuide {
         // Registro en el orden de playbackOptions (selectFocusedSource usa ese índice).
         int sourcePosition = 0;
         int versionPosition = 0;
+        // Mismo id único por alto + bitrate (con sufijo si se repite) en el registro y en el
+        // bloque Calidad: dos 1080 no comparten id y ◀ ▶ puede pasar de la primera a la segunda.
+        List<String> qualityIds = SelectorLabels.qualityItemIds(playbackOptions);
         String calidadInUseId = null;
         for (int index = 0; index < playbackOptions.size(); index++) {
             final int optionIndex = index;
@@ -1892,7 +1891,7 @@ abstract class MainSelector extends MainGuide {
                         inUse, false, stageSegmentWidth(Math.max(1, order.size() + 1)));
                 views.put(index, view);
                 itemBlock = SelectorBlocks.Block.QUALITY;
-                itemId = qualityItemId(option);
+                itemId = qualityIds.get(index);
                 itemInUse = inUse;
                 itemKind = SELECTOR_ITEM_SEGMENT;
                 if (inUse) calidadInUseId = itemId;
@@ -1914,7 +1913,7 @@ abstract class MainSelector extends MainGuide {
                 if (!first) params.setMarginStart(dp(19));
                 first = false;
                 calidadRow.addView(views.get(index), params);
-                calidadIds.add(qualityItemId(playbackOptions.get(index)));
+                calidadIds.add(qualityIds.get(index));
             }
         }
         if (bars) {

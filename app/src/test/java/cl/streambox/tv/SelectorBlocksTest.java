@@ -7,13 +7,26 @@ import static org.junit.Assert.assertFalse;
 
 import org.junit.Test;
 
+import androidx.media3.common.Format;
+
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 
 public final class SelectorBlocksTest {
     private static SelectorBlocks.BlockDef options(SelectorBlocks.Block block, String inUse,
                                                    String... items) {
         return SelectorBlocks.BlockDef.options(block, Arrays.asList(items), inUse);
+    }
+
+    private static MainState.PlaybackOption qualityOption(int height, int bitrate, int trackIndex) {
+        Format format = new Format.Builder()
+                .setWidth(height * 16 / 9)
+                .setHeight(height)
+                .setAverageBitrate(bitrate)
+                .build();
+        return MainState.PlaybackOption.quality(
+                new MainState.VideoTrackOption(null, trackIndex, format), false);
     }
 
     private static java.util.List<SelectorBlocks.BlockDef> full() {
@@ -238,5 +251,150 @@ public final class SelectorBlocksTest {
         restored.restoreFrom(snapshot);
         assertEquals(SelectorBlocks.Mode.BETWEEN, restored.mode());
         assertEquals(SelectorBlocks.Block.SIGNALS, restored.currentBlock());
+    }
+
+    @Test
+    public void sameHeightQualitiesHaveUniqueIdsAndTraverse() {
+        // Dos 1080 de distinto bitrate (Mega) y una tercera con el mismo alto y bitrate que la segunda.
+        java.util.List<MainState.PlaybackOption> options = Arrays.asList(
+                MainState.PlaybackOption.automatic(false),
+                qualityOption(720, 2_000_000, 0),
+                qualityOption(1080, 4_000_000, 1),
+                qualityOption(1080, 8_000_000, 2),
+                qualityOption(1080, 8_000_000, 3));
+        java.util.List<String> ids = SelectorLabels.qualityItemIds(options);
+        assertEquals("quality:auto", ids.get(0));
+        assertEquals("quality:720:2000000", ids.get(1));
+        assertEquals("quality:1080:4000000", ids.get(2));
+        assertEquals("quality:1080:8000000", ids.get(3));
+        // Alto + bitrate repetidos: sufijo por orden de aparición.
+        assertEquals("quality:1080:8000000#2", ids.get(4));
+        assertEquals(ids.size(), new HashSet<>(ids).size());
+
+        // El foco parte en la primera 1080 de 8 Mbps, pasa con ▶ a la segunda y vuelve con ◀.
+        SelectorBlocks blocks = new SelectorBlocks(Collections.singletonList(
+                options(SelectorBlocks.Block.QUALITY, ids.get(3),
+                        ids.toArray(new String[0]))),
+                SelectorBlocks.Block.QUALITY);
+        assertEquals(SelectorBlocks.Result.ENTERED, blocks.enter());
+        assertEquals(ids.get(3), blocks.focusedItem());
+        assertTrue(blocks.isFocused(SelectorBlocks.Block.QUALITY, ids.get(3)));
+        assertFalse(blocks.isFocused(SelectorBlocks.Block.QUALITY, ids.get(4)));
+        assertEquals(SelectorBlocks.Result.MOVED, blocks.right());
+        assertEquals(ids.get(4), blocks.focusedItem());
+        assertTrue(blocks.isFocused(SelectorBlocks.Block.QUALITY, ids.get(4)));
+        assertFalse(blocks.isFocused(SelectorBlocks.Block.QUALITY, ids.get(3)));
+        // En el extremo rebota.
+        assertEquals(SelectorBlocks.Result.BUMP, blocks.right());
+        assertEquals(ids.get(4), blocks.focusedItem());
+        assertEquals(SelectorBlocks.Result.MOVED, blocks.left());
+        assertEquals(ids.get(3), blocks.focusedItem());
+        assertEquals(SelectorBlocks.Result.MOVED, blocks.left());
+        assertEquals(ids.get(2), blocks.focusedItem());
+    }
+
+    @Test
+    public void untouchedRestoreChoosesOpeningBlockEachRedraw() {
+        // Abre con el provisorio; sin apretar ninguna tecla, ningún redibujo restaura ese bloque.
+        SelectorBlocks provisional = new SelectorBlocks(Arrays.asList(
+                options(SelectorBlocks.Block.OPTIONS, null, "v1", "v2"),
+                SelectorBlocks.BlockDef.action(SelectorBlocks.Block.HIDE),
+                SelectorBlocks.BlockDef.action(SelectorBlocks.Block.TRASH)), null);
+        SelectorBlocks.Snapshot snapshot = provisional.snapshot();
+        assertFalse(snapshot.touched);
+
+        // Llegan los datos y suena TvVoo: el bloque de apertura, no el índice 0.
+        SelectorBlocks restored = new SelectorBlocks(full(), SelectorBlocks.Block.TVVOO);
+        restored.restoreFrom(snapshot);
+        assertEquals(SelectorBlocks.Mode.BETWEEN, restored.mode());
+        assertEquals(SelectorBlocks.Block.TVVOO, restored.currentBlock());
+        assertNull(restored.focusedItem());
+        assertFalse(restored.touched());
+
+        // Otro redibujo sin teclas vuelve a elegir como al abrir (esta vez suena Señales).
+        SelectorBlocks.Snapshot again = restored.snapshot();
+        SelectorBlocks restoredAgain = new SelectorBlocks(full(), SelectorBlocks.Block.SIGNALS);
+        restoredAgain.restoreFrom(again);
+        assertEquals(SelectorBlocks.Block.SIGNALS, restoredAgain.currentBlock());
+
+        // Sin nada sonando, Calidad.
+        SelectorBlocks restoredThird = new SelectorBlocks(full(), null);
+        restoredThird.restoreFrom(restoredAgain.snapshot());
+        assertEquals(SelectorBlocks.Block.QUALITY, restoredThird.currentBlock());
+    }
+
+    @Test
+    public void touchedOptionsInsideRestoresToBlockContainingSameVersion() {
+        SelectorBlocks provisional = new SelectorBlocks(Arrays.asList(
+                options(SelectorBlocks.Block.OPTIONS, "a", "a", "b", "c"),
+                SelectorBlocks.BlockDef.action(SelectorBlocks.Block.HIDE)),
+                SelectorBlocks.Block.OPTIONS);
+        provisional.enter();
+        provisional.right();
+        assertEquals("b", provisional.focusedItem());
+        SelectorBlocks.Snapshot snapshot = provisional.snapshot();
+        assertTrue(snapshot.touched);
+        assertEquals("b", snapshot.currentItem);
+
+        // OPTIONS desaparece: la versión «b» ahora vive en TvVoo, aunque suene Señales.
+        SelectorBlocks restored = new SelectorBlocks(Arrays.asList(
+                options(SelectorBlocks.Block.QUALITY, "q", "q"),
+                options(SelectorBlocks.Block.SIGNALS, "a", "a", "x"),
+                options(SelectorBlocks.Block.TVVOO, null, "b", "d"),
+                SelectorBlocks.BlockDef.action(SelectorBlocks.Block.HIDE)),
+                SelectorBlocks.Block.SIGNALS);
+        restored.restoreFrom(snapshot);
+        assertEquals(SelectorBlocks.Mode.INSIDE, restored.mode());
+        assertEquals(SelectorBlocks.Block.TVVOO, restored.currentBlock());
+        assertEquals("b", restored.focusedItem());
+        assertTrue(restored.isFocused(SelectorBlocks.Block.TVVOO, "b"));
+    }
+
+    @Test
+    public void touchedOptionsBetweenRestoresToBlockContainingInUseVersion() {
+        SelectorBlocks provisional = new SelectorBlocks(Arrays.asList(
+                options(SelectorBlocks.Block.OPTIONS, "b", "a", "b"),
+                SelectorBlocks.BlockDef.action(SelectorBlocks.Block.HIDE)),
+                SelectorBlocks.Block.OPTIONS);
+        // El usuario ya se movió (a Ocultar y de vuelta) y quedó entre bloques, en OPTIONS.
+        provisional.right();
+        provisional.left();
+        assertEquals(SelectorBlocks.Block.OPTIONS, provisional.currentBlock());
+        assertEquals(SelectorBlocks.Mode.BETWEEN, provisional.mode());
+        SelectorBlocks.Snapshot snapshot = provisional.snapshot();
+        assertTrue(snapshot.touched);
+        assertEquals("b", snapshot.currentItem);
+
+        // La versión en uso «b» queda en Señales, aunque el bloque que suena sea TvVoo.
+        SelectorBlocks restored = new SelectorBlocks(Arrays.asList(
+                options(SelectorBlocks.Block.QUALITY, "q", "q"),
+                options(SelectorBlocks.Block.SIGNALS, "a", "a", "b"),
+                options(SelectorBlocks.Block.TVVOO, null, "c"),
+                SelectorBlocks.BlockDef.action(SelectorBlocks.Block.HIDE)),
+                SelectorBlocks.Block.TVVOO);
+        restored.restoreFrom(snapshot);
+        assertEquals(SelectorBlocks.Mode.BETWEEN, restored.mode());
+        assertEquals(SelectorBlocks.Block.SIGNALS, restored.currentBlock());
+        assertNull(restored.focusedItem());
+    }
+
+    @Test
+    public void touchedOptionsVersionGoneFallsToPlayingBlock() {
+        SelectorBlocks provisional = new SelectorBlocks(Arrays.asList(
+                options(SelectorBlocks.Block.OPTIONS, "a", "a", "b", "z"),
+                SelectorBlocks.BlockDef.action(SelectorBlocks.Block.HIDE)),
+                SelectorBlocks.Block.OPTIONS);
+        provisional.enter();
+        provisional.right();
+        provisional.right();
+        assertEquals("z", provisional.focusedItem());
+        SelectorBlocks.Snapshot snapshot = provisional.snapshot();
+
+        // «z» no está en ningún bloque nuevo: va al que suena, entre bloques.
+        SelectorBlocks restored = new SelectorBlocks(full(), SelectorBlocks.Block.TVVOO);
+        restored.restoreFrom(snapshot);
+        assertEquals(SelectorBlocks.Mode.BETWEEN, restored.mode());
+        assertEquals(SelectorBlocks.Block.TVVOO, restored.currentBlock());
+        assertNull(restored.focusedItem());
     }
 }

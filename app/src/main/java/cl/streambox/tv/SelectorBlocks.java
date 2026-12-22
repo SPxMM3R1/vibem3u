@@ -15,6 +15,12 @@ import java.util.List;
  * rebota. Los {@link BlockDef} llegan ya filtrados a los bloques que existen, en orden de
  * izquierda a derecha, con sus versiones por id estable (el {@code variantId} de cada
  * candidata, la clave de cada calidad) en el orden visual.
+ *
+ * <p>Al abrir con versiones por consultar, el bloque provisorio {@code OPTIONS} desaparece al
+ * llegar los datos. Mientras el usuario no haya apretado ninguna tecla desde que abrió, cada
+ * redibujo elige el bloque como al abrir (el que suena o Calidad); con la primera tecla manda
+ * la restauración por id de siempre, y si estaba en {@code OPTIONS} va al bloque que contenga
+ * la misma versión o, si no hay, al que suena.
  */
 final class SelectorBlocks {
     /** Bloques del selector, de izquierda a derecha. */
@@ -79,12 +85,22 @@ final class SelectorBlocks {
         final Block block;
         final int blockIndex;
         final String focusedItem;
+        /** True si el usuario ya apretó alguna tecla desde que abrió el selector. */
+        final boolean touched;
+        /**
+         * Versión «actual» para seguirla si el bloque desaparece: la con foco dentro de un
+         * bloque o, entre bloques, la en uso de ese bloque; null si no se sabe.
+         */
+        final String currentItem;
 
-        Snapshot(Mode mode, Block block, int blockIndex, String focusedItem) {
+        Snapshot(Mode mode, Block block, int blockIndex, String focusedItem,
+                 boolean touched, String currentItem) {
             this.mode = mode;
             this.block = block;
             this.blockIndex = blockIndex;
             this.focusedItem = focusedItem;
+            this.touched = touched;
+            this.currentItem = currentItem;
         }
     }
 
@@ -111,11 +127,16 @@ final class SelectorBlocks {
     }
 
     private final List<BlockDef> blocks = new ArrayList<>();
+    /** Bloque que tiene lo que suena al abrir («el que suena»), o null. */
+    private final Block playing;
     private int blockIndex = -1;
     private Mode mode = Mode.BETWEEN;
     private String focusedItem;
+    /** True desde la primera tecla (◀ ▶ ▲ ▼, OK o Atrás) desde que se abrió. */
+    private boolean touched;
 
     SelectorBlocks(List<BlockDef> defs, Block playing) {
+        this.playing = playing;
         if (defs != null) {
             for (BlockDef def : defs) {
                 // Solo los bloques que existen: sin versiones no hay bloque al que entrar.
@@ -124,6 +145,11 @@ final class SelectorBlocks {
         }
         Block opening = openingBlock(blocks, playing);
         blockIndex = opening == null ? -1 : indexOf(opening);
+    }
+
+    /** True si el usuario ya apretó alguna tecla desde que abrió el selector. */
+    boolean touched() {
+        return touched;
     }
 
     List<BlockDef> blocks() {
@@ -168,6 +194,7 @@ final class SelectorBlocks {
     }
 
     private Result move(int delta) {
+        touched = true;
         if (blocks.isEmpty()) return Result.BUMP;
         if (mode == Mode.BETWEEN) {
             if (blocks.size() == 1) return Result.BUMP;
@@ -184,11 +211,13 @@ final class SelectorBlocks {
 
     /** ▲: rebota y no cambia nada, en cualquier modo. */
     Result up() {
+        touched = true;
         return Result.BUMP;
     }
 
     /** ▼: rebota y no cambia nada, en cualquier modo. */
     Result down() {
+        touched = true;
         return Result.BUMP;
     }
 
@@ -197,6 +226,7 @@ final class SelectorBlocks {
      * hay, en la primera) y en una acción la ejecuta sin entrar; dentro aplica la versión.
      */
     Result enter() {
+        touched = true;
         BlockDef def = currentDef();
         if (def == null) return Result.BUMP;
         if (mode == Mode.INSIDE) return Result.APPLIED;
@@ -208,6 +238,7 @@ final class SelectorBlocks {
 
     /** Atrás: dentro de un bloque vuelve entre bloques; entre bloques cierra el selector. */
     Result back() {
+        touched = true;
         if (mode == Mode.INSIDE) {
             mode = Mode.BETWEEN;
             focusedItem = null;
@@ -217,23 +248,51 @@ final class SelectorBlocks {
     }
 
     Snapshot snapshot() {
-        return new Snapshot(mode, currentBlock(), blockIndex, focusedItem);
+        BlockDef def = currentDef();
+        String current = mode == Mode.INSIDE ? focusedItem : def == null ? null : def.inUseItem;
+        return new Snapshot(mode, currentBlock(), blockIndex, focusedItem, touched, current);
     }
 
     /**
      * Restaura tras un redibujo conservando modo, bloque y versión por id (no por posición).
-     * Si el bloque desapareció, queda el vecino en esa posición, entre bloques. Si la versión
-     * desapareció dentro del bloque, el foco parte en la en uso o en la primera.
+     *
+     * <p>Sin ninguna tecla desde que abrió ({@code snapshot.touched} false), elige el bloque
+     * como al abrir: el que suena ({@code playing}: TvVoo o Señales) o, si no hay, Calidad.
+     * Con la primera tecla manda esta restauración de siempre: si el bloque desapareció, queda
+     * el vecino en esa posición, entre bloques, salvo el provisorio {@code OPTIONS}, que va al
+     * bloque que contenga la misma versión (con foco dentro, o la en uso entre bloques) y, si
+     * no hay, al que suena. Si la versión desapareció dentro del bloque, el foco parte en la en
+     * uso o en la primera.
      */
     void restoreFrom(Snapshot snapshot) {
         mode = Mode.BETWEEN;
         focusedItem = null;
+        touched = snapshot != null && snapshot.touched;
         if (blocks.isEmpty() || snapshot == null) {
             blockIndex = blocks.isEmpty() ? -1 : 0;
             return;
         }
+        if (!snapshot.touched) {
+            blockIndex = openingIndex();
+            return;
+        }
         int at = snapshot.block == null ? -1 : indexOf(snapshot.block);
         if (at < 0) {
+            if (snapshot.block == Block.OPTIONS) {
+                String wanted = snapshot.currentItem != null
+                        ? snapshot.currentItem : snapshot.focusedItem;
+                int containing = indexContaining(wanted);
+                if (containing >= 0) {
+                    blockIndex = containing;
+                    if (snapshot.mode == Mode.INSIDE) {
+                        mode = Mode.INSIDE;
+                        focusedItem = wanted;
+                    }
+                    return;
+                }
+                blockIndex = openingIndex();
+                return;
+            }
             blockIndex = Math.min(Math.max(snapshot.blockIndex, 0), blocks.size() - 1);
             return;
         }
@@ -244,6 +303,21 @@ final class SelectorBlocks {
             focusedItem = def.items.contains(snapshot.focusedItem)
                     ? snapshot.focusedItem : entryItem(def);
         }
+    }
+
+    /** Índice del bloque de apertura ahora: el que suena, o si no hay, Calidad / la primera acción. */
+    private int openingIndex() {
+        Block opening = openingBlock(blocks, playing);
+        return opening == null ? -1 : indexOf(opening);
+    }
+
+    /** Primer bloque que contiene la versión {@code itemId}, o -1 si ninguno (o itemId null). */
+    private int indexContaining(String itemId) {
+        if (itemId == null) return -1;
+        for (int index = 0; index < blocks.size(); index++) {
+            if (blocks.get(index).items.contains(itemId)) return index;
+        }
+        return -1;
     }
 
     private int indexOf(Block block) {
