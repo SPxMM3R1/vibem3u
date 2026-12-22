@@ -22,6 +22,7 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 - Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
 
 - OSD al rediseño aprobado: base a 24 dp, ritmo 24 dp, QUEDAN N MIN en cian; resto por partes.
+- Guía: encabezado del rediseño («Todos ▾» amarillo, sin pestañas ni hora)
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
@@ -44,9 +45,8 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
   si se desborda).
 - Letras iguales en los 6 HBO (0.6.94).
 - Roberto (#107/#109): resolución 25 s y arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
-  de respaldo (buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
-  saturados» en `VibeM3U-Playback`); HTTP por OkHttp con `callTimeout` (caché 60/20/180 s;
-  actualizador 20 s, APK 10 min, #112).
+  de respaldo; HTTP por OkHttp con `callTimeout` (caché 60/20/180 s; actualizador 20 s,
+  APK 10 min, #112).
 - Fluidez de Guía/animaciones con 0.6.80 (p99 UI 83→13 ms).
 - Barras de avance finas (aviso de actualización).
 - Que 028 y 029 no aparezcan duplicados (no reproducido en emulador).

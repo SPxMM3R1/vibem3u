@@ -27,7 +27,7 @@ import java.util.Locale;
 /**
  * Guía completa a pantalla completa, dibujada en un solo canvas, con la línea «Flotante
  * minimalista» (0.5.96, `DISENO.md`): todo es texto sobre una sola capa oscura que deja ver el
- * video arriba a la derecha. Arriba «GUÍA», los filtros como texto y la hora; luego el detalle
+ * video arriba a la derecha. Arriba la categoría elegida («Todos ▾») en amarillo; luego el detalle
  * del programa enfocado; debajo el eje de horas y las filas: número y logo del canal a la
  * izquierda y los programas como texto, separados por una línea vertical tenue, sobre
  * {@link EpgGuideNavigator#WINDOW_MILLIS}. Foco = negrita blanca con línea fina debajo; el canal
@@ -60,6 +60,8 @@ public final class EpgGuideView extends View implements GuideSurface {
 
     private static final int CYAN = 0xFF00B8D9;
     private static final int GREEN = 0xFF5BE9A0;
+    /** Amarillo del rediseño aprobado: categoría elegida y su flecha en el encabezado. */
+    private static final int YELLOW = 0xFFFFD54A;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int BASE = 0xFF000000;
     // Blancos con alfa: normal, apagado, etiquetas.
@@ -71,7 +73,6 @@ public final class EpgGuideView extends View implements GuideSurface {
     private static final int TIME_OTHER = 0x57FFFFFF;
     private static final int LABEL = 0x6BFFFFFF;
     private static final int EYEBROW = 0x9EFFFFFF;
-    private static final int TAB = 0x80FFFFFF;
     private static final int DESCRIPTION = 0xB8FFFFFF;
     private static final int META = 0x9EFFFFFF;
     private static final int NEXT_LABEL = 0x73FFFFFF;
@@ -147,11 +148,6 @@ public final class EpgGuideView extends View implements GuideSurface {
     /** Compuesto fila + texto de abajo ya armado, por bitmap exacto de la fila. */
     private final java.util.IdentityHashMap<Bitmap, ComposedLogo> composedLogos =
             new java.util.IdentityHashMap<>();
-    /** Anchos de los filtros del encabezado; solo cambian al cambiar de filtro. */
-    private List<String> filterWidthsKey;
-    private int filterWidthsSelected = -1;
-    private float[] filterWidths;
-
     private Source source;
     private EpgGuideNavigator navigator;
     private long nowMillis;
@@ -199,7 +195,6 @@ public final class EpgGuideView extends View implements GuideSurface {
         titleLabels.clear();
         titleLabelRooms.clear();
         staticRanges.clear();
-        filterWidths = null;
         titleLabelsGridWidth = Float.NaN;
         invalidate();
     }
@@ -251,21 +246,6 @@ public final class EpgGuideView extends View implements GuideSurface {
             windowRows[row] = cached;
         }
         return cached;
-    }
-
-    /** Anchos de los filtros: se miden solo cuando cambia la lista o el filtro marcado. */
-    private float[] filterWidths(List<String> filters, int selected) {
-        if (filterWidths == null || filterWidthsKey != filters || filterWidthsSelected != selected
-                || filterWidths.length != filters.size()) {
-            filterWidths = new float[filters.size()];
-            for (int index = 0; index < filters.size(); index++) {
-                textPaint.setTypeface(index == selected ? bold : regular);
-                filterWidths[index] = textPaint.measureText(filters.get(index));
-            }
-            filterWidthsKey = filters;
-            filterWidthsSelected = selected;
-        }
-        return filterWidths;
     }
 
     /** Título ya recortado para el ancho del bloque: no se vuelve a medir en cada cuadro. */
@@ -757,7 +737,7 @@ public final class EpgGuideView extends View implements GuideSurface {
 
     /**
      * Clave de la escena cacheada: no depende del foco (el detalle y el bloque con foco se
-     * dibujan en vivo); cambia con la ventana, el filtro, el día del foco, el minuto o el
+     * dibujan en vivo); cambia con la ventana, el filtro, el minuto o el
      * contenido marcado con {@link #invalidateScene()}.
      */
     private long sceneKey(long windowStart, int visibleRows) {
@@ -772,10 +752,6 @@ public final class EpgGuideView extends View implements GuideSurface {
         key = 31 * key + nowMillis / 60_000L;
         key = 31 * key + (source.filtersFocused() ? 1 : 0);
         key = 31 * key + sceneRevision;
-        // El encabezado muestra el día del foco: cruzar la medianoche rehace la escena.
-        long focusMillis = navigator.getFocusMillis();
-        key = 31 * key + (focusMillis + java.util.TimeZone.getDefault().getOffset(focusMillis))
-                / 86_400_000L;
         return key;
     }
 
@@ -901,51 +877,37 @@ public final class EpgGuideView extends View implements GuideSurface {
     private void drawHeader(Canvas canvas, float left, float right) {
         float baseline = dp(36);
 
-        // «GUÍA» como etiqueta.
-        labelPaint.setTextSize(sp(7.5f));
-        labelPaint.setColor(EYEBROW);
-        String title = getContext().getString(R.string.guide_title).toUpperCase(Locale.forLanguageTag("es-CL"));
-        canvas.drawText(title, left, baseline, labelPaint);
-        float tabsLeft = left + labelPaint.measureText(title) + dp(23);
-
-        // Fecha del foco y hora actual, arriba a la derecha, como texto.
-        textPaint.setTextSize(sp(10.5f));
-        textPaint.setTypeface(medium);
-        String time = timeLabel(nowMillis);
-        float timeWidth = textPaint.measureText(time);
-        textPaint.setTypeface(regular);
-        String day = capitalize(dayFormat.format(new Date(navigator.getFocusMillis()))) + " · ";
-        float dayWidth = textPaint.measureText(day);
-        textPaint.setColor(0xB8FFFFFF);
-        canvas.drawText(day, right - timeWidth - dayWidth, baseline, textPaint);
-        textPaint.setTypeface(medium);
-        textPaint.setColor(WHITE);
-        canvas.drawText(time, right - timeWidth, baseline, textPaint);
-        textPaint.setTypeface(regular);
-        float tabsRight = right - timeWidth - dayWidth - dp(24);
-
-        // Filtros como texto: el elegido en negrita blanca con línea fina debajo; la línea es
-        // plena con el foco en los filtros y tenue con el foco en la grilla.
+        // Categoría elegida en amarillo, con su flecha ▾ dibujada con dos líneas (sin pestañas,
+        // sin «GUÍA» y sin fecha/hora; medidas de `guia_final.py`, rama «combo»).
         List<String> filters = source.filters();
         if (filters == null || filters.isEmpty()) return;
         int selected = Math.max(0, Math.min(source.selectedFilter(), filters.size() - 1));
+        String category = filters.get(selected);
+        textPaint.setTypeface(medium);
         textPaint.setTextSize(sp(10.5f));
-        float gap = dp(19);
-        float[] widths = filterWidths(filters, selected);
-        int first = 0;
-        while (first < selected && span(widths, first, selected, gap) > tabsRight - tabsLeft) first++;
-        float x = tabsLeft;
-        for (int i = first; i < filters.size(); i++) {
-            if (x + widths[i] > tabsRight) break;
-            boolean on = i == selected;
-            textPaint.setTypeface(on ? bold : regular);
-            textPaint.setColor(on ? WHITE : TAB);
-            canvas.drawText(filters.get(i), x, baseline, textPaint);
-            if (on) {
-                fillPaint.setColor(source.filtersFocused() ? WHITE : 0x8CFFFFFF);
-                canvas.drawRect(x, baseline + dp(5), x + widths[i], baseline + dp(6.5f), fillPaint);
-            }
-            x += widths[i] + gap;
+        textPaint.setColor(YELLOW);
+        canvas.drawText(category, left, baseline, textPaint);
+        float chevronCenterX = left + textPaint.measureText(category) + dp(9);
+        float chevronCenterY = baseline - dp(4);
+        fillPaint.setStyle(Paint.Style.STROKE);
+        fillPaint.setStrokeWidth(dp(1.5f));
+        fillPaint.setStrokeCap(Paint.Cap.ROUND);
+        fillPaint.setStrokeJoin(Paint.Join.ROUND);
+        fillPaint.setColor(YELLOW);
+        android.graphics.Path chevron = new android.graphics.Path();
+        chevron.moveTo(chevronCenterX - dp(3), chevronCenterY - dp(1.5f));
+        chevron.lineTo(chevronCenterX, chevronCenterY + dp(1.5f));
+        chevron.lineTo(chevronCenterX + dp(3), chevronCenterY - dp(1.5f));
+        canvas.drawPath(chevron, fillPaint);
+        fillPaint.setStyle(Paint.Style.FILL);
+
+        // Ayuda solo con el foco en la grilla: con el foco en el filtro ya estás ahí.
+        if (!source.filtersFocused()) {
+            textPaint.setTypeface(regular);
+            textPaint.setTextSize(sp(9));
+            textPaint.setColor(0x73FFFFFF);
+            canvas.drawText(getContext().getString(R.string.guide_filter_hint),
+                    chevronCenterX + dp(12), baseline, textPaint);
         }
         textPaint.setTypeface(regular);
     }
@@ -1480,12 +1442,6 @@ public final class EpgGuideView extends View implements GuideSurface {
 
     private String range(EpgProgramme programme) {
         return staticRange(programme);
-    }
-
-    private static float span(float[] widths, int from, int to, float gap) {
-        float total = 0f;
-        for (int i = from; i <= to; i++) total += widths[i] + (i > from ? gap : 0f);
-        return total;
     }
 
     private static float xFor(long millis, float gridLeft, float gridWidth, long windowStart) {

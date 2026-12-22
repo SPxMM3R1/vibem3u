@@ -88,7 +88,10 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
 
 - **Pestañas / filtros**: fila de texto arriba a la izquierda, precedida por el nombre de la
   pantalla en eyebrow («GUÍA», «OPCIONES»); la activa en negrita con línea debajo. Reloj a la
-  derecha como texto («Miércoles 14 · **00:20**»), sin caja.
+  derecha como texto («Miércoles 14 · **00:20**»), sin caja. **Excepción (rediseño aprobado): la
+  Guía ya no lleva «GUÍA», hora ni pestañas**; arriba solo la categoría elegida («Todos ▾») en
+  amarillo `#FFD54A`, y a 12 dp de la flecha «Arriba para cambiar de categoría» en blanco al
+  45 % salvo con el foco en el filtro (`rediseno-24/25-guia-final.jpg`).
 - **Selector «Fuentes y calidades»**: franja abajo con el lenguaje del OSD sobre un difuminado
   que sube del borde inferior (`selector-escenario-app.jpg`). Arriba la etiqueta con punto verde
   («FUENTES Y CALIDADES · 036 · ESPN 2»), la calidad en uso grande (30 sp) con «Mbps · fps» al
