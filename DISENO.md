@@ -65,9 +65,8 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   escalonado 55 ms por elemento (Guía: 45 ms por fila).
 - **Salir**: baja 8 dp y se funde en 220 ms.
 - **Foco**: la línea fina viaja desde la opción anterior (420 ms) en vez de saltar; el texto
-  marcado crece 7 % (en las filas de Opciones solo el título). En la Guía el marco viaja con
-  resorte y el bloque con foco no crece: solo su fondo ocupa el hueco entre filas, con sombra,
-  para no tapar a los vecinos translúcidos. En el Pulso la barra marcada se ensancha.
+  marcado crece 7 % (en las filas de Opciones solo el título). En la Guía el texto con foco viaja
+  con resorte desde el anterior, sin fondo ni borde. En el Pulso la barra marcada se ensancha.
 - **Borde**: si ◀ ▶ ▲ ▼ no tiene a dónde ir, lo marcado rebota 5 dp hacia ese lado (320 ms).
 - **Cambio de canal**: velo negro en 140 ms que se abre en 450 ms con el primer cuadro.
 - El video nunca se anima (`SurfaceView`). Solo alfa, traslación y escala (GPU). Con las
@@ -133,13 +132,8 @@ Mockup interactivo en `Codex/mockups/animaciones/` (Hoy, A · Sutil, B · Apple 
   sin punto de estado. Mientras no hay datos, el bloque no reserva espacio: el reloj y la fecha
   quedan abajo, a la altura de la fila de audio, y suben animados al aparecer las dos filas
   (0.6.80).
-- **Guía** (0.6.14, B1 aprobada; excepción a «sin cajas»): cada programa es un **bloque tenue**
-  del largo de su duración (blanco al 5,5 %, al aire 9 %, esquinas de 3 dp, 2 dp entre bloques),
-  porque solo con texto parecía terminar donde terminaba el título. Texto a la izquierda,
-  centrado en el alto; el tramo ya emitido del programa al aire en cian al 13 %; el **foco** es
-  el bloque más claro (20 %) con **borde blanco** de 1 dp (no línea bajo el texto). Filas cada
-  34 dp. Línea de «ahora» cian con la hora encima; punto verde junto al número del canal que se
-  está viendo. Referencia: `docs/diseno/guia-bloques-app.jpg`.
+- **Guía** (rediseño aprobado, `rediseno-24/25-guia-final.jpg`): sin bloques ni bordes; 8 filas a 24 dp del borde inferior, foco = título en negrita blanca y solo lo que se está viendo lleva «QUEDAN N MIN» en cian.
+  Recordatorio = relojito del color del título; el número va en blanco en la fila con foco o en curso.
 
 ## Opciones (0.6.02, opción A aprobada)
 

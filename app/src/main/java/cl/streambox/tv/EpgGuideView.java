@@ -30,8 +30,8 @@ import java.util.Locale;
  * video arriba a la derecha. Arriba la categoría elegida («Todos ▾») en amarillo; luego el detalle
  * del programa enfocado; debajo el eje de horas y las filas: número y logo del canal a la
  * izquierda y los programas como texto, separados por una línea vertical tenue, sobre
- * {@link EpgGuideNavigator#WINDOW_MILLIS}. Foco = negrita blanca con línea fina debajo; el canal
- * que se está viendo lleva un punto verde; la hora actual es una línea cian.
+ * {@link EpgGuideNavigator#WINDOW_MILLIS}. Sin bloques: foco = título en negrita blanca; solo el
+ * programa que se está viendo lleva «QUEDAN N MIN» en cian; la hora actual es una línea cian.
  */
 public final class EpgGuideView extends View implements GuideSurface {
     /** Datos que la guía lee por fila (canal). */
@@ -49,7 +49,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         LogoFit.Below logoBelowSpec(int row);
         List<EpgProgramme> programmes(int row, long fromMillis, long toMillis);
         int playingRow();
-        /** True si el programa tiene un recordatorio (se dibuja un anillo cian). */
+        /** True si el programa tiene un recordatorio (relojito en la grilla; anillo en el detalle). */
         boolean hasReminder(int row, EpgProgramme programme);
         /** Filtros de categoría; el primero es «Todos». */
         List<String> filters();
@@ -59,7 +59,6 @@ public final class EpgGuideView extends View implements GuideSurface {
     }
 
     private static final int CYAN = 0xFF00B8D9;
-    private static final int GREEN = 0xFF5BE9A0;
     /** Amarillo del rediseño aprobado: categoría elegida y su flecha en el encabezado. */
     private static final int YELLOW = 0xFFFFD54A;
     private static final int WHITE = 0xFFFFFFFF;
@@ -67,9 +66,10 @@ public final class EpgGuideView extends View implements GuideSurface {
     // Blancos con alfa: normal, apagado, etiquetas.
     private static final int TEXT_ON_AIR = 0xDBFFFFFF;
     private static final int TEXT_FUTURE = 0x8CFFFFFF;
-    private static final int TEXT_PAST = 0x61FFFFFF;
+    private static final int TEXT_PAST = 0x66FFFFFF;
     private static final int TIME_FOCUSED = 0xC7FFFFFF;
-    private static final int TIME_ON_AIR = 0x80FFFFFF;
+    /** Horario al aire que no se está viendo: blanco al 62 %. */
+    private static final int TIME_ON_AIR = 0x9EFFFFFF;
     private static final int TIME_OTHER = 0x57FFFFFF;
     private static final int LABEL = 0x6BFFFFFF;
     private static final int EYEBROW = 0x9EFFFFFF;
@@ -78,15 +78,6 @@ public final class EpgGuideView extends View implements GuideSurface {
     private static final int NEXT_LABEL = 0x73FFFFFF;
     private static final int NEXT_TITLE = 0xD9FFFFFF;
     private static final int TRACK = 0x2EFFFFFF;
-    // Bloques de programa (0.6.13, B1 aprobada): fondo tenue del largo del programa, más claro
-    // al aire, tramo ya emitido en cian suave y foco con fondo claro y borde blanco.
-    private static final int TILE = 0x0EFFFFFF;
-    private static final int TILE_ON_AIR = 0x17FFFFFF;
-    private static final int TILE_ELAPSED = 0x2100B8D9;
-    private static final int TILE_FOCUSED = 0x33FFFFFF;
-    private static final int TILE_FOCUS_BORDER = 0xD9FFFFFF;
-    /** Opacidad de la fila que se asoma bajo la última completa. */
-    private static final int PEEK_ALPHA = 89;
     /** Hueco del archivo entre las letras y el texto de abajo en la Guía (no el del OSD). */
     private static final int GUIDE_BELOW_GAP_FILE_PX = 6;
 
@@ -105,7 +96,7 @@ public final class EpgGuideView extends View implements GuideSurface {
     private LinearGradient nowLineShade;
     private float shadeWidth = -1f;
     private float shadeHeight = -1f;
-    /** Corrimiento del texto de los bloques vecinos al foco levantado (ver drawRow). */
+    /** Corrimiento de la línea de «ahora» del eje (su degradado se rehace solo si cambia). */
     private float nowLineTop = Float.NaN;
     private float nowLineBottom = Float.NaN;
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -114,17 +105,15 @@ public final class EpgGuideView extends View implements GuideSurface {
             new android.graphics.PorterDuffColorFilter(0xFFFFFFFF,
                     android.graphics.PorterDuff.Mode.SRC_IN);
     private final RectF rect = new RectF();
-    /** drawTile dibuja solo el fondo del bloque (el hueco del bloque con foco). */
-    private boolean tileBodyOnly;
-    private final Paint shadowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface bold;
     private final Typeface regular;
     private final Typeface medium;
+    private final Typeface semiBold;
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm", Locale.getDefault());
     private final SimpleDateFormat dayFormat = new SimpleDateFormat("EEEE d", Locale.forLanguageTag("es-CL"));
     private final SimpleDateFormat dayKeyFormat = new SimpleDateFormat("yyyyMMdd", Locale.ROOT);
     /**
-     * Etiquetas «HH:mm» por minuto. La guía dibuja decenas de horarios por cuadro (bloques, eje,
+     * Etiquetas «HH:mm» por minuto. La guía dibuja decenas de horarios por cuadro (filas, eje,
      * encabezado) y formatearlos con SimpleDateFormat en cada uno era el mayor costo de dibujo.
      */
     private final android.util.LongSparseArray<String> minuteLabels =
@@ -159,6 +148,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         super(context, attrs);
         regular = AppFonts.regular(context);
         medium = AppFonts.medium(context);
+        semiBold = AppFonts.semiBold(context);
         bold = AppFonts.bold(context);
         textPaint.setTypeface(regular);
         smallPaint.setTypeface(regular);
@@ -204,7 +194,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         invalidate();
     }
 
-    /** «HH:mm» cacheado por minuto: el mismo horario se repite en bloques, eje y encabezado. */
+    /** «HH:mm» cacheado por minuto: el mismo horario se repite en filas, eje y encabezado. */
     private String timeLabel(long millis) {
         long minute = millis / 60_000L;
         String cached = minuteLabels.get(minute);
@@ -248,7 +238,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         return cached;
     }
 
-    /** Título ya recortado para el ancho del bloque: no se vuelve a medir en cada cuadro. */
+    /** Título ya recortado para el ancho de su tramo: no se vuelve a medir en cada cuadro. */
     private String titleLabel(EpgProgramme programme, String title, float room, boolean bold,
                               float gridWidth) {
         if (titleLabelsGridWidth != gridWidth) {
@@ -287,16 +277,11 @@ public final class EpgGuideView extends View implements GuideSurface {
         return cached;
     }
 
-    // ---- Animaciones B (2026-11-14): filas que suben al abrir, marco que viaja, bloque que se levanta ----
+    // ---- Animaciones B (2026-11-14): filas que suben al abrir y texto con foco que viaja ----
     private static final long OPEN_MS = 700L;
     private static final long ROW_STAGGER_MS = 45L;
     private static final long OPEN_TOTAL_MS = OPEN_MS + 12 * ROW_STAGGER_MS;
-    // 0.6.70: el foco ya no se escala. Al crecer un 6 % de su ancho, un bloque largo tapaba
-    // 60 px del vecino y, como los bloques son translúcidos, se veía el texto de abajo como
-    // fantasma. Ahora solo ocupa el hueco entre filas (LIFT_Y por lado) y no crece a los lados.
-    private static final float LIFT_Y_DP = 1.5f;
-    /** Alto extra del fondo del bloque con foco (solo mientras se dibuja ese bloque). */
-    private float tileGrowY;
+    // Sin fondo ni borde que levantar: el foco no se escala ni crece a los lados.
     private ValueAnimator openAnimator;
     private float openElapsedMs = OPEN_TOTAL_MS;
     private ValueAnimator focusAnimator;
@@ -307,18 +292,18 @@ public final class EpgGuideView extends View implements GuideSurface {
     private boolean focusDrawnValid;
     private long focusKeyStart = Long.MIN_VALUE;
     private int focusKeyRow = -1;
-    // Bloque con foco: se dibuja al final, levantado sobre sus vecinos.
+    // Texto con foco: se dibuja al final, en vivo, sobre la escena (sin fondo ni borde).
     private EpgProgramme liftedProgramme;
     private int liftedRow;
     private float liftedLeft, liftedRight, liftedTop, liftedHeight;
     private long liftedWindowStart;
     private float liftedGridLeft, liftedGridWidth;
-    // El bloque empieza en el borde izquierdo de la grilla (programa empezado antes de la ventana).
+    // El texto empieza en el borde izquierdo de la grilla (programa empezado antes de la ventana).
 
     /**
      * Escena estática (fondo, encabezado, eje y filas) grabada una vez en un {@link RenderNode}
      * (0.6.78): los cuadros de animación la reproducen en la GPU y solo dibujan en vivo el
-     * detalle, el bloque con foco y el pie. En la 0.6.76 era un bitmap de 1920 × 1080 dibujado
+     * detalle, el texto con foco y el pie. En la 0.6.76 era un bitmap de 1920 × 1080 dibujado
      * por software: cada fila o cambio de hora lo rasterizaba en la CPU y subía 8 MB a la GPU
      * (medido: 24 % de cuadros tarde, mediana 32 ms al recorrer la Guía).
      */
@@ -326,8 +311,8 @@ public final class EpgGuideView extends View implements GuideSurface {
     private boolean sceneRecorded;
     /**
      * Detalle (canal, título, descripción, horario, «Después»), también grabado (0.6.78): antes
-     * se armaba en cada cuadro, incluido el párrafo de la descripción, mientras el marco del
-     * foco se deslizaba. Se rehace solo cuando cambia el programa enfocado o el minuto.
+     * se armaba en cada cuadro, incluido el párrafo de la descripción, mientras el texto del
+     * foco viajaba. Se rehace solo cuando cambia el programa enfocado o el minuto.
      */
     private final RenderNode heroNode = new RenderNode("guide-hero");
     /*
@@ -419,18 +404,18 @@ public final class EpgGuideView extends View implements GuideSurface {
         float right = width - dp(36);
         if (right <= left) return;
 
-        // Geometría: detalle arriba, eje y filas debajo.
-        float axisBaseline = dp(262);
-        float rowsTop = dp(278);
+        // Geometría (rediseño aprobado): 8 filas fijas apoyadas a 24 dp del borde inferior,
+        // sin fila asomada; el eje sube junto con las filas.
         float rowHeight = dp(30);
-        // Bloques ajustados a sus dos líneas (0.6.13): menos aire entre filas, caben más canales.
         float rowPitch = dp(34);
+        float rowsTop = height - dp(24) - rowHeight - 7 * rowPitch;
+        float axisBaseline = rowsTop - dp(16);
         float gridLeft = dp(150);
         float gridWidth = right - gridLeft;
         long windowStart = navigator.getWindowStart();
         long windowEnd = navigator.getWindowEnd();
 
-        int visibleRows = Math.max(1, (int) ((height - rowsTop - dp(12)) / rowPitch));
+        int visibleRows = 8;
         int focusedRow = navigator.getRow();
         if (focusedRow < firstVisibleRow) firstVisibleRow = focusedRow;
         if (focusedRow >= firstVisibleRow + visibleRows) firstVisibleRow = focusedRow - visibleRows + 1;
@@ -443,8 +428,8 @@ public final class EpgGuideView extends View implements GuideSurface {
                 sceneWidth = (int) width;
                 sceneHeight = (int) height;
                 sceneNode.setPosition(0, 0, sceneWidth, sceneHeight);
-                // Capa propia en la GPU: mientras no cambian las filas (mover el foco, el marco que
-                // se desliza) la escena es una sola textura en vez de ~400 textos por cuadro.
+                // Capa propia en la GPU: mientras no cambian las filas (mover el foco, el texto que
+                // viaja) la escena es una sola textura en vez de ~400 textos por cuadro.
                 sceneNode.setUseCompositingLayer(true, null);
                 sceneKey = Long.MIN_VALUE;
             }
@@ -461,30 +446,31 @@ public final class EpgGuideView extends View implements GuideSurface {
                 sceneRecorded = true;
                 sceneKey = key;
             }
-            // La escena trae todos los bloques, también el que tiene foco, y ese se vuelve a
-            // pintar encima en vivo (levantado y en negrita). Su fondo es translúcido: se veía
-            // el título normal debajo del destacado («nombres dobles»). Se recorta el hueco del
-            // bloque con foco y ahí solo va el fondo; el bloque lo pone drawLiftedFocus.
+            // La escena trae también el texto con foco, y ese se vuelve a pintar encima en vivo
+            // (en negrita): se veía el título normal debajo del destacado («nombres dobles»). Se
+            // recorta su hueco (y el del origen mientras el texto viaja) y ahí solo va el fondo;
+            // el texto en negrita lo pone drawLiftedFocus, sin bloque ni borde.
             updateLifted(focusedRow, rowsTop, rowHeight, rowPitch, gridLeft, gridWidth, windowStart);
             if (liftedProgramme != null) {
                 rect.set(liftedLeft, liftedTop, liftedRight, liftedTop + liftedHeight);
+                boolean clipOrigin = focusDrawnValid && focusProgress < 1f && !focusDrawn.isEmpty()
+                        && (focusDrawn.left != rect.left || focusDrawn.top != rect.top
+                        || focusDrawn.right != rect.right || focusDrawn.bottom != rect.bottom);
                 int outside = canvas.save();
                 canvas.clipOutRect(rect);
+                if (clipOrigin) canvas.clipOutRect(focusDrawn);
                 canvas.drawRenderNode(sceneNode);
                 canvas.restoreToCount(outside);
                 int inside = canvas.save();
                 canvas.clipRect(rect);
                 drawBackground(canvas, width, height);
-                // El bloque como en la escena (fondo y tramo emitido), sin textos.
-                tileBodyOnly = true;
-                try {
-                    drawTile(canvas, liftedRow, liftedProgramme, liftedLeft, liftedRight, liftedTop,
-                            liftedHeight, false, liftedWindowStart, liftedGridLeft,
-                            liftedGridWidth);
-                } finally {
-                    tileBodyOnly = false;
-                }
                 canvas.restoreToCount(inside);
+                if (clipOrigin) {
+                    int originSave = canvas.save();
+                    canvas.clipRect(focusDrawn);
+                    drawBackground(canvas, width, height);
+                    canvas.restoreToCount(originSave);
+                }
             } else {
                 canvas.drawRenderNode(sceneNode);
             }
@@ -523,7 +509,7 @@ public final class EpgGuideView extends View implements GuideSurface {
 
         if (nowMillis >= windowStart && nowMillis < windowEnd && shownRows > 0) {
             // Hora actual: marca cian corta en el eje (0.6.69). Antes bajaba por todas las filas y
-            // tapaba las horas de los bloques («1|7:22»); el tramo emitido ya marca el ahora.
+            // tapaba las horas de los programas («1|7:22»).
             float nowX = xFor(nowMillis, gridLeft, gridWidth, windowStart);
             float lineTop = axisBaseline + dp(3);
             float lineBottom = rowsTop - dp(1);
@@ -546,7 +532,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         shaderPaint.setShader(null);
     }
 
-    /** Fondo, encabezado, eje y filas (sin el detalle ni el bloque con foco, que van en vivo). */
+    /** Fondo, encabezado, eje y filas (sin el detalle ni el texto con foco, que van en vivo). */
     private void drawSceneContent(Canvas target, float width, float height, float left, float right,
                                   float axisBaseline, float rowsTop, float rowHeight, float rowPitch,
                                   float gridLeft, float gridWidth, long windowStart, long windowEnd,
@@ -560,14 +546,12 @@ public final class EpgGuideView extends View implements GuideSurface {
 
         liftedProgramme = null;
         boolean reuseRows = target instanceof RecordingCanvas;
-        for (int index = 0; index <= visibleRows; index++) {
+        for (int index = 0; index < visibleRows; index++) {
             int row = firstVisibleRow + index;
             if (row >= source.rowCount()) break;
             float rowTop = rowsTop + index * rowPitch + rowOffset(index);
             if (rowTop >= height) break;
-            boolean peek = index == visibleRows;
-            int saved = peek ? target.saveLayerAlpha(0, rowTop, width, height, PEEK_ALPHA) : -1;
-            // Todos los bloques se dibujan normales; el del foco se pinta encima, en vivo.
+            // Todos los textos se dibujan normales; el del foco se pinta encima, en vivo.
             if (reuseRows) {
                 RenderNode node = rowNode(row, width, rowHeight, rowPitch, left, right, gridLeft,
                         gridWidth, windowStart, windowEnd);
@@ -577,17 +561,16 @@ public final class EpgGuideView extends View implements GuideSurface {
                 target.restoreToCount(moved);
             } else {
                 drawRow(target, row, rowTop, rowHeight, left, right, gridLeft, gridWidth,
-                        windowStart, windowEnd, false);
+                        windowStart, windowEnd, isFocusedRow(row));
             }
-            if (saved >= 0) target.restoreToCount(saved);
         }
-        if (reuseRows) keepRowNodes(firstVisibleRow, firstVisibleRow + visibleRows);
+        if (reuseRows) keepRowNodes(firstVisibleRow, firstVisibleRow + visibleRows - 1);
     }
 
     /**
      * Fila grabada en su propio {@link RenderNode} (0.6.85): al bajar una fila la escena se
      * rehace reutilizando las filas que siguen visibles y solo graba la que entra. Antes se
-     * volvían a medir y armar los ~400 textos y bloques de todas las filas en cada paso.
+     * volvían a medir y armar los ~400 textos de todas las filas en cada paso.
      */
     private RenderNode rowNode(int row, float width, float rowHeight, float rowPitch, float left,
                                float right, float gridLeft, float gridWidth, long windowStart,
@@ -606,20 +589,26 @@ public final class EpgGuideView extends View implements GuideSurface {
         int w = (int) Math.ceil(width);
         int h = (int) Math.ceil(rowPitch);
         cached.node.setPosition(0, 0, w, h);
-        // Sombras de texto y bloques pueden salir apenas del alto de la fila.
+        // Las sombras de texto pueden salir apenas del alto de la fila.
         cached.node.setClipToBounds(false);
         RecordingCanvas recording = cached.node.beginRecording(w, h);
         long liveNow = nowMillis;
         nowMillis = rowClockMillis;
         try {
             drawRow(recording, row, 0f, rowHeight, left, right, gridLeft, gridWidth,
-                    windowStart, windowEnd, false);
+                    windowStart, windowEnd, isFocusedRow(row));
         } finally {
             nowMillis = liveNow;
             cached.node.endRecording();
         }
         cached.key = key;
         return cached.node;
+    }
+
+    /** Fila con el foco de grilla (número en blanco a 10 sp; su texto lo dibuja el foco en vivo). */
+    private boolean isFocusedRow(int row) {
+        return source != null && navigator != null && row == navigator.getRow()
+                && !source.filtersFocused();
     }
 
     /** Todo lo que cambia lo que dibuja {@link #drawRow} sin foco. */
@@ -634,7 +623,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         key = 31 * key + source.rowCount();
         key = 31 * key + source.selectedFilter();
         key = 31 * key + (row == source.playingRow() ? 1 : 0);
-        key = 31 * key + Float.floatToIntBits(tileGrowY);
+        key = 31 * key + (isFocusedRow(row) ? 1 : 0);
         return key;
     }
 
@@ -693,23 +682,17 @@ public final class EpgGuideView extends View implements GuideSurface {
             for (RenderNode node : openRowNodes) node.discardDisplayList();
             openRowNodes.clear();
             liftedProgramme = null;
-            for (int index = 0; index <= visibleRows; index++) {
+            for (int index = 0; index < visibleRows; index++) {
                 int row = firstVisibleRow + index;
                 if (row >= source.rowCount()) break;
                 float rowTop = rowsTop + index * rowPitch;
                 if (rowTop >= height) break;
                 RenderNode node = new RenderNode("guide-open-row");
                 node.setPosition(0, 0, w, h);
-                boolean peek = index == visibleRows;
-                if (peek) {
-                    // La fila que asoma va tenue: la opacidad la aplica el nodo (antes saveLayer).
-                    node.setAlpha(PEEK_ALPHA / 255f);
-                    node.setClipRect(new android.graphics.Rect(0, (int) rowTop, w, h));
-                }
                 RecordingCanvas recording = node.beginRecording(w, h);
                 try {
                     drawRow(recording, row, rowTop, rowHeight, left, right, gridLeft, gridWidth,
-                            windowStart, windowEnd, false);
+                            windowStart, windowEnd, isFocusedRow(row));
                 } finally {
                     node.endRecording();
                 }
@@ -736,9 +719,10 @@ public final class EpgGuideView extends View implements GuideSurface {
     }
 
     /**
-     * Clave de la escena cacheada: no depende del foco (el detalle y el bloque con foco se
-     * dibujan en vivo); cambia con la ventana, el filtro, el minuto o el
-     * contenido marcado con {@link #invalidateScene()}.
+     * Clave de la escena cacheada: depende de la fila con foco solo por su número (el detalle y
+     * el texto con foco se dibujan en vivo; al cambiar de fila solo se regraban esas dos filas);
+     * cambia con la ventana, el filtro, el minuto o el contenido marcado con
+     * {@link #invalidateScene()}.
      */
     private long sceneKey(long windowStart, int visibleRows) {
         long key = 1125899906842597L;
@@ -750,6 +734,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         key = 31 * key + source.selectedFilter();
         key = 31 * key + source.playingRow();
         key = 31 * key + nowMillis / 60_000L;
+        key = 31 * key + (navigator == null ? -1 : navigator.getRow());
         key = 31 * key + (source.filtersFocused() ? 1 : 0);
         key = 31 * key + sceneRevision;
         return key;
@@ -883,7 +868,7 @@ public final class EpgGuideView extends View implements GuideSurface {
         if (filters == null || filters.isEmpty()) return;
         int selected = Math.max(0, Math.min(source.selectedFilter(), filters.size() - 1));
         String category = filters.get(selected);
-        textPaint.setTypeface(medium);
+        textPaint.setTypeface(semiBold);
         textPaint.setTextSize(sp(10.5f));
         textPaint.setColor(YELLOW);
         canvas.drawText(category, left, baseline, textPaint);
@@ -919,14 +904,9 @@ public final class EpgGuideView extends View implements GuideSurface {
         EpgProgramme programme = EpgGuideNavigator.programmeAt(programmes, navigator.getFocusMillis());
         float heroWidth = Math.min(dp(500), (right - left) * 0.56f);
 
-        // «● TVN · 001 · NACIONALES»: el punto verde, si es el canal que se está viendo.
-        float eyebrowBaseline = dp(89);
+        // «TVN · 001 · NACIONALES» (sin punto verde: lo que se está viendo va en la grilla).
+        float eyebrowBaseline = dp(72);
         float x = left;
-        if (row == source.playingRow()) {
-            fillPaint.setColor(GREEN);
-            canvas.drawCircle(x + dp(2), eyebrowBaseline - sp(2.6f), dp(2), fillPaint);
-            x += dp(10);
-        }
         String meta = source.name(row) + " · " + rowNumber(row);
         String category = source.category(row);
         if (!TextUtils.isEmpty(category)) meta += " · " + category;
@@ -1069,21 +1049,15 @@ public final class EpgGuideView extends View implements GuideSurface {
     private void drawRow(Canvas canvas, int row, float rowTop, float rowHeight, float left, float right,
                          float gridLeft, float gridWidth, long windowStart, long windowEnd,
                          boolean selected) {
-        // Canal: número (blanco si es el de la fila enfocada o el que se ve; este con punto
-        // verde) y logo.
+        // Canal: número (blanco si es el de la fila enfocada o el que se ve) y logo, sin punto.
         boolean playing = row == source.playingRow();
         textPaint.setTypeface(regular);
-        textPaint.setTextSize(sp(9));
+        float numberTextSize = sp(selected ? 10f : 9f);
+        textPaint.setTextSize(numberTextSize);
         textPaint.setLetterSpacing(0.04f);
         textPaint.setColor(selected || playing ? WHITE : LABEL);
-        float centerBaseline = rowTop + rowHeight / 2f + sp(3.2f);
-        String number = rowNumber(row);
-        canvas.drawText(number, left, centerBaseline, textPaint);
-        if (playing) {
-            fillPaint.setColor(GREEN);
-            canvas.drawCircle(left + textPaint.measureText(number) + dp(6), centerBaseline - sp(3.1f),
-                    dp(1.75f), fillPaint);
-        }
+        float centerBaseline = rowTop + rowHeight / 2f + numberTextSize * 0.36f;
+        canvas.drawText(rowNumber(row), left, centerBaseline, textPaint);
         textPaint.setLetterSpacing(0f);
         float logoLeft = left + dp(33);
         float logoWidth = dp(60 * LogoFit.LOGO_SCALE);
@@ -1095,9 +1069,11 @@ public final class EpgGuideView extends View implements GuideSurface {
                     dp(44 * LogoFit.LOGO_SCALE) * dp(15 * LogoFit.LOGO_SCALE), logoWidth,
                     dp(22 * LogoFit.LOGO_SCALE), true);
         } else {
+            textPaint.setTextSize(sp(9));
             textPaint.setColor(selected ? WHITE : TEXT_FUTURE);
             canvas.drawText(TextUtils.ellipsize(source.name(row), textPaint, gridLeft - logoLeft - dp(8),
-                    TextUtils.TruncateAt.END).toString(), logoLeft, centerBaseline, textPaint);
+                    TextUtils.TruncateAt.END).toString(), logoLeft,
+                    rowTop + rowHeight / 2f + sp(9) * 0.36f, textPaint);
         }
 
         List<EpgProgramme> programmes = windowProgrammes(row, windowStart, windowEnd);
@@ -1108,7 +1084,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             textPaint.setTextSize(sp(10));
             textPaint.setColor(TEXT_PAST);
             canvas.drawText(getContext().getString(R.string.epg_no_information),
-                    gridLeft + dp(9), centerBaseline, textPaint);
+                    gridLeft + dp(2), rowTop + dp(11.5f), textPaint);
             return;
         }
         for (EpgProgramme programme : programmes) {
@@ -1117,11 +1093,11 @@ public final class EpgGuideView extends View implements GuideSurface {
             float blockRight = Math.min(right, xFor(programme.getStopMillis(), gridLeft, gridWidth, windowStart));
             if (blockRight - blockLeft < dp(6)) continue;
             boolean focused = programme == focusedProgramme;
-            // Bloque: ocupa todo el programa (antes solo se veía el texto y parecía terminar ahí).
+            // Tramo del programa: el texto empieza 2 dp después de su inicio (1 + 1 acá y en drawTile).
             float tileLeft = blockLeft + dp(1);
             float tileRight = blockRight - dp(1);
             if (focused) {
-                // Animaciones B: el bloque con foco se dibuja al final, levantado (drawLiftedFocus).
+                // Animaciones B: el texto con foco se dibuja al final, en vivo (drawLiftedFocus).
                 liftedProgramme = programme;
                 liftedRow = row;
                 liftedLeft = tileLeft;
@@ -1138,74 +1114,59 @@ public final class EpgGuideView extends View implements GuideSurface {
         }
     }
 
-    /** Un bloque de programa: fondo, tramo emitido, título y horario. */
+    /** Un programa de la grilla: título y segunda línea sobre el fondo, sin bloque. */
     private void drawTile(Canvas canvas, int row, EpgProgramme programme, float tileLeft, float tileRight,
                           float rowTop, float rowHeight, boolean focused,
                           long windowStart, float gridLeft, float gridWidth) {
-        {
-            boolean past = programme.getStopMillis() <= nowMillis;
-            boolean onAir = programme.getStartMillis() <= nowMillis && !past;
-            float radius = dp(3);
-            rect.set(tileLeft, rowTop - tileGrowY, tileRight, rowTop + rowHeight + tileGrowY);
-            fillPaint.setColor(focused ? TILE_FOCUSED : onAir ? TILE_ON_AIR : TILE);
-            canvas.drawRoundRect(rect, radius, radius, fillPaint);
-            if (onAir && !focused) {
-                float nowX = Math.min(tileRight, xFor(nowMillis, gridLeft, gridWidth, windowStart));
-                if (nowX > tileLeft) {
-                    int saved = canvas.save();
-                    canvas.clipRect(tileLeft, rowTop, nowX, rowTop + rowHeight);
-                    fillPaint.setColor(TILE_ELAPSED);
-                    canvas.drawRoundRect(rect, radius, radius, fillPaint);
-                    canvas.restoreToCount(saved);
-                }
-            }
-            // 0.6.69 (mockup aprobado): un programa que empezó antes de la ventana lleva una barra
-            // a la izquierda en vez de «‹ » pegada al título, y dice desde cuándo y cuánto queda.
-            boolean startedBefore = programme.getStartMillis() < windowStart;
-            if (startedBefore) {
-                int saved = canvas.save();
-                canvas.clipRect(tileLeft, rowTop - tileGrowY, tileLeft + dp(2), rowTop + rowHeight + tileGrowY);
-                fillPaint.setColor(onAir || focused ? CYAN : TEXT_PAST);
-                canvas.drawRoundRect(rect, radius, radius, fillPaint);
-                canvas.restoreToCount(saved);
-            }
-            float textLeft = tileLeft + (startedBefore ? dp(9) : dp(7));
-            float textWidth = tileRight - textLeft - dp(6);
-            // Bloques angostos sin texto: dos letras y media hora cortada se encimaban.
-            if (tileBodyOnly || textWidth < dp(34)) return;
-            String title = programme.getTitle();
-            boolean reminded = source.hasReminder(row, programme);
-            textPaint.setTextSize(sp(10));
-            textPaint.setTypeface(focused ? bold : regular);
-            textPaint.setColor(focused ? WHITE : onAir ? TEXT_ON_AIR : past ? TEXT_PAST : TEXT_FUTURE);
-            float titleRoom = reminded ? textWidth - dp(10) : textWidth;
-            String shownTitle = titleLabel(programme, title, Math.max(0f, titleRoom), focused,
-                    gridWidth);
-            // Título y horario centrados en el alto del bloque.
-            float titleBaseline = rowTop + dp(13);
-            canvas.drawText(shownTitle, textLeft, titleBaseline, textPaint);
-            float titleWidth = textPaint.measureText(shownTitle);
-            if (reminded && titleRoom > dp(14)) {
-                drawReminderRing(canvas, textLeft + titleWidth + dp(6), titleBaseline - sp(3.3f));
-            }
-            textPaint.setTypeface(regular);
+        boolean past = programme.getStopMillis() <= nowMillis;
+        boolean onAir = programme.getStartMillis() <= nowMillis && !past;
+        // El texto empieza 2 dp después del inicio del programa y deja 11 dp antes del siguiente.
+        float textLeft = tileLeft + dp(1);
+        float textWidth = tileRight - textLeft - dp(11);
+        // Tramos angostos sin texto: dos letras y media hora cortada se encimaban.
+        if (textWidth < dp(34)) return;
+        String title = programme.getTitle();
+        boolean reminded = source.hasReminder(row, programme);
+        textPaint.setTextSize(sp(10));
+        textPaint.setTypeface(focused ? bold : regular);
+        textPaint.setColor(focused ? WHITE : onAir ? TEXT_ON_AIR : past ? TEXT_PAST : TEXT_FUTURE);
+        float titleRoom = reminded ? textWidth - dp(10) : textWidth;
+        String shownTitle = titleLabel(programme, title, Math.max(0f, titleRoom), focused,
+                gridWidth);
+        float titleBaseline = rowTop + dp(11.5f);
+        canvas.drawText(shownTitle, textLeft, titleBaseline, textPaint);
+        float titleWidth = textPaint.measureText(shownTitle);
+        if (reminded && titleRoom > dp(14)) {
+            drawReminderClock(canvas, textLeft + titleWidth + dp(7.5f),
+                    rowTop + dp(11.5f) - dp(3.6f), textPaint.getColor());
+        }
+        textPaint.setTypeface(regular);
+        smallPaint.setTextSize(sp(7));
+        float secondBaseline = rowTop + dp(25);
+        if (onAir && row == source.playingRow()) {
+            // Solo lo que se está viendo: «QUEDAN N MIN» en cian, en vez del horario.
+            smallPaint.setTypeface(medium);
+            smallPaint.setLetterSpacing(0.14f);
+            smallPaint.setColor(CYAN);
+            String remaining = getContext().getString(R.string.guide_remaining,
+                    formatDuration(programme.getStopMillis() - nowMillis))
+                    .toUpperCase(Locale.forLanguageTag("es-CL"));
+            canvas.drawText(TextUtils.ellipsize(remaining, smallPaint, textWidth,
+                    TextUtils.TruncateAt.END).toString(), textLeft, secondBaseline, smallPaint);
+            smallPaint.setLetterSpacing(0f);
             smallPaint.setTypeface(regular);
-            smallPaint.setTextSize(sp(7));
+        } else {
+            smallPaint.setTypeface(regular);
             smallPaint.setColor(focused ? TIME_FOCUSED : onAir ? TIME_ON_AIR : TIME_OTHER);
-            String rangeText = startedBefore && onAir
-                    ? getContext().getString(R.string.guide_since,
-                            timeLabel(programme.getStartMillis()),
-                            formatDuration(programme.getStopMillis() - nowMillis))
-                    : range(programme);
-            String range = TextUtils.ellipsize(rangeText, smallPaint, textWidth,
-                    TextUtils.TruncateAt.END).toString();
-            canvas.drawText(range, textLeft, rowTop + dp(23.5f), smallPaint);
+            canvas.drawText(TextUtils.ellipsize(range(programme), smallPaint, textWidth,
+                    TextUtils.TruncateAt.END).toString(), textLeft, secondBaseline, smallPaint);
         }
     }
 
     /**
-     * Bloque con foco levantado (su fondo ocupa el hueco entre filas, con resorte y sombra; no crece a los lados) y su marco blanco, que
-     * viaja con resorte desde el bloque anterior en vez de saltar.
+     * Texto con foco en vivo, sin bloque ni borde: la escena recorta el hueco del objetivo (y el
+     * del origen mientras viaja) para que no se vea el título normal debajo; el texto en negrita
+     * viaja con resorte desde el anterior en vez de saltar, con el ancho del objetivo.
      */
     private void drawLiftedFocus(Canvas canvas) {
         if (liftedProgramme == null) {
@@ -1225,30 +1186,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             }
         }
         float glide = focusProgress >= 1f ? 1f : Motion.SPRING_SOFT.getInterpolation(focusProgress);
-        float liftShare = focusProgress >= 1f ? 1f : Motion.SPRING.getInterpolation(focusProgress);
-        float growY = dp(LIFT_Y_DP) * Math.max(0f, liftShare);
-        focusTarget.set(liftedLeft, liftedTop - growY, liftedRight, liftedTop + liftedHeight + growY);
-
-        rect.set(focusTarget);
-        // Sombra suave alrededor del bloque levantado (solo afuera: el bloque sigue dejando ver
-        // el video, como todos los bloques).
-        float shadow = Math.max(0f, Math.min(1f, liftShare));
-        if (shadow > 0f) {
-            int shadowSave = canvas.save();
-            canvas.clipOutRect(rect);
-            shadowPaint.setColor(BASE);
-            // Radio fijo (0.6.78): solo cambia la opacidad, así la GPU reutiliza el desenfoque
-            // en vez de recalcularlo en cada cuadro del deslizamiento.
-            shadowPaint.setShadowLayer(dp(5), 0f, dp(2), ((int) (0x8C * shadow) << 24));
-            canvas.drawRoundRect(rect, dp(3), dp(3), shadowPaint);
-            canvas.restoreToCount(shadowSave);
-        }
-        // El fondo ocupa el hueco entre filas; el texto queda donde estaba, sin saltar.
-        tileGrowY = growY;
-        drawTile(canvas, liftedRow, liftedProgramme, liftedLeft, liftedRight, liftedTop, liftedHeight, true,
-                liftedWindowStart, liftedGridLeft, liftedGridWidth);
-        tileGrowY = 0f;
-
+        focusTarget.set(liftedLeft, liftedTop, liftedRight, liftedTop + liftedHeight);
         if (glide >= 1f || !focusDrawnValid) {
             focusDrawn.set(focusTarget);
         } else {
@@ -1259,13 +1197,10 @@ public final class EpgGuideView extends View implements GuideSurface {
                     focusFrom.bottom + (focusTarget.bottom - focusFrom.bottom) * glide);
         }
         focusDrawnValid = true;
-        fillPaint.setStyle(Paint.Style.STROKE);
-        fillPaint.setStrokeWidth(dp(1));
-        fillPaint.setColor(TILE_FOCUS_BORDER);
-        rect.set(focusDrawn);
-        rect.inset(dp(0.5f), dp(0.5f));
-        canvas.drawRoundRect(rect, dp(3), dp(3), fillPaint);
-        fillPaint.setStyle(Paint.Style.FILL);
+        float textLeft = focusDrawn.left;
+        float textRight = textLeft + (liftedRight - liftedLeft);
+        drawTile(canvas, liftedRow, liftedProgramme, textLeft, textRight, focusDrawn.top, liftedHeight, true,
+                liftedWindowStart, liftedGridLeft, liftedGridWidth);
     }
 
     /** Recordatorio: anillo cian sin relleno, centrado en ({@code cx}, {@code cy}). */
@@ -1274,6 +1209,19 @@ public final class EpgGuideView extends View implements GuideSurface {
         fillPaint.setStrokeWidth(dp(0.75f));
         fillPaint.setColor(CYAN);
         canvas.drawCircle(cx, cy, dp(2.4f), fillPaint);
+        fillPaint.setStyle(Paint.Style.FILL);
+    }
+
+    /** Recordatorio en la grilla: relojito del color del título, agujas a las 12 y a las 3. */
+    private void drawReminderClock(Canvas canvas, float cx, float cy, int color) {
+        float radius = dp(3.6f);
+        fillPaint.setStyle(Paint.Style.STROKE);
+        fillPaint.setStrokeWidth(dp(0.8f));
+        fillPaint.setStrokeCap(Paint.Cap.ROUND);
+        fillPaint.setColor(color);
+        canvas.drawCircle(cx, cy, radius, fillPaint);
+        canvas.drawLine(cx, cy, cx, cy - radius * 0.62f, fillPaint);
+        canvas.drawLine(cx, cy, cx + radius * 0.5f, cy, fillPaint);
         fillPaint.setStyle(Paint.Style.FILL);
     }
 
