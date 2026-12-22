@@ -1414,8 +1414,18 @@ abstract class MainSelector extends MainGuide {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             params.gravity = Gravity.END;
-            params.bottomMargin = dp(8);
+            // Una línea (24 dp) sobre «Ocultar en esta TV · Papelera».
+            android.graphics.Paint action = textPaint(AppFonts.regular(this), TYPE_ACTION_SP);
+            params.bottomMargin = baselineGap(action, action, 24f);
+            promoteRow.setClipChildren(false);
             stageRight.addView(promoteRow, 0, params);
+            // Sobresale del escenario en vez de agrandarlo: la calidad grande no se mueve.
+            ((LinearLayout.LayoutParams) stageRight.getLayoutParams()).topMargin = -dp(24f);
+            for (android.view.ViewParent parent = stageRight.getParent();
+                    parent instanceof ViewGroup; parent = parent.getParent()) {
+                ((ViewGroup) parent).setClipChildren(false);
+                if (((ViewGroup) parent).getId() == R.id.source_selector_panel) break;
+            }
             Runnable click = () -> confirmPromoteMain(channel, manualBackup);
             sourceActionRunnables.add(click);
             registerMinimalItem(promote, SelectorBlocks.Block.PROMOTE,
