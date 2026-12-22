@@ -840,6 +840,8 @@ abstract class MainSelector extends MainGuide {
     /** Pie de la columna y aire a los lados para la marca, que es más ancha que su barra. */
     void padPulseColumn(LinearLayout column) {
         column.setPadding(dp(COLUMN_BLEED_DP), 0, dp(COLUMN_BLEED_DP), dp(PULSE_FOOT_DP));
+        column.setClipChildren(false);
+        column.setClipToPadding(false);
     }
 
     /** Entre columnas hay 44 dp a la vista: se descuenta el aire interno de cada una. */
@@ -1498,11 +1500,25 @@ abstract class MainSelector extends MainGuide {
     @Override
     void updateStageTechLine(String line) {
         if (!isSourceSelectorVisible()) return;
+        refreshPlayingHeroLive();
         if (stageTechView == null || stageTechView.getParent() != stageRight) {
             attachStageTech();
             return;
         }
         setTextIfChanged(stageTechView, line == null ? "" : line);
+    }
+
+    /**
+     * El grande sigue a lo que suena aunque el selector se haya abierto antes del primer cuadro.
+     * No toca el aviso de consulta ni los datos de una barra con foco.
+     */
+    void refreshPlayingHeroLive() {
+        if (sourceCandidateTask != null || selectorBlocks == null || playbackOptions.isEmpty()) return;
+        if (AppStrings.isBlank(minimalHeroQuality())) return;
+        if (selectorBlocks.mode() == SelectorBlocks.Mode.INSIDE
+                && (selectorBlocks.isCurrent(SelectorBlocks.Block.SIGNALS)
+                || selectorBlocks.isCurrent(SelectorBlocks.Block.TVVOO))) return;
+        restorePlayingHero();
     }
 
     /**
@@ -1549,10 +1565,12 @@ abstract class MainSelector extends MainGuide {
      * nunca se inventa).
      */
     void applyHeroMeta(List<String> parts, Boolean scanInterlaced) {
-        sourceSelectorStatus.setText(TextUtils.join(" · ", parts));
+        setTextIfChanged(sourceSelectorStatus, TextUtils.join(" · ", parts));
         ViewGroup.LayoutParams statusParams = sourceSelectorStatus.getLayoutParams();
-        if (statusParams instanceof LinearLayout.LayoutParams) {
-            ((LinearLayout.LayoutParams) statusParams).setMarginStart(parts.isEmpty() ? 0 : dp(11));
+        int marginStart = parts.isEmpty() ? 0 : dp(11);
+        if (statusParams instanceof LinearLayout.LayoutParams
+                && ((LinearLayout.LayoutParams) statusParams).getMarginStart() != marginStart) {
+            ((LinearLayout.LayoutParams) statusParams).setMarginStart(marginStart);
             sourceSelectorStatus.setLayoutParams(statusParams);
         }
         TextView scan = heroScanView();
@@ -1581,7 +1599,7 @@ abstract class MainSelector extends MainGuide {
     /** Al salir de las barras, el grande vuelve a lo que está sonando. */
     void restorePlayingHero() {
         String hero = minimalHeroQuality();
-        sourceSelectorTitle.setText(!AppStrings.isBlank(hero)
+        setTextIfChanged(sourceSelectorTitle, !AppStrings.isBlank(hero)
                 ? hero : minimalHeroFallbackTitle);
         updateHeroMeta();
     }
@@ -1899,6 +1917,8 @@ abstract class MainSelector extends MainGuide {
             calidadRow.setGravity(Gravity.BOTTOM);
             calidadRow.setClipChildren(false);
             calidadColumn.setClipChildren(false);
+            // Sin esto el relleno recorta la última letra del encabezado en SemiBold.
+            calidadColumn.setClipToPadding(false);
             calidadColumn.setPadding(0, 0, dp(COLUMN_BLEED_DP), 0);
             calidadColumn.addView(calidadRow, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
