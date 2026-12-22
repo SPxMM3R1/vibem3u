@@ -17,12 +17,14 @@ import com.google.zxing.EncodeHintType;
 import com.google.zxing.WriterException;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
 import java.io.IOException;
 import java.text.DateFormat;
-import java.util.Collections;
+import java.util.EnumMap;
 import java.util.Date;
 import java.util.Locale;
+import java.util.Map;
 
 /** Escenas de Highfly Premium: vincular con QR, token vencido y gestionar la cuenta. */
 final class PremiumScenes {
@@ -224,8 +226,11 @@ final class PremiumScenes {
      * por el {@code ImageView} dentro del cuadro blanco.
      */
     static Bitmap qrBitmap(String text, int size) throws WriterException {
-        BitMatrix matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 1, 1,
-                Collections.singletonMap(EncodeHintType.MARGIN, 0));
+        Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
+        hints.put(EncodeHintType.MARGIN, 0);
+        // Corrección media, como el QR del mockup: se lee mejor de lejos que con la mínima.
+        hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+        BitMatrix matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 1, 1, hints);
         int modules = matrix.getWidth();
         int modulePx = Math.max(1, size / modules);
         int width = modules * modulePx;
