@@ -190,6 +190,8 @@ final class LogoFit {
     static final float INK_MEDIAN_FRACTION = 0.44f;
     /** Lienzo de la familia ESPN (512) sobre lo que ocupa ESPN 7 (509). */
     static final float ESPN_WIDTH_FACTOR = 512f / 509f;
+    /** De la medida por tinta de la G (71,1 px de alto) a la de Golden en la hoja (81,2). */
+    static final float GOLDEN_OSD_SCALE = 1.142f;
     /** Texto de abajo en la Guía: fracción del ancho y del alto de la fila de letras. */
     static final float GUIDE_BELOW_WIDTH = 0.6f;
     static final float GUIDE_BELOW_HEIGHT = 0.5f;
@@ -343,6 +345,12 @@ final class LogoFit {
         if (coverage != null && "family:espn".equals(key)) {
             // En el OSD las hojas aprobadas miden la familia con las 509 columnas de ESPN 7.
             factor = (factor == null ? 1f : factor) * ESPN_WIDTH_FACTOR;
+        }
+        if (coverage != null && "family:golden".equals(key)) {
+            // La G de los tres mide igual, al tamaño que tiene Golden en la hoja aprobada.
+            area *= GOLDEN_OSD_SCALE * GOLDEN_OSD_SCALE;
+            maxWidth *= GOLDEN_OSD_SCALE;
+            maxHeight *= GOLDEN_OSD_SCALE;
         }
         int[] hboFile = HBO_BITMAPS.get(bitmap);
         if (hboFile != null) {
@@ -594,6 +602,8 @@ final class LogoFit {
         if (path.contains("golden-familia/") && GOLDEN_FILES.contains(base)) return "golden";
         // ESPN Premium comparte las letras y el lienzo de ESPN 7.
         if ("espn-premium".equals(base)) return "espn";
+        // TNT Sports Premium se mide como sus hermanos y a tamaño de archivo (718×226).
+        if ("tnt-sports-premium".equals(base)) return "tnt-sports";
         return EXACT_FAMILIES.contains(base) ? base : null;
     }
 
