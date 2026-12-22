@@ -4,15 +4,15 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.09** (327): rediseño aprobado y lo de «Novedades de la 0.7.09»: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.09
+- **0.7.10** (328): lo de «Novedades de la 0.7.10»: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.10
+- **0.7.09** (327): rediseño aprobado.
 - **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158).
 - **0.7.06–0.7.07** (324–325): rediseño implícito (reemplazado en 0.7.08); #151.
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
-- **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
-## Sin publicar
+## Novedades de la 0.7.10
 
 - Velos y sombras en negro puro, no azulado (`#020509`).
 - Guía: logos y detalle centrados, 3 h 30; hora, fecha y clima (ciudad por IP o a mano).
