@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sombra ovalada del recordatorio (rediseño «ventanas chicas», mockup 22-recordatorio):
+     shade(1560, 90, 800, 330, 1) del script, en dp: centro a 45 dp del borde superior,
+     radio horizontal 400 dp y vertical 165 dp. La vista de 330 dp se estira a lo ancho
+     (scaleX en reminder_overlay.xml) para que el círculo sea ese óvalo; el centro va
+     corrido arriba (centerY 45/330) porque el óvalo nace sobre el borde de la pantalla.
+     #020509 suave, sin borde visible; llega a transparente antes del borde izquierdo e
+     inferior de la ventana. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:dither="true"
+    android:shape="rectangle">
+    <gradient
+        android:centerColor="#C7020509"
+        android:centerX="0.5"
+        android:centerY="0.13636"
+        android:endColor="#00020509"
+        android:gradientRadius="165dp"
+        android:startColor="#F2020509"
+        android:type="radial" />
+</shape>

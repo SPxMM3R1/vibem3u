@@ -181,6 +181,14 @@ final class SceneDialog {
             if (child.getVisibility() == View.GONE
                     || !(params instanceof ViewGroup.MarginLayoutParams)) continue;
             ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+            // Reanclar una vista permanente (pantalla de error) parte del margen original:
+            // si no, cada vez se come el redondeo al píxel entero de la acción anterior.
+            Object original = child.getTag(R.id.scene24_original_margin_end);
+            if (original instanceof Integer) {
+                margins.setMarginEnd((Integer) original);
+            } else {
+                child.setTag(R.id.scene24_original_margin_end, margins.getMarginEnd());
+            }
             if (margins.getMarginEnd() <= 0) continue;
             android.widget.Button button = (android.widget.Button) child;
             float regular = AppFonts.width(button, AppFonts.regular(button.getContext()));
@@ -191,6 +199,32 @@ final class SceneDialog {
             actual += width + margins.getMarginEnd();
             button.setLayoutParams(margins);
         }
+    }
+
+    /**
+     * Acciones Scene24 fuera de una escena (pantalla de error, «Ver» del recordatorio):
+     * el mismo foco SemiBold con ancho reservado que en las escenas, sin tocar las demás
+     * vistas. Quien muestra debe pedir el foco inicial y llamar a
+     * {@link #applyAndAnchorWindow24Buttons} si hay vecinas separadas por margen.
+     */
+    static void window24WhenFocused(View... views) {
+        for (View view : views) {
+            if (view == null) continue;
+            setupWindow24Buttons(view);
+            View.OnFocusChangeListener previous = view.getOnFocusChangeListener();
+            view.setOnFocusChangeListener((v, focused) -> {
+                setWindow24Button(v, focused);
+                if (previous != null) previous.onFocusChange(v, focused);
+            });
+            setWindow24Button(view, view.isFocused());
+        }
+    }
+
+    /** Aplica el ancho reservado y reancla las acciones separadas por margen (ver arriba). */
+    static void applyAndAnchorWindow24Buttons(View root, View initialFocus) {
+        if (root == null) return;
+        applyWindow24Buttons(root);
+        root.post(() -> anchorWindow24Buttons(root, initialFocus));
     }
 
     /** Lo mismo para acciones fuera de una escena (aviso de calidad). */

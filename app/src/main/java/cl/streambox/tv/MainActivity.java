@@ -183,7 +183,7 @@ public final class MainActivity extends MainSelector {
         noticeOverlay = findViewById(R.id.notice_overlay);
         noticeText = findViewById(R.id.notice_text);
         if (playbackErrorRetry != null) {
-            SceneDialog.boldWhenFocused(playbackErrorRetry, playbackErrorSecondary);
+            SceneDialog.window24WhenFocused(playbackErrorRetry, playbackErrorSecondary);
         }
         clock = findViewById(R.id.clock);
         android.view.ViewStub detailStub = findViewById(R.id.programme_detail_stub);

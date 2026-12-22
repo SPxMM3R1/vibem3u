@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Aviso breve (0.5.99): una línea flotante abajo al centro sobre una sombra suave; reemplaza
-     los Toast grises de Android en el estilo moderno. -->
+<!-- Aviso breve (rediseño «ventanas chicas», mockup 22-aviso): una línea centrada con la
+     base a 24 dp del borde inferior (MainOverlays la ubica al mostrar; el margen de acá
+     descuenta la bajada de 11 sp), sobre una sola sombra ovalada. Dentro de la Guía el
+     aviso va arriba a la derecha con su propia sombra (notice_guide_shade, sin cambios)
+     y este XML solo lo deja como estaba. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/notice_overlay"
     android:layout_width="match_parent"
@@ -10,15 +13,18 @@
     android:focusable="false"
     android:visibility="gone">
 
-    <!-- Sombra: círculo de 170 dp que se desvanece dentro de su caja, estirado a lo ancho. -->
+    <!-- Óvalo de 1150 × 270 dp con centro 10 dp bajo el borde: vista cuadrada de 270 dp
+         estirada a lo ancho (scaleX 575/135), apoyada 145 dp bajo el borde inferior. -->
     <View
         android:id="@+id/notice_shade_view"
-        android:layout_width="340dp"
-        android:layout_height="170dp"
+        android:layout_width="270dp"
+        android:layout_height="270dp"
         android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="-145dp"
         android:background="@drawable/notice_shade"
-        android:scaleX="3.2"
-        android:transformPivotY="170dp" />
+        android:scaleX="4.259259"
+        android:transformPivotX="135dp"
+        android:transformPivotY="135dp" />
 
     <!-- Sombra del aviso dentro de la Guía (MainOverlays la ubica y estira según el aviso;
          fuera de la Guía queda gone y manda la de arriba). -->
@@ -35,8 +41,8 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
-        android:layout_marginBottom="40dp"
-        android:drawablePadding="8dp"
+        android:layout_marginBottom="21.5dp"
+        android:drawablePadding="7dp"
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:includeFontPadding="false"

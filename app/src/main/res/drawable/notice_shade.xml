@@ -1,17 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sombra del aviso breve (0.5.99). 0.6.05: el radio cabe en la vista (170 dp) y llega a
-     transparente antes del borde; antes medía 360 dp y se cortaba en seco arriba (foto del
-     usuario). La vista se estira a lo ancho (scaleX) para que sea un óvalo. Con tramado para
-     que no se vean anillos sobre video claro. -->
+<!-- Sombra del aviso breve fuera de la Guía (rediseño «ventanas chicas», mockup 22-aviso):
+     shade(960, 1100, 1150, 270, 1) del script, en dp: centro a 10 dp bajo el borde
+     inferior, radio horizontal 575 dp y vertical 135 dp. La vista cuadrada de 270 dp se
+     estira a lo ancho (scaleX en notice_overlay.xml) para que el círculo sea ese óvalo.
+     #020509 suave, sin borde visible. La sombra dentro de la Guía es otra
+     (guide_notice_shade) y no cambia. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:dither="true"
     android:shape="rectangle">
     <gradient
-        android:centerColor="#8C000000"
+        android:centerColor="#8C020509"
         android:centerX="0.5"
-        android:centerY="1.0"
-        android:endColor="#00000000"
-        android:gradientRadius="168dp"
-        android:startColor="#D9000000"
+        android:centerY="0.5"
+        android:endColor="#00020509"
+        android:gradientRadius="135dp"
+        android:startColor="#D9020509"
         android:type="radial" />
 </shape>

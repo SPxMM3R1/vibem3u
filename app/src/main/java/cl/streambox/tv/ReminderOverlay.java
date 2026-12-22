@@ -18,13 +18,16 @@ import android.widget.TextView;
 
 /**
  * Aviso compacto sobre cualquier app (requiere "Mostrar sobre otras apps"):
- * «Recordatorio · canal» con campana y el programa, con «Ver» a la derecha.
+ * «Recordatorio · canal» con relojito y el programa, con «Ver» debajo.
  * OK lleva al canal; Atrás o {@link #AUTO_DISMISS_MS} ms lo cierran.
  */
 final class ReminderOverlay {
     static final long AUTO_DISMISS_MS = 15_000L;
 
-    private static final int WINDOW_WIDTH_DP = 520;
+    // 640 dp de ancho (antes 520): la sombra ovalada del mockup (centro a 180 dp del
+    // borde derecho, radio horizontal 400 dp) se desvanecería cortada en el borde
+    // izquierdo de una ventana de 520 dp; con 640 llega a transparente dentro.
+    private static final int WINDOW_WIDTH_DP = 640;
     private static final int WINDOW_HEIGHT_DP = 380;
 
     // Ventana del sistema inflada con el contexto de la aplicación: guardarla en un campo
@@ -50,9 +53,18 @@ final class ReminderOverlay {
         @android.annotation.SuppressLint("InflateParams") // Ventana propia: no hay vista padre.
         View card = LayoutInflater.from(themed).inflate(R.layout.reminder_overlay, null);
         AppFonts.exact(card);
-        ((TextView) card.findViewById(R.id.reminder_kicker)).setText(kicker(app, channelName));
+        float density = app.getResources().getDisplayMetrics().density;
+        TextView kickerView = card.findViewById(R.id.reminder_kicker);
+        kickerView.setText(kicker(app, channelName));
+        // Relojito dibujado de 9 dp (trazo 1 dp), con 7 dp de aire hasta el rótulo.
+        int clockSize = Math.round(9 * density);
+        MainOverlays.GuideNoticeMark clock = new MainOverlays.GuideNoticeMark(clockSize, true, 0);
+        clock.setBounds(0, 0, clockSize, clockSize);
+        kickerView.setCompoundDrawablesRelative(clock, null, null, null);
+        kickerView.setCompoundDrawablePadding(Math.round(7 * density));
         ((TextView) card.findViewById(R.id.reminder_title)).setText(title);
         View watch = card.findViewById(R.id.reminder_watch);
+        SceneDialog.window24WhenFocused(watch);
 
         Handler handler = new Handler(Looper.getMainLooper());
         Runnable dismiss = () -> remove(windows);
@@ -77,8 +89,7 @@ final class ReminderOverlay {
             return true;
         });
 
-        float density = app.getResources().getDisplayMetrics().density;
-        // Tamaño fijo (0.5.98): la sombra nace en la esquina y necesita espacio para
+        // Tamaño fijo: la sombra nace en la esquina y necesita espacio para
         // desvanecerse; con WRAP_CONTENT quedaba como una caja de bordes duros.
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 Math.round(WINDOW_WIDTH_DP * density),
@@ -106,17 +117,17 @@ final class ReminderOverlay {
         return true;
     }
 
-    /** «Recordatorio» en cyan y « · canal» en gris; el anillo cian va como drawable. */
+    /** «RECORDATORIO» en blanco al 92 % y « · canal» al 62 %; el relojito va como drawable. */
     private static CharSequence kicker(Context context, String channelName) {
         SpannableStringBuilder text = new SpannableStringBuilder();
         String label = context.getString(R.string.reminder_label);
         text.append(label);
-        text.setSpan(new ForegroundColorSpan(context.getColor(R.color.cyan)),
+        text.setSpan(new ForegroundColorSpan(0xEBFFFFFF),
                 0, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (channelName != null && !channelName.trim().isEmpty()) {
             int start = text.length();
             text.append(" · ").append(channelName.trim());
-            text.setSpan(new ForegroundColorSpan(context.getColor(R.color.minimal_muted)),
+            text.setSpan(new ForegroundColorSpan(0x9EFFFFFF),
                     start, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return text;
