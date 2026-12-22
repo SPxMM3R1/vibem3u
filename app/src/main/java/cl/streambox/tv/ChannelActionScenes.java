@@ -201,7 +201,11 @@ final class ChannelActionScenes {
         dialog.setOnShowListener(ignored -> cancel.requestFocus());
         address.setText(GitHubChannelTrash.VERIFICATION_URI.replace("https://", ""));
         try {
-            qr.setImageBitmap(PremiumScenes.qrBitmap(GitHubChannelTrash.VERIFICATION_URI, 480));
+            qr.setImageBitmap(PremiumScenes.qrBitmap(GitHubChannelTrash.VERIFICATION_URI,
+                    PremiumScenes.qrSizePx(activity)));
+            if (qr.getDrawable() instanceof android.graphics.drawable.BitmapDrawable) {
+                ((android.graphics.drawable.BitmapDrawable) qr.getDrawable()).setFilterBitmap(false);
+            }
         } catch (Exception unavailable) {
             qr.setVisibility(View.GONE);
         }

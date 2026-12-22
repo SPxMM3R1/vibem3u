@@ -30,7 +30,8 @@ final class SceneDialog {
                     WindowManager.LayoutParams.MATCH_PARENT);
             window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
             // Ventanas chicas del rediseño: foco SemiBold con su ancho reservado (abajo).
-            boolean window24 = layout == R.layout.dialog_scene || layout == R.layout.dialog_exit;
+            boolean window24 = layout == R.layout.dialog_scene || layout == R.layout.dialog_exit
+                    || layout == R.layout.dialog_github_link || layout == R.layout.dialog_premium_pair;
             if (window24) setupWindow24Buttons(window.getDecorView());
             // «Flotante minimalista» (0.5.98): la acción con foco va en negrita.
             window.getDecorView().getViewTreeObserver().addOnGlobalFocusChangeListener(
