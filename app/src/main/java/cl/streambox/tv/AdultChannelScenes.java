@@ -97,7 +97,9 @@ final class AdultChannelScenes {
             button.setMinimumWidth(0);
             button.setMinimumHeight(0);
             int topPadding = Math.round(21f * density + button.getPaint().ascent());
-            button.setPadding(0, topPadding, 0, 0);
+            // Android centra con anchos pares hacia abajo: un número (19,1 px) queda 1 px a la
+            // derecha de su centro; 0,5 dp de aire a la derecha lo devuelve.
+            button.setPadding(0, topPadding, word ? 0 : Math.round(density / 2f), 0);
             button.setOnClickListener(view -> press.accept(key));
             GridLayout.LayoutParams params = new GridLayout.LayoutParams();
             params.width = Math.round(62 * density);

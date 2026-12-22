@@ -6,7 +6,7 @@
      acciones (11 sp, con su bajada descontada); la última línea del mensaje termina a
      52 dp (ancho 450 dp) y el título va 24 dp sobre su primera línea. Al bajar, el mensaje
      pasa a ser «Descargando · N %» con base a 66 dp, la raya de progreso de 300 × 1 dp va
-     a 52 dp (AppUpdater ajusta el margen de las acciones: 15,5 dp normal, 16,5 dp con la
+     a 52 dp (AppUpdater ajusta el margen de las acciones: 15,5 dp normal, 17 dp con la
      raya visible) y las acciones se apagan al 35 %. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"

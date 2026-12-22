@@ -3,7 +3,7 @@
      Rediseño 24 (`24-adultos.jpg` / `24-adultos-corto.jpg`): velo WindowVeilView y contenido
      abajo a la izquierda. Las alturas son líneas base desde el borde inferior: margen 32 dp
      a la izquierda y, abajo, 21,5 dp = base 24 dp de «Cancelar» (11 sp, con su bajada
-     descontada); el estado va a 48 dp, la raya a 72 dp, los puntos de 7 dp 9 dp sobre la
+     descontada); el estado va a 48 dp, la raya a 72 dp, los puntos de 7,5 dp 8,5 dp sobre la
      raya (centros cada 17 dp, dibujados por AdultPinDotsView) y la última línea del mensaje
      a 111 dp (ancho 330 dp). El teclado ocupa celdas de 62 × 42 dp con centros en
      x = 450/512/574 dp; sus líneas base quedan a 150/108/66/24 dp. -->
@@ -61,14 +61,14 @@
         <cl.streambox.tv.AdultPinDotsView
             android:id="@+id/adult_pin_dots"
             android:layout_width="match_parent"
-            android:layout_height="7dp"
+            android:layout_height="7.5dp"
             android:layout_marginTop="20.5dp" />
 
-        <!-- Raya de 330 × 1 dp a 72 dp (borde superior a 72 dp): 9 dp sobre ella van los puntos. -->
+        <!-- Raya de 330 × 1 dp a 72 dp (borde superior a 72 dp): 8,5 dp sobre ella van los puntos. -->
         <View
             android:layout_width="330dp"
             android:layout_height="1dp"
-            android:layout_marginTop="9dp"
+            android:layout_marginTop="8.5dp"
             android:background="#46FFFFFF" />
 
         <!-- Estado a 48 dp (10 sp ámbar); su lugar queda siempre reservado (12,5 dp). -->
@@ -76,7 +76,7 @@
             android:id="@+id/adult_pin_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="13dp"
+            android:layout_marginTop="13.5dp"
             android:includeFontPadding="false"
             android:minHeight="12.5dp"
             android:textColor="#FFC266"

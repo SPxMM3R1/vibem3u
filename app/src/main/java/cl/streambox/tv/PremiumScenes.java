@@ -37,12 +37,8 @@ final class PremiumScenes {
         ImageView qr = dialog.findViewById(R.id.premium_pair_qr);
         TextView address = dialog.findViewById(R.id.premium_pair_address);
         TextView status = dialog.findViewById(R.id.premium_pair_status);
-        TextView[] digits = {
-                dialog.findViewById(R.id.premium_pair_digit_0),
-                dialog.findViewById(R.id.premium_pair_digit_1),
-                dialog.findViewById(R.id.premium_pair_digit_2),
-                dialog.findViewById(R.id.premium_pair_digit_3)
-        };
+        TextView code = dialog.findViewById(R.id.premium_pair_code);
+        float codeGap = 22f * activity.getResources().getDisplayMetrics().density;
         Button cancel = dialog.findViewById(R.id.premium_pair_cancel_button);
         cancel.setOnClickListener(view -> dialog.dismiss());
         dialog.setOnShowListener(ignored -> cancel.requestFocus());
@@ -98,7 +94,7 @@ final class PremiumScenes {
         if (server == null) {
             qr.setVisibility(View.GONE);
             address.setVisibility(View.GONE);
-            for (TextView digit : digits) digit.setText("–");
+            code.setText(SpacedCodeSpan.of("––––", codeGap));
             status.setText(R.string.premium_pair_no_network);
         } else {
             try {
@@ -110,10 +106,7 @@ final class PremiumScenes {
                             .setFilterBitmap(false);
                 }
                 address.setText(activity.getString(R.string.premium_pair_address, ip + ":" + port));
-                String code = server.code();
-                for (int index = 0; index < 4; index++) {
-                    digits[index].setText(String.valueOf(code.charAt(index)));
-                }
+                code.setText(SpacedCodeSpan.of(server.code(), codeGap));
             } catch (IOException | WriterException error) {
                 server.stop();
                 qr.setVisibility(View.GONE);

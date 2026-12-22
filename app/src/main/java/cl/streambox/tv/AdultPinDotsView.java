@@ -8,7 +8,7 @@ import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * Puntos de la clave de adultos (mockup 24): círculos blancos de 7 dp de diámetro, con
+ * Puntos de la clave de adultos (mockup 24): círculos blancos de 7,5 dp de diámetro, con
  * centros cada 17 dp desde el borde izquierdo. Se dibujan, no son el carácter «•».
  */
 public final class AdultPinDotsView extends View {
@@ -35,7 +35,7 @@ public final class AdultPinDotsView extends View {
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         float density = getResources().getDisplayMetrics().density;
-        float radius = 3.5f * density;
+        float radius = 3.75f * density;
         float step = 17f * density;
         float centerY = getHeight() / 2f;
         for (int index = 0; index < count; index++) {

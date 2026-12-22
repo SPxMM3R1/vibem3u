@@ -46,7 +46,7 @@
             android:textStyle="bold" />
 
         <!-- Título→mensaje: 24 dp (7 dp); mensaje→código: última línea a 127 dp y código
-             a 79 dp (10,5 dp). -->
+             a 79 dp (10 dp). -->
         <TextView
             android:layout_width="500dp"
             android:layout_height="wrap_content"
@@ -57,33 +57,32 @@
             android:textColor="#BDFFFFFF"
             android:textSize="11sp" />
 
-        <!-- Código: 38 sp Light, sin celdas; 6 dp entre letras (0,1579 em) además de su ancho. -->
+        <!-- Código: 38 sp Light, sin celdas; 6 dp entre letras además de su ancho (SpacedCodeSpan). -->
         <TextView
             android:id="@+id/github_link_code"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10.5dp"
+            android:layout_marginTop="10dp"
             android:fontFamily="@font/roboto_light"
             android:includeFontPadding="false"
-            android:letterSpacing="0.1579"
             android:textColor="@color/white"
             android:textSize="38sp" />
 
-        <!-- Código→estado: 31 dp (11,5 dp). -->
+        <!-- Código→estado: 31 dp (12 dp). -->
         <TextView
             android:id="@+id/github_link_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="11.5dp"
+            android:layout_marginTop="12dp"
             android:includeFontPadding="false"
             android:textColor="#9EFFFFFF"
             android:textSize="10sp" />
 
-        <!-- Estado→acciones: 24 dp (11 dp). -->
+        <!-- Estado→acciones: 24 dp (11,5 dp). -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="11dp"
+            android:layout_marginTop="11.5dp"
             android:orientation="horizontal">
 
             <Button
@@ -114,13 +113,13 @@
             android:background="@drawable/scene_qr_background"
             android:contentDescription="@string/github_link_title"
             android:padding="8dp"
-            android:scaleType="fitCenter" />
+            android:scaleType="center" />
 
         <TextView
             android:id="@+id/github_link_address"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="14.5dp"
             android:gravity="center_horizontal"
             android:includeFontPadding="false"
             android:textColor="#9EFFFFFF"

@@ -252,8 +252,8 @@ final class AppUpdater {
         progress.setProgress(0);
         progress.setVisibility(View.VISIBLE);
         // Con la raya visible (borde superior a 52 dp) las acciones quedan 1 dp más abajo
-        // que sin ella: su margen pasa de 15,5 a 16,5 dp y «Descargando» sube a base 66 dp.
-        setUpdateActionsMargin(actions, 16.5f);
+        // que sin ella: su margen pasa de 15,5 a 17 dp y «Descargando» sube a base 66 dp.
+        setUpdateActionsMargin(actions, 17f);
         message.setText(activity.getString(R.string.update_downloading, 0));
         setUpdateActionsDimmed(laterButton, installButton, true);
 
@@ -296,7 +296,7 @@ final class AppUpdater {
         });
     }
 
-    /** Margen superior de las acciones: 15,5 dp normal y 16,5 dp con la raya visible. */
+    /** Margen superior de las acciones: 15,5 dp normal y 17 dp con la raya visible. */
     private static void setUpdateActionsMargin(View actions, float marginDp) {
         if (actions == null) return;
         ViewGroup.LayoutParams params = actions.getLayoutParams();

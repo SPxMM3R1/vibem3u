@@ -209,7 +209,8 @@ final class ChannelActionScenes {
         } catch (Exception unavailable) {
             qr.setVisibility(View.GONE);
         }
-        code.setText("····-····");
+        float codeGap = 6f * activity.getResources().getDisplayMetrics().density;
+        code.setText(SpacedCodeSpan.of("····-····", codeGap));
 
         AtomicBoolean cancelled = new AtomicBoolean(false);
         dialog.setOnDismissListener(ignored -> cancelled.set(true));
@@ -223,7 +224,7 @@ final class ChannelActionScenes {
                 try {
                     GitHubChannelTrash.DeviceCode device = github.requestDeviceCode();
                     main.post(() -> {
-                        code.setText(device.userCode);
+                        code.setText(SpacedCodeSpan.of(device.userCode, codeGap));
                         status.setText(R.string.github_link_waiting);
                     });
                     long[] interval = {device.intervalMillis};
