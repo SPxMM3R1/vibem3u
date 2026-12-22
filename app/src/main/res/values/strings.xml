@@ -455,4 +455,29 @@
     <string name="github_link_relink_message">La app conserva la autorización y renueva los tokens cuando GitHub lo permite. Solo vuelve a vincular si GitHub revoca el acceso o la renovación ya no es válida.</string>
     <string name="github_link_relink_action">Volver a vincular</string>
     <string name="channel_logo_description">Logo del canal</string>
+    <!-- Dibujo del control en Interfaz (RemoteControlView). -->
+    <string name="remote_control_action_info">Información del canal</string>
+    <string name="remote_control_action_detail">Detalle del programa</string>
+    <string name="remote_control_action_settings">Opciones</string>
+    <string name="remote_control_action_guide">Guía de programación</string>
+    <string name="remote_control_action_sources">Fuentes y calidades</string>
+    <string name="remote_control_action_zap">Cambiar de canal</string>
+    <string name="remote_control_action_none">Sin asignar</string>
+    <string name="remote_control_action_info_lower">información del canal</string>
+    <string name="remote_control_action_detail_lower">detalle del programa</string>
+    <string name="remote_control_action_settings_lower">opciones</string>
+    <string name="remote_control_action_guide_lower">guía de programación</string>
+    <string name="remote_control_action_sources_lower">fuentes y calidades</string>
+    <string name="remote_control_action_zap_lower">cambiar de canal</string>
+    <string name="remote_control_action_none_lower">sin asignar</string>
+    <string name="remote_control_ok_twice">Dos veces: %1$s</string>
+    <string name="remote_control_ok_hold">Mantener: %1$s</string>
+    <string name="remote_control_back">Atrás</string>
+    <string name="remote_control_back_hint">Vuelve o cierra</string>
+    <string name="remote_control_channel_title">CH + / CH −</string>
+    <string name="remote_control_play_pause_title">Play / Pausa</string>
+    <string name="remote_control_press_button">Aprieta un botón…</string>
+    <string name="remote_control_back_to_cancel">Atrás para cancelar</string>
+    <string name="remote_control_hisense_name">Hisense Smart Remote Control</string>
+    <string name="remote_control_chromecast_name">Chromecast con Google TV</string>
 </resources>
