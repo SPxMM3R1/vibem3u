@@ -1,11 +1,10 @@
 # ESTADO.md — VibeM3U hoy
 
-Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de ser cierto (historia
-en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
+Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de ser cierto. Reglas: `AGENTS.md`.
 
 ## Versión publicada
 
-- **0.7.08** (326): vuelve el diseño de 0.7.05 a pedido del usuario (#155/#156) conservando #151 y el título limpio del selector sin fuentes (#158). APK `VibeM3U-v0.7.08.apk` (3.063.384 bytes, SHA-256 `a4ff31e12f7565c50c2105944b6d90b09ef4fbf8b4d6d5107acd129d2c825983`): https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.08
+- **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158). APK `VibeM3U-v0.7.08.apk` (3.063.384 bytes, SHA-256 `a4ff31e12f7565c50c2105944b6d90b09ef4fbf8b4d6d5107acd129d2c825983`): https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.08
 - **0.7.06–0.7.07** (324–325): rediseño implícito (reemplazado en 0.7.08); #151.
 - **0.7.05** (323): lista publicada vacía reemplaza la caché (#148).
 - **0.7.04** (322): informe de la TV cifrado (`SignalReports`, `TvReportCrypto`).
@@ -16,12 +15,12 @@ en commits y `docs/archivo/`). Reglas: `AGENTS.md`.
 ## Sin publicar
 
 - Datos técnicos: una sola línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» pasa a Opciones › Video y audio
-- Selector al rediseño, por partes: paso 1 (posiciones, textos y velo) aplicado; faltan barras/lista (2) y teclas/foco (3)
-- #161: borra 8 métodos sin uso.
-- Zapeo rápido: la primera vista previa corta el canal anterior; verificar.
-- Tope de 90 s por apertura sin primer cuadro, luego pantalla de error (#170).
-- Errores de reproducción en español, nunca el de Media3 (#169).
-- OSD al rediseño aprobado: base a 24 dp, ritmo 24 dp, QUEDAN N MIN en cian; resto por partes.
+- Selector al rediseño, por partes: pasos 1 y 2 (barras finas) aplicados; falta teclas/foco (3)
+- #161: borra 8 métodos y constantes sin uso.
+- Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
+- Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
+- Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
+- Rediseño aprobado, por partes: listos el OSD y el detalle del programa (base y ritmo 24 dp); resto por partes.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 

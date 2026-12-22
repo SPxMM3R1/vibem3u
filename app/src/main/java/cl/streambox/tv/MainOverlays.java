@@ -465,13 +465,9 @@ abstract class MainOverlays extends MainPlayback {
         channelNumber.setText(String.format(Locale.ROOT, "%03d", displayNumber));
         channelName.setText(channel.getName());
         if (osdEyebrow != null) {
-            // Línea «Flotante minimalista»: el punto verde marca lo que se está viendo.
             String eyebrow = String.format(Locale.ROOT, "%03d", displayNumber) + " · " + channel.getName();
             if (!AppStrings.isBlank(channel.getGroup())) eyebrow += " · " + channel.getGroup().trim();
-            android.text.SpannableString text = new android.text.SpannableString("●  " + eyebrow);
-            text.setSpan(new android.text.style.ForegroundColorSpan(0xFF5BE9A0), 0, 1,
-                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            osdEyebrow.setText(text);
+            osdEyebrow.setText(eyebrow);
         }
     }
 
@@ -536,6 +532,7 @@ abstract class MainOverlays extends MainPlayback {
                     : channel.getGroup());
             programmeTime.setVisibility(View.GONE);
             if (osdDescription != null) osdDescription.setVisibility(View.GONE);
+            setOsdDetailLayout(false);
             if (osdNext != null) osdNext.setVisibility(View.GONE);
             liveProgress.setIndeterminate(true);
             updateProgrammeDetail();
@@ -547,28 +544,26 @@ abstract class MainOverlays extends MainPlayback {
         String timeRange = timeFormat.format(new Date(programme.getStartMillis()))
                 + " – "
                 + timeFormat.format(new Date(programme.getStopMillis()));
-        String quedan = spacedCaps(getString(R.string.guide_remaining,
-                EpgGuideView.formatDuration(programme.getStopMillis() - now)));
+        String remaining = getString(R.string.guide_remaining,
+                EpgGuideView.formatDuration(programme.getStopMillis() - now))
+                .toUpperCase(Locale.forLanguageTag("es-CL"));
         // «QUEDAN 8 MIN» en cian (lo que estás viendo) y luego el horario tenue, sin «·».
-        SpannableString timeText = new SpannableString(quedan + "   " + timeRange);
-        timeText.setSpan(new android.text.style.ForegroundColorSpan(0xFF00B8D9),
-                0, quedan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        timeText.setSpan(new android.text.style.RelativeSizeSpan(0.75f),
-                0, quedan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        timeText.setSpan(new android.text.style.TypefaceSpan(AppFonts.medium(this)),
-                0, quedan.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        SpannableString timeText = new SpannableString(remaining + " " + timeRange);
+        OsdLabelSpan.apply(this, timeText, remaining.length(), 0.14f, 0xFF00B8D9);
         programmeTime.setText(timeText);
         programmeTime.setVisibility(View.VISIBLE);
 
         String description = programme.getDescription();
+        boolean descriptionVisible = false;
         if (osdDescription != null) {
             // Moderno (0.5.60): la descripción solo va en el detalle, que se abre con OK.
             osdDescription.setText(description);
             boolean blank = AppStrings.isBlank(description);
             if (blank) osdDescriptionOpen = false;
-            osdDescription.setVisibility(!blank && osdDescriptionOpen
-                    ? View.VISIBLE : View.GONE);
+            descriptionVisible = !blank && osdDescriptionOpen;
+            osdDescription.setVisibility(descriptionVisible ? View.VISIBLE : View.GONE);
         }
+        setOsdDetailLayout(descriptionVisible);
 
         long duration = programme.getStopMillis() - programme.getStartMillis();
         int progress = duration <= 0 ? 0 : (int) Math.max(0, Math.min(1000,
@@ -582,6 +577,33 @@ abstract class MainOverlays extends MainPlayback {
             else bindOsdNext(channel, programme, timeFormat);
         }
         updateProgrammeDetail();
+    }
+
+    /** Con el detalle abierto cambian el velo y el aire sobre la fila del avance. */
+    void setOsdDetailLayout(boolean descriptionVisible) {
+        setOsdProgressTopMargin(descriptionVisible);
+        View scrim = channelOverlay.findViewById(R.id.osd_scrim);
+        if (scrim instanceof OsdScrimView) ((OsdScrimView) scrim).setDetail(descriptionVisible);
+    }
+
+    /** marginTop de la fila del avance en el OSD cerrado (osd_modern.xml), ritmo de 24 dp. */
+    static final float OSD_PROGRESS_MARGIN_TOP_DP = 7.5f;
+
+    /** Con el detalle abierto: el avance queda a 24 dp de la última línea de la descripción. */
+    static final float OSD_PROGRESS_MARGIN_TOP_WITH_DESCRIPTION_DP = 12f;
+
+    /** Solo con la descripción visible el avance baja de 7,5 a 12 dp; cerrado queda como en el XML. */
+    void setOsdProgressTopMargin(boolean descriptionVisible) {
+        if (programmeTime == null || !(programmeTime.getParent() instanceof View)) return;
+        View row = (View) programmeTime.getParent();
+        ViewGroup.LayoutParams params = row.getLayoutParams();
+        if (!(params instanceof ViewGroup.MarginLayoutParams)) return;
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
+        int topMargin = dpToPx(descriptionVisible
+                ? OSD_PROGRESS_MARGIN_TOP_WITH_DESCRIPTION_DP : OSD_PROGRESS_MARGIN_TOP_DP);
+        if (margins.topMargin == topMargin) return;
+        margins.topMargin = topMargin;
+        row.setLayoutParams(margins);
     }
 
     /** «Después · 22:15 Programa», con la campana cyan si tiene recordatorio. */
@@ -616,15 +638,10 @@ abstract class MainOverlays extends MainPlayback {
         }
         String prefix = getString(R.string.guide_next,
                 timeFormat.format(new Date(next.getStartMillis())));
-        // Moderno: «DESPUÉS · 03:30» como etiqueta (mayúsculas espaciadas, tenue y más chica).
-        prefix = spacedCaps(prefix) + "   ";
-        android.text.SpannableString text = new android.text.SpannableString(prefix + next.getTitle());
-        text.setSpan(new android.text.style.ForegroundColorSpan(0xDBFFFFFF),
-                prefix.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new android.text.style.RelativeSizeSpan(0.82f), 0, prefix.length(),
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        text.setSpan(new android.text.style.ForegroundColorSpan(0x73FFFFFF), 0, prefix.length(),
-                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        // «DESPUÉS · 03:30» como etiqueta (mayúsculas espaciadas, tenue y más chica).
+        prefix = prefix.toUpperCase(Locale.forLanguageTag("es-CL"));
+        SpannableString text = new SpannableString(prefix + " " + next.getTitle());
+        OsdLabelSpan.apply(this, text, prefix.length(), 0.2f, 0x73FFFFFF);
         osdNext.setText(text);
         refreshReminderIds();
         boolean reminded = reminderIds.contains(
@@ -753,6 +770,7 @@ abstract class MainOverlays extends MainPlayback {
             } else {
                 channelLogo.setVisibility(View.GONE);
                 channelLogoFallback.setVisibility(View.VISIBLE);
+                setOsdEyebrowTopMargin(dpToPx(OSD_LOGO_GAP_DP));
             }
         }
         if (!hasLogo) return;
@@ -922,6 +940,7 @@ abstract class MainOverlays extends MainPlayback {
                 || expectedIdentity.equals(displayedLogoIdentity)) return;
         channelLogo.setVisibility(View.GONE);
         channelLogoFallback.setVisibility(View.VISIBLE);
+        setOsdEyebrowTopMargin(dpToPx(OSD_LOGO_GAP_DP));
     }
 
     void showChannelLogo(
@@ -967,8 +986,10 @@ abstract class MainOverlays extends MainPlayback {
      */
     /** Alto mínimo de channel_logo_frame en osd_modern.xml (minHeight). */
     static final float OSD_LOGO_FRAME_MIN_HEIGHT_DP = 42f;
-    /** Margen sobre la línea «027 · canal · categoría» (osd_eyebrow, layout_marginTop). */
-    static final float OSD_EYEBROW_MARGIN_TOP_DP = 11f;
+    /** Hueco con que se mide si cabe el texto de abajo de un logo apilado. */
+    static final float OSD_STACKED_ROOM_DP = 11f;
+    /** Del pie visible del logo a la línea «027 · canal · categoría», igual para todos. */
+    static final float OSD_LOGO_GAP_DP = 10f;
     /** Aire que queda entre el texto de abajo de un logo apilado y esa línea. */
     static final float OSD_STACKED_CLEARANCE_DP = 2f;
 
@@ -987,7 +1008,7 @@ abstract class MainOverlays extends MainPlayback {
                 dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP));
         android.graphics.Bitmap shown = bitmap;
         android.graphics.Matrix matrix = null;
-        int eyebrowShiftPx = 0;
+        int drawnTop = -1;
         LogoFit.Stacked stacked = LogoFit.stacked(bitmap);
         if (stacked != null) {
             // Apilados HBO: el cuadro mide exactamente lo que el del logo de su familia
@@ -1019,7 +1040,7 @@ abstract class MainOverlays extends MainPlayback {
             float frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height);
             // Del borde de abajo de las letras a la línea «027 · …», menos un poco de aire.
             float budget = (frameHeight - height) / 2f + (height - rowBottom)
-                    + dpToPx(OSD_EYEBROW_MARGIN_TOP_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
+                    + dpToPx(OSD_STACKED_ROOM_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
             // Entre las letras y el corte el hueco queda igual; lo que se achica es lo de abajo.
             float fixedGap = (splitRows - stacked.rowRows(bitmap.getHeight())) * scale;
             float natural = (bitmap.getHeight() - splitRows) * scale;
@@ -1028,17 +1049,14 @@ abstract class MainOverlays extends MainPlayback {
             boolean hboStacked = LogoFit.isHboBitmap(bitmap);
             shown = LogoFit.stackedComposite(bitmap, splitRows,
                     LogoFit.stackedBelowScale(hboStacked, natural, budget - fixedGap));
-            if (hboStacked) {
-                // Si el texto oficial no cabe, la línea «027 · …» baja para no encimarse.
-                eyebrowShiftPx = Math.max(0, LogoFit.hboStackedEyebrowShift(fixedGap, natural, budget));
-            }
             int scaledWidth = Math.max(1, Math.round(shown.getWidth() * scaleX));
             int scaledHeight = Math.max(1, Math.round(shown.getHeight() * scaleY));
             shown = LogoScaler.toSize(shown, scaledWidth, scaledHeight);
             matrix = new android.graphics.Matrix();
+            drawnTop = Math.round(top);
             matrix.postTranslate(
                     Math.round((width - family[0] * fit) / 2f + stacked.contentLeft * perFileX),
-                    Math.round(top));
+                    drawnTop);
         } else if (bitmap != null) {
             int[] hboFile = LogoFit.hboRowFile(bitmap);
             if (hboFile != null) {
@@ -1055,7 +1073,8 @@ abstract class MainOverlays extends MainPlayback {
                 width = Math.max(width, shown.getWidth());
                 height = Math.max(height, shown.getHeight());
                 matrix = new android.graphics.Matrix();
-                matrix.postTranslate(0f, Math.round((height - shown.getHeight()) / 2f));
+                drawnTop = Math.round((height - shown.getHeight()) / 2f);
+                matrix.postTranslate(0f, drawnTop);
             } else {
             // El bitmap se achica en la CPU al tamaño con que FIT_CENTER lo dibujaría dentro del
             // cuadro y luego se dibuja 1:1, centrado en la vista.
@@ -1074,7 +1093,7 @@ abstract class MainOverlays extends MainPlayback {
                 float frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height);
                 // Del borde de abajo de las letras a la línea «027 · …», menos un poco de aire.
                 float budget = (frameHeight - height) / 2f + (height - rowBottom)
-                        + dpToPx(OSD_EYEBROW_MARGIN_TOP_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
+                        + dpToPx(OSD_STACKED_ROOM_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
                 int[] rowPixels = new int[exactWidth * exactHeight];
                 shown.getPixels(rowPixels, 0, exactWidth, 0, 0, exactWidth, exactHeight);
                 int belowWidth = below.getWidth();
@@ -1093,9 +1112,8 @@ abstract class MainOverlays extends MainPlayback {
                     // Solo traslada (sin escalar): la fila queda donde la dejaría CENTER y el
                     // texto sale bajo la medida del cuadro, sin mover el OSD.
                     matrix = new android.graphics.Matrix();
-                    matrix.postTranslate(
-                            Math.round((width - exactWidth) / 2f),
-                            Math.round((height - exactHeight) / 2f));
+                    drawnTop = Math.round((height - exactHeight) / 2f);
+                    matrix.postTranslate(Math.round((width - exactWidth) / 2f), drawnTop);
                 }
             }
             }
@@ -1115,16 +1133,20 @@ abstract class MainOverlays extends MainPlayback {
                 || ((android.graphics.drawable.BitmapDrawable) current).getBitmap() != shown) {
             channelLogo.setImageBitmap(shown);
         }
-        setOsdEyebrowTopMargin(eyebrowShiftPx);
+        if (shown == null) return;
+        if (drawnTop < 0) drawnTop = Math.round((height - shown.getHeight()) / 2f);
+        int frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height
+                + channelLogoFrame.getPaddingTop() + channelLogoFrame.getPaddingBottom());
+        setOsdEyebrowTopMargin(LogoFit.osdEyebrowMargin(frameHeight, height, drawnTop,
+                shown.getHeight(), dpToPx(OSD_LOGO_GAP_DP)));
     }
 
-    /** Baja la línea «027 · …» lo justo para dejar libre el texto de abajo de un HBO apilado. */
-    void setOsdEyebrowTopMargin(int shiftPx) {
+    /** Aire entre el cuadro del logo y la línea «027 · …»; negativo si el logo no llena el cuadro. */
+    void setOsdEyebrowTopMargin(int topMargin) {
         if (osdEyebrow == null) return;
         ViewGroup.LayoutParams params = osdEyebrow.getLayoutParams();
         if (!(params instanceof ViewGroup.MarginLayoutParams)) return;
         ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) params;
-        int topMargin = dpToPx(OSD_EYEBROW_MARGIN_TOP_DP) + Math.max(0, shiftPx);
         if (margins.topMargin == topMargin) return;
         margins.topMargin = topMargin;
         osdEyebrow.setLayoutParams(margins);
@@ -1408,6 +1430,7 @@ abstract class MainOverlays extends MainPlayback {
         osdExiting = false;
         channelOverlay.setVisibility(View.GONE);
         clock.setVisibility(View.GONE);
+        if (osdDescriptionOpen) hideProgrammeDetail.run();
         for (View view : osdMotionViews(true)) Motion.settle(view);
         updateDiagnosticsVisibility();
     };

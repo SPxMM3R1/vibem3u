@@ -673,10 +673,13 @@ abstract class MainState extends Activity {
             updateProgrammeInfo();
         }
     };
-    /** Timeout del detalle: se cierra junto con el OSD que lo acompaña. */
+    /**
+     * Timeout del detalle: se cierra junto con el OSD que lo acompaña. Mientras se funde conserva
+     * su texto y su velo (los repone {@code finishOsdExit}); antes el velo del OSD parpadeaba.
+     */
     final Runnable hideProgrammeDetailWithOverlay = () -> {
-        hideProgrammeDetail.run();
         hideOverlay.run();
+        if (channelOverlay.getVisibility() != View.VISIBLE) hideProgrammeDetail.run();
     };
     final Runnable updateClock = new Runnable() {
         @Override public void run() {
