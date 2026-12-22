@@ -332,6 +332,8 @@ public final class EpgGuideView extends View implements GuideSurface {
     private final java.util.HashMap<Integer, RowNode> rowNodes = new java.util.HashMap<>();
     /** «Ahora» con que se graban las filas: cambia una vez por minuto (ver {@link #rowNode}). */
     private long rowClockMillis = Long.MIN_VALUE;
+    /** Se está grabando una fila de la escena: el título con foco también se dibuja. */
+    private boolean recordingSceneRow;
 
     /** Al abrir la Guía: las filas suben escalonadas y el detalle entra desde la izquierda. */
     public void playOpenAnimation() {
@@ -566,10 +568,14 @@ public final class EpgGuideView extends View implements GuideSurface {
         RecordingCanvas recording = cached.node.beginRecording(w, h);
         long liveNow = nowMillis;
         nowMillis = rowClockMillis;
+        // Con todos sus títulos: la fila no se regraba al mover el foco a los lados, y sin el del
+        // foco la celda quedaba vacía al salir de ella. El hueco del foco lo recorta onDraw.
+        recordingSceneRow = true;
         try {
             drawRow(recording, row, 0f, rowHeight, left, right, gridLeft, gridWidth,
                     windowStart, windowEnd, isFocusedRow(row));
         } finally {
+            recordingSceneRow = false;
             nowMillis = liveNow;
             cached.node.endRecording();
         }
@@ -635,6 +641,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         int w = (int) width;
         int h = (int) height;
         long key = sceneKey(windowStart, visibleRows) * 31 + w * 7L + h;
+        // Aquí la fila va sin el título con foco: al moverlo durante la apertura se regraba.
+        key = 31 * key + navigator.getFocusMillis();
         if (key != openKey) {
             openBaseNode.setPosition(0, 0, w, h);
             RecordingCanvas base = openBaseNode.beginRecording(w, h);
@@ -1075,7 +1083,7 @@ public final class EpgGuideView extends View implements GuideSurface {
             // Tramo del programa: el texto empieza 2 dp después de su inicio (1 + 1 acá y en drawTile).
             float tileLeft = blockLeft + dp(1);
             float tileRight = blockRight - dp(1);
-            if (focused) {
+            if (focused && !recordingSceneRow) {
                 // Animaciones B: el texto con foco se dibuja al final, en vivo (drawLiftedFocus).
                 liftedProgramme = programme;
                 liftedRow = row;
@@ -1103,7 +1111,8 @@ public final class EpgGuideView extends View implements GuideSurface {
         float textLeft = tileLeft + dp(1);
         float textWidth = tileRight - textLeft - dp(11);
         // Tramos angostos sin texto: dos letras y media hora cortada se encimaban.
-        if (textWidth < dp(34)) return;
+        // Con foco se deja al menos «…», para que siempre se vea dónde está.
+        if (textWidth < dp(focused ? 6 : 34)) return;
         String title = programme.getTitle();
         boolean reminded = source.hasReminder(row, programme);
         textPaint.setTextSize(sp(10));
