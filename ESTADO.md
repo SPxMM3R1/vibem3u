@@ -30,6 +30,11 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
   «Conectando» y Opciones). Canales se guarda al encender o apagar, sin «Guardar».
   Letras con su ancho real y sin kerning si llevan interletrado (`AppFonts.exact`).
 
+## En main sin publicar
+
+- Informe de la TV: suma `visto` (segundos reproduciendo, sin cortes ni pausas) por URL y día (#217);
+  Lista M3U lo usa para contar cortes por hora en la estabilidad (lista-m3u #145).
+
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
 - «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando
