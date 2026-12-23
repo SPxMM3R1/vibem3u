@@ -12,7 +12,7 @@ from lib import background, wpx, fpx, text, logo, CYAN, WHITE
 
 CASO = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else f"osd-velo-{CASO}.png"
-OPACIDAD, AIRE, DIFUSO, K = .92, 40, 40, 8      # px a 1080p; K: la sombra se calcula a 1/8
+OPACIDAD, AIRE, DIFUSO, K = .95, 84, 84, 8      # px a 1080p; K: la sombra se calcula a 1/8
 L, R, Y3 = 64, 1920 - 72, 1032
 Y2, Y1 = Y3 - 48, Y3 - 96
 TITULO = "Noticias" if CASO == "corto" else "Serie A / Milan vs. Como, Fecha 16, San Siro/Giuseppe Meazza"
@@ -60,7 +60,7 @@ def envolvente(puntos):
 
 def velo(im):
     """Envolvente de cada columna hasta su esquina, unidas en el vértice de la V, y desenfocadas."""
-    M = 40                               # margen fuera de la pantalla, para que el borde no se aclare
+    M = 50                               # margen fuera de la pantalla, para que el borde no se aclare
     m = Image.new("L", (1920 // K + 2 * M, 1080 // K + 2 * M))
     d = ImageDraw.Draw(m)
     lejos = M * K

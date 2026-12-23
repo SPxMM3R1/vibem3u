@@ -32,12 +32,12 @@ import java.util.List;
  */
 public final class OsdScrimView extends View
         implements ViewTreeObserver.OnPreDrawListener, ViewTreeObserver.OnGlobalLayoutListener {
-    private static final float OPACITY = .92f;
-    private static final float AIR_DP = 20f;
-    private static final float BLUR_DP = 20f;
+    private static final float OPACITY = .95f;
+    private static final float AIR_DP = 42f;
+    private static final float BLUR_DP = 42f;
     private static final float CELL_DP = 4f;
     /** Los polígonos siguen fuera de la pantalla para que el borde no se aclare. */
-    private static final float BEYOND_DP = 160f;
+    private static final float BEYOND_DP = 200f;
     private static final long CHANGE_MS = 180L;
 
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
