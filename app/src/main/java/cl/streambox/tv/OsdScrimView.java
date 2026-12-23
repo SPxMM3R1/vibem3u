@@ -13,6 +13,7 @@ import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 /**
@@ -50,6 +51,8 @@ public final class OsdScrimView extends View {
     private final Paint bottomPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Paint clockPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Matrix clockMatrix = new Matrix();
+    private View hero;
+    private TextView clock;
     private float scale = Float.NaN;
     private float clockCenterX = Float.NaN;
     private float clockCenterY = Float.NaN;
@@ -89,11 +92,8 @@ public final class OsdScrimView extends View {
 
     /** Rehace los degradados solo si cambió la altura del contenido. */
     private void updateScale(int width, int height) {
-        View hero = getParent() instanceof ViewGroup
-                ? ((ViewGroup) getParent()).findViewById(R.id.osd_hero) : null;
-        if (watchedHero == null && hero != null && isAttachedToWindow()) {
-            watchedHero = hero;
-            hero.addOnLayoutChangeListener(contentMoved);
+        if (hero == null && getParent() instanceof ViewGroup) {
+            hero = ((ViewGroup) getParent()).findViewById(R.id.osd_hero);
         }
         float next = hero == null || hero.getHeight() <= 0 ? 1f
                 : scale(height, hero.getTop() - getTop(), dp(AIR_DP), dp(LEFT_HEIGHT_DP));
@@ -149,11 +149,7 @@ public final class OsdScrimView extends View {
     private boolean updateClockCenter() {
         if (!(getParent() instanceof ViewGroup)) return false;
         ViewGroup root = (ViewGroup) getParent();
-        if (watchedClock == null && isAttachedToWindow()) {
-            watchedClock = root.findViewById(R.id.osd_right_column);
-            if (watchedClock != null) watchedClock.addOnLayoutChangeListener(contentMoved);
-        }
-        TextView clock = root.findViewById(R.id.osd_clock_time);
+        if (clock == null) clock = root.findViewById(R.id.osd_clock_time);
         if (clock == null || clock.getVisibility() != View.VISIBLE || clock.getWidth() <= 0) {
             return false;
         }
@@ -180,20 +176,32 @@ public final class OsdScrimView extends View {
         return true;
     }
 
-    /** La hora se mueve con los datos técnicos y el logo con el detalle: el velo los sigue. */
-    private final View.OnLayoutChangeListener contentMoved =
-            (view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-                if (top != oldTop || left != oldLeft || bottom != oldBottom) invalidate();
-            };
-    private View watchedClock;
-    private View watchedHero;
+    /**
+     * La hora se mueve con los datos técnicos (con una transición) y el logo con el detalle: el
+     * velo los sigue en el mismo cuadro. Solo compara posiciones; redibuja si alguna cambió.
+     */
+    private final ViewTreeObserver.OnPreDrawListener contentMoved = () -> {
+        if (getWidth() <= 0 || getHeight() <= 0 || !isShown()) return true;
+        float oldScale = scale;
+        float oldX = clockCenterX;
+        float oldY = clockCenterY;
+        updateScale(getWidth(), getHeight());
+        boolean visible = updateClockCenter();
+        if (scale != oldScale || visible && (clockCenterX != oldX || clockCenterY != oldY)) {
+            invalidate();
+        }
+        return true;
+    };
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getViewTreeObserver().addOnPreDrawListener(contentMoved);
+    }
 
     @Override
     protected void onDetachedFromWindow() {
-        if (watchedClock != null) watchedClock.removeOnLayoutChangeListener(contentMoved);
-        watchedClock = null;
-        if (watchedHero != null) watchedHero.removeOnLayoutChangeListener(contentMoved);
-        watchedHero = null;
+        getViewTreeObserver().removeOnPreDrawListener(contentMoved);
         super.onDetachedFromWindow();
     }
 
