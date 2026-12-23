@@ -91,11 +91,6 @@ public final class ContinuousMarqueeTextView extends FrameLayout implements Surf
         requestLayout();
     }
 
-    /** Lo que ocupa el texto en una línea; puede ser más que la vista (entonces se desliza). */
-    float textWidth() {
-        return text.isEmpty() ? 0f : Layout.getDesiredWidth(text, staticTitle.getPaint());
-    }
-
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int horizontalPadding = getPaddingLeft() + getPaddingRight();

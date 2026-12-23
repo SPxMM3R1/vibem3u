@@ -1,18 +1,19 @@
-"""Velo del OSD que se adapta al contenido: se calcula con las cajas reales de cada línea.
+"""Velo del OSD: el de la 0.7.08 (misma forma y suavidad), menos alto.
 
-El OSD forma una V: el contenido sube a los dos lados y baja al medio. El negro es una sola V que
-sigue ese contorno, unida por abajo, sin hueco claro entre las dos columnas.
+La sombra lateral, la de abajo y la de la hora se achican juntas en vertical, para que el velo
+empiece 48 dp sobre el contenido: con el detalle del programa sube con él.
 Uso: python3 osd_velo.py <corto|largo|detalle> [salida]
 CLARO=1 aclara el video, para ver si el texto se lee.
 """
 import os
 import sys
-from PIL import Image, ImageDraw, ImageFilter
+import numpy as np
+from PIL import Image, ImageDraw
 from lib import background, wpx, fpx, text, logo, CYAN, WHITE
 
 CASO = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else f"osd-velo-{CASO}.png"
-OPACIDAD, AIRE, DIFUSO, K = .95, 84, 84, 8      # px a 1080p; K: la sombra se calcula a 1/8
+AIRE = 96                                # 48 dp a 1080p
 L, R, Y3 = 64, 1920 - 72, 1032
 Y2, Y1 = Y3 - 48, Y3 - 96
 TITULO = "Noticias" if CASO == "corto" else "Serie A / Milan vs. Como, Fecha 16, San Siro/Giuseppe Meazza"
@@ -30,52 +31,26 @@ if detalle:
     yt = Y3 - 48 - 33 - 48
 lg = logo("espn-5.png", 223, 42)
 ylogo = yt - 72 - 34 - lg.height
+YBLOQUE = ylogo + lg.height - 84         # la fila del logo mide al menos 42 dp
 
-izq = [(L, ylogo, L + lg.width, ylogo + lg.height),
-       (L, yt - 86, L + wpx(EYE, 15, "Medium", .2), yt - 70),
-       (L, yt - 44, L + TW, yt + 12),
-       (L, yb - 16, L + 320 + wpx("QUEDAN 8 MIN", 15, "Medium", .14) + 14 + wpx("17:30 – 19:00", 20), yb + 4)]
-if detalle:
-    izq.append((L, Y3 - 48 - 33 - 20, L + max(wpx(s, 22) for s in DESC), Y3 - 48 + 6))
-else:
-    izq.append((L, Y3 - 18, L + wpx("DESPUÉS · 19:00", 15, "Medium", .2) + 14 + wpx(SIGUE, 22), Y3 + 6))
-der = [(R - wpx("18:52", 76, "Light", -.01), Y1 - 56, R, Y1),
-       (R - wpx(FECHA, 15, "Medium", .2), Y2 - 12, R, Y2),
-       (R - wpx(TECH, 20), Y3 - 16, R, Y3 + 5)]
+CX, CY = R - wpx("18:52", 76, "Light", -.01) / 2, Y1 - 27      # centro de la hora
 
 
-def envolvente(puntos):
-    puntos = sorted(set(puntos))
-
-    def media(ps):
-        out = []
-        for p in ps:
-            while len(out) > 1 and ((out[-1][0] - out[-2][0]) * (p[1] - out[-2][1])
-                                    - (out[-1][1] - out[-2][1]) * (p[0] - out[-2][0])) <= 0:
-                out.pop()
-            out.append(p)
-        return out[:-1]
-    return media(puntos) + media(puntos[::-1])
+def suave(v):
+    v = np.clip(v, 0, 1)
+    return v * v * (3 - 2 * v)
 
 
 def velo(im):
-    """Envolvente de cada columna hasta su esquina, unidas en el vértice de la V, y desenfocadas."""
-    M = 50                               # margen fuera de la pantalla, para que el borde no se aclare
-    m = Image.new("L", (1920 // K + 2 * M, 1080 // K + 2 * M))
-    d = ImageDraw.Draw(m)
-    lejos = M * K
-    # vértice: a media distancia entre las columnas, a la altura de la última línea
-    vx = (max(c[2] for c in izq) + min(c[0] for c in der)) / 2
-    vy = max(c[1] for c in izq + der) - AIRE
-    for cajas, fuera in ((izq, -lejos), (der, 1920 + lejos)):
-        ps = [(vx, vy), (vx, 1080 + lejos)]
-        for x0, y0, x1, y1 in cajas:
-            dentro = x1 + AIRE if fuera < 0 else x0 - AIRE
-            ps += [(x, y) for x in (fuera, dentro) for y in (y0 - AIRE, 1080 + lejos)]
-        d.polygon([(x / K + M, y / K + M) for x, y in envolvente(ps)], fill=round(255 * OPACIDAD))
-    m = m.filter(ImageFilter.GaussianBlur(DIFUSO / K))
-    m = m.crop((M, M, M + 1920 // K, M + 1080 // K)).resize((1920, 1080), Image.BILINEAR)
-    im.paste(Image.new("RGB", im.size), (0, 0), m)
+    """OsdScrimView: tres sombras negras superpuestas, medidas de la 0.7.08 por la escala k."""
+    arriba = max(280, YBLOQUE - AIRE)    # nunca más alto que en la 0.7.08
+    k = (1080 - arriba) / 800
+    y, x = np.mgrid[0:1080, 0:1920].astype(np.float32)
+    lado = np.interp(x / 1920, [0, .34, .64, 1], [.96, .90, .55, .25]) * suave((y - arriba) / 800 / k / .6)
+    abajo = .92 * suave((y - 1080 + 380 * k) / 380 / k)
+    hora = .78 * suave(1 - np.hypot((x - CX) / 600, (y - CY) / 300 / k))
+    a = 1 - (1 - lado) * (1 - abajo) * (1 - hora)
+    im.paste(Image.new("RGB", im.size), (0, 0), Image.fromarray((a * 255).round().astype("uint8")))
 
 
 im = background("fondo-espn5.jpg")

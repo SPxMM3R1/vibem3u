@@ -14,7 +14,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Sin publicar
 
-- Velo del OSD en V.
+- Velo del OSD como el de la 0.7.08, menos alto.
 
 ## Novedades de la 0.7.10
 
