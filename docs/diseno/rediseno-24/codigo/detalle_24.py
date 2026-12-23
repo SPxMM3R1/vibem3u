@@ -11,7 +11,7 @@ Uso: python3 detalle_24.py <espn5|tnt|cnn> [salida]
 """
 import sys
 from PIL import Image, ImageDraw
-from lib import background, veil, wpx, fpx, text, logo, CYAN, WHITE
+from lib import background, velo_osd, wpx, fpx, text, logo, CYAN, WHITE
 
 CANAL = sys.argv[1] if len(sys.argv) > 1 else "espn5"
 OUT = sys.argv[2] if len(sys.argv) > 2 else f"21-detalle-{CANAL}.png"
@@ -44,9 +44,7 @@ hm = lambda m: f"{m // 60:02d}:{m % 60:02d}"
 im = background("fondo-cnn.jpg" if CANAL == "cnn" else "fondo-espn5.jpg")
 if CANAL == "tnt":            # mismo video sin el logo de ESPN 5 quemado en la imagen
     im = im.crop((0, 200, 1560, 1078)).resize((1920, 1080), Image.LANCZOS)
-# velo del OSD aprobado, abierto arriba para dejar ver el video como hoy
-veil(im, [(0, .86), (.34, .62), (.62, .14), (1, 0)],
-     [(0, .02), (.30, .06), (.52, .50), (.78, .92), (1, .98)])
+velo_osd(im, detalle=True)
 d = ImageDraw.Draw(im, "RGBA")
 
 STEP, L, R = 48, 64, 1920 - 72

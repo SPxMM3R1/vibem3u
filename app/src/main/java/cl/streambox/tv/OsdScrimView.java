@@ -2,33 +2,33 @@ package cl.streambox.tv;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.ComposeShader;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.Shader;
 import android.util.AttributeSet;
 import android.view.View;
 
 /**
- * Velo del OSD del rediseño: dos degradados de pantalla completa (de izquierda a derecha y de
- * arriba abajo) que oscurecen donde va el texto y dejan ver el video. Paradas de
- * {@code docs/diseno/rediseno-24/codigo/osd_24.py} y {@code detalle_24.py}. El color es
- * negro puro, no el azulado del mockup: el azul encendía las zonas de luz de la tele mini-LED.
+ * Velo del OSD: una franja pegada al borde inferior, detrás del texto; el resto del video queda sin
+ * oscurecer. Con el detalle abierto se suma otra más alta, solo a la izquierda, tras la
+ * descripción. Paradas de {@code velo_osd} en {@code docs/diseno/rediseno-24/codigo/lib.py}. El
+ * color es negro puro, no azulado: el azul encendía las zonas de luz de la tele mini-LED.
  */
 public final class OsdScrimView extends View {
     private static final int VEIL = 0x000000;
-    private static final float[] OSD_X = {0f, .36f, .68f, 1f};
-    private static final float[] OSD_X_ALPHA = {.88f, .64f, .14f, 0f};
-    private static final float[] OSD_Y = {0f, .34f, .58f, .84f, 1f};
-    private static final float[] OSD_Y_ALPHA = {.26f, .24f, .62f, .95f, 1f};
+    private static final float[] BAND_Y = {0f, .56f, .66f, .75f, .84f, .92f, 1f};
+    private static final float[] BAND_ALPHA = {0f, 0f, .24f, .60f, .86f, .94f, .97f};
 
-    /** Detalle del programa: abierto arriba, oscuro solo tras el texto. */
-    private static final float[] DETAIL_X = {0f, .34f, .62f, 1f};
-    private static final float[] DETAIL_X_ALPHA = {.86f, .62f, .14f, 0f};
-    private static final float[] DETAIL_Y = {0f, .30f, .52f, .78f, 1f};
-    private static final float[] DETAIL_Y_ALPHA = {.02f, .06f, .50f, .92f, .98f};
+    /** Franja extra del detalle: opacidad vertical por horizontal. */
+    private static final float[] DETAIL_Y = {0f, .44f, .58f, .72f, .84f, 1f};
+    private static final float[] DETAIL_Y_ALPHA = {0f, 0f, .36f, .62f, .50f, 0f};
+    private static final float[] DETAIL_X = {0f, .46f, .74f, 1f};
+    private static final float[] DETAIL_X_ALPHA = {1f, .92f, 0f, 0f};
 
-    private final Paint horizontalPaint = new Paint(Paint.DITHER_FLAG);
-    private final Paint verticalPaint = new Paint(Paint.DITHER_FLAG);
+    private final Paint bandPaint = new Paint(Paint.DITHER_FLAG);
+    private final Paint detailPaint = new Paint(Paint.DITHER_FLAG);
     private boolean detail;
 
     public OsdScrimView(Context context) { this(context, null); }
@@ -41,7 +41,6 @@ public final class OsdScrimView extends View {
     void setDetail(boolean detail) {
         if (this.detail == detail) return;
         this.detail = detail;
-        updateShaders(getWidth(), getHeight());
         invalidate();
     }
 
@@ -53,12 +52,14 @@ public final class OsdScrimView extends View {
 
     private void updateShaders(int width, int height) {
         if (width <= 0 || height <= 0) return;
-        horizontalPaint.setShader(new LinearGradient(0f, 0f, width, 0f,
-                veil(detail ? DETAIL_X_ALPHA : OSD_X_ALPHA), detail ? DETAIL_X : OSD_X,
-                Shader.TileMode.CLAMP));
-        verticalPaint.setShader(new LinearGradient(0f, 0f, 0f, height,
-                veil(detail ? DETAIL_Y_ALPHA : OSD_Y_ALPHA), detail ? DETAIL_Y : OSD_Y,
-                Shader.TileMode.CLAMP));
+        bandPaint.setShader(new LinearGradient(0f, 0f, 0f, height,
+                veil(BAND_ALPHA), BAND_Y, Shader.TileMode.CLAMP));
+        detailPaint.setShader(new ComposeShader(
+                new LinearGradient(0f, 0f, 0f, height,
+                        veil(DETAIL_Y_ALPHA), DETAIL_Y, Shader.TileMode.CLAMP),
+                new LinearGradient(0f, 0f, width, 0f,
+                        veil(DETAIL_X_ALPHA), DETAIL_X, Shader.TileMode.CLAMP),
+                PorterDuff.Mode.DST_IN));
     }
 
     private static int[] veil(float[] alphas) {
@@ -70,7 +71,9 @@ public final class OsdScrimView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
-        canvas.drawRect(0f, 0f, getWidth(), getHeight(), horizontalPaint);
-        canvas.drawRect(0f, 0f, getWidth(), getHeight(), verticalPaint);
+        // Nada que pintar sobre la primera parada visible: la GPU de la tele es el cuello.
+        float height = getHeight();
+        canvas.drawRect(0f, BAND_Y[1] * height, getWidth(), height, bandPaint);
+        if (detail) canvas.drawRect(0f, DETAIL_Y[1] * height, getWidth(), height, detailPaint);
     }
 }
