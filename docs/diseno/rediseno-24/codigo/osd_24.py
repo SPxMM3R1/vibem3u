@@ -9,13 +9,12 @@ Uso: python3 osd_24.py [salida.png]
 """
 import sys
 from PIL import ImageDraw
-from lib import background, veil, wpx, fpx, text, logo, CYAN, WHITE
+from lib import background, velo_osd, wpx, fpx, text, logo, CYAN, WHITE
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "14-osd-24.png"
 CANAL = sys.argv[2] if len(sys.argv) > 2 else "espn5"      # espn5 | espn8 | hbofamily | hboxtreme
 im = background("fondo-espn5.jpg")
-veil(im, [(0, .88), (.36, .64), (.68, .14), (1, 0)],
-     [(0, .26), (.34, .24), (.58, .62), (.84, .95), (1, 1)])
+velo_osd(im)
 
 STEP = 48
 L, R = 64, 1920 - 72

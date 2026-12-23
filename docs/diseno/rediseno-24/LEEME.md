@@ -54,3 +54,6 @@ Hora, fecha y clima arriba a la derecha: `guia-clima.jpg`, hecha con `guia_clima
 (programas, temperatura y ciudad de ejemplo). Los demás íconos del clima están en `GuideClock`.
 Su ciudad se escribe en Opciones › Interfaz: `ciudad-interfaz.jpg` y `ciudad-buscar.jpg`
 (`interfaz_control4.py hisense ciudad` y `ciudad-buscar`).
+
+El velo del OSD y del detalle es solo una franja abajo (`osd-velo.jpg`, `osd-velo-detalle.jpg`, con
+`velo_osd` de `lib.py`); mandan sobre el de `14-osd-24` y `21-detalle-*`, que oscurecía media pantalla.

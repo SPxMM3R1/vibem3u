@@ -4,7 +4,7 @@ Pantalla 1920 x 1080, densidad 320 (xhdpi de TV): 1 dp = 1 sp = 2 px.
 Las medidas se escriben en dp/sp como en la app y se pasan a px con dp().
 """
 import os
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFont, ImageFilter
 
 W, H = 1920, 1080
 D = 2.0  # px por dp
@@ -159,6 +159,34 @@ def veil(im, horizontal, vertical):
     """Dos capas linear-gradient de CSS (90deg y 180deg) en #020509; stops (posición 0..1, alfa)."""
     horizontal_shade(im, horizontal, VEIL)
     vertical_shade(im, vertical, VEIL)
+
+
+# Velo del OSD desde la 0.7.11 (OsdScrimView), negro puro: una franja pegada abajo, sin sombra a los
+# lados. El detalle suma otra más alta solo detrás de la descripción (vertical x horizontal).
+OSD_BANDA = [(0, 0), (.56, 0), (.66, .24), (.75, .60), (.84, .86), (.92, .94), (1, .97)]
+DETALLE_Y = [(0, 0), (.44, 0), (.58, .36), (.72, .62), (.84, .50), (1, 0)]
+DETALLE_X = [(0, 1), (.46, .92), (.74, 0), (1, 0)]
+
+
+def _rampa(n, stops):
+    out = []
+    for i in range(n):
+        t = i / (n - 1)
+        for (p0, a0), (p1, a1) in zip(stops, stops[1:]):
+            if p0 <= t <= p1:
+                out.append(a0 + (a1 - a0) * (t - p0) / (p1 - p0))
+                break
+    return out
+
+
+def velo_osd(im, detalle=False):
+    vertical_shade(im, OSD_BANDA)
+    if detalle:
+        col, row = Image.new("L", (1, H)), Image.new("L", (W, 1))
+        col.putdata([a(v) for v in _rampa(H, DETALLE_Y)])
+        row.putdata([a(v) for v in _rampa(W, DETALLE_X)])
+        mask = ImageChops.multiply(col.resize((W, H)), row.resize((W, H)))
+        im.paste(Image.new("RGB", (W, H)), (0, 0), mask)
 
 
 _pxfonts = {}
