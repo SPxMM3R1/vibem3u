@@ -39,6 +39,9 @@ final class PlaybackStartupAnalytics implements AnalyticsListener {
     @Override public void onPlaybackStateChanged(EventTime time, int state) {
         metrics.buffering(attempt(time), state == Player.STATE_BUFFERING);
     }
+    @Override public void onIsPlayingChanged(EventTime time, boolean isPlaying) {
+        metrics.playing(attempt(time), isPlaying);
+    }
     @Override public void onPlayerError(EventTime time, PlaybackException error) {
         long id = attempt(time);
         if (id != metrics.currentId()) return;

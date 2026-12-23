@@ -56,6 +56,30 @@ public final class SignalReportsTest {
         return finished.get(finished.size() - 1);
     }
 
+    private PlaybackStartupMetrics.Sample openedPlayed(String url, long playedMs, boolean rebuffer) {
+        PlaybackStartupMetrics metrics = metrics();
+        long id = metrics.begin("direct", PlaybackStartupMetrics.Reason.CHANNEL);
+        metrics.source(id, url);
+        clock.addAndGet(2_000 * 1_000_000L);
+        metrics.firstFrame(id);
+        metrics.playing(id, true);
+        if (rebuffer) {
+            metrics.buffering(id, true);
+            metrics.buffering(id, false);
+        }
+        clock.addAndGet(playedMs * 1_000_000L);
+        metrics.playing(id, false);
+        metrics.finish();
+        return finished.get(finished.size() - 1);
+    }
+
+    private JSONObject uploadedEntry(SignalReports reports, String day) throws Exception {
+        File stored = new File(reports.directory(), day + ".json");
+        String document = SignalReports.uploadDocument(
+                new String(Files.readAllBytes(stored.toPath()), StandardCharsets.UTF_8), "0.7.04");
+        return new JSONObject(document).getJSONObject("senales").getJSONObject(URL);
+    }
+
     @Test
     public void onlyPublicUrlsWithoutTokensAreReported() {
         assertEquals(URL, SignalReports.reportableUrl(URL));
@@ -90,6 +114,83 @@ public final class SignalReportsTest {
         assertEquals(1, entry.getInt("cortes"));
         assertEquals("2026-12-13", new JSONObject(document).getString("fecha"));
         assertFalse(document.contains("ms_total"));
+    }
+
+    @Test
+    public void watchedSecondsAndOneCutAreReported() throws Exception {
+        SignalReports reports = new SignalReports(folder.getRoot());
+        reports.record(openedPlayed(URL, 600_000, true), "2026-12-13");
+        JSONObject entry = uploadedEntry(reports, "2026-12-13");
+        assertEquals(600, entry.getLong("visto"));
+        assertEquals(1, entry.getInt("cortes"));
+    }
+
+    @Test
+    public void twoAttemptsOnTheSameDayAddUpWatchedSeconds() throws Exception {
+        SignalReports reports = new SignalReports(folder.getRoot());
+        reports.record(openedPlayed(URL, 600_000, false), "2026-12-13");
+        reports.record(openedPlayed(URL, 300_000, false), "2026-12-13");
+        JSONObject entry = uploadedEntry(reports, "2026-12-13");
+        assertEquals(900, entry.getLong("visto"));
+        assertEquals(2, entry.getInt("abre"));
+    }
+
+    @Test
+    public void neverOpenedDoesNotAddWatchedSeconds() throws Exception {
+        SignalReports reports = new SignalReports(folder.getRoot());
+        reports.record(openedPlayed(URL, 600_000, false), "2026-12-13");
+        // Playing antes del primer cuadro no cuenta y fallar no suma visto.
+        PlaybackStartupMetrics metrics = metrics();
+        long id = metrics.begin("direct", PlaybackStartupMetrics.Reason.FALLBACK);
+        metrics.source(id, URL);
+        metrics.playing(id, true);
+        clock.addAndGet(300_000 * 1_000_000L);
+        metrics.playing(id, false);
+        metrics.failed(id);
+        metrics.finish();
+        PlaybackStartupMetrics.Sample failedSample = finished.get(finished.size() - 1);
+        assertEquals(0, failedSample.playedMs);
+        reports.record(failedSample, "2026-12-13");
+        JSONObject entry = uploadedEntry(reports, "2026-12-13");
+        assertEquals(600, entry.getLong("visto"));
+        assertEquals(1, entry.getInt("abre"));
+        assertEquals(1, entry.getInt("falla"));
+    }
+
+    @Test
+    public void playingBeforeFirstFrameCountsFromFirstFrame() throws Exception {
+        SignalReports reports = new SignalReports(folder.getRoot());
+        PlaybackStartupMetrics metrics = metrics();
+        long id = metrics.begin("direct", PlaybackStartupMetrics.Reason.CHANNEL);
+        metrics.source(id, URL);
+        // ExoPlayer suele avisar isPlaying antes que onRenderedFirstFrame.
+        metrics.playing(id, true);
+        clock.addAndGet(2_000 * 1_000_000L);
+        metrics.firstFrame(id);
+        clock.addAndGet(600_000 * 1_000_000L);
+        metrics.playing(id, false);
+        metrics.finish();
+        reports.record(finished.get(finished.size() - 1), "2026-12-13");
+        JSONObject entry = uploadedEntry(reports, "2026-12-13");
+        assertEquals(600, entry.getLong("visto"));
+    }
+
+    @Test
+    public void sampleWhileStillPlayingCountsTheCurrentSegment() throws Exception {
+        SignalReports reports = new SignalReports(folder.getRoot());
+        PlaybackStartupMetrics metrics = metrics();
+        long id = metrics.begin("direct", PlaybackStartupMetrics.Reason.CHANNEL);
+        metrics.source(id, URL);
+        clock.addAndGet(2_000 * 1_000_000L);
+        metrics.firstFrame(id);
+        metrics.playing(id, true);
+        clock.addAndGet(600_000 * 1_000_000L);
+        PlaybackStartupMetrics.Sample playing = metrics.snapshot();
+        assertEquals(600_000, playing.playedMs);
+        reports.record(playing, "2026-12-13");
+        metrics.playing(id, false);
+        JSONObject entry = uploadedEntry(reports, "2026-12-13");
+        assertEquals(600, entry.getLong("visto"));
     }
 
     @Test
