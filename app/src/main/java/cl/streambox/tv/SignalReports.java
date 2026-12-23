@@ -25,8 +25,9 @@ import java.util.TimeZone;
  *
  * <p>GitHub mide los respaldos desde EE. UU. y muchos paneles solo abren desde Chile. La TV es la
  * única que mide desde la casa: por cada versión que abre (URL directa pública, sin token) suma
- * en el día cuántas veces abrió, cuántas falló, el promedio hasta la imagen y los cortes. Una vez
- * al día {@link SignalReportSender} sube los días cerrados a Lista M3U ({@code data/tv-reports/})
+ * en el día cuántas veces abrió, cuántas falló, el promedio hasta la imagen, los cortes y los
+ * segundos vistos. Una vez al día {@link SignalReportSender} sube los días cerrados a Lista M3U
+ * ({@code data/tv-reports/})
  * y el ranking de respaldos los usa. Sin nombres de canal, horas ni datos de la TV: solo conteos
  * por día y URL. Los resolutores, tokens y direcciones locales no se anotan.</p>
  *
@@ -111,6 +112,7 @@ final class SignalReports {
                     entry.put("abre", entry.optInt("abre") + 1);
                     entry.put("ms_total", entry.optLong("ms_total") + sample.firstFrameMs);
                     entry.put("cortes", entry.optInt("cortes") + Math.max(0, sample.rebuffers));
+                    entry.put("visto_ms", entry.optLong("visto_ms") + Math.max(0, sample.playedMs));
                 } else {
                     entry.put("falla", entry.optInt("falla") + 1);
                 }
@@ -145,8 +147,8 @@ final class SignalReports {
     }
 
     /**
-     * Documento que se sube: por URL, veces que abrió, que falló, promedio hasta la imagen (ms) y
-     * cortes. Null si el día no trae señales.
+     * Documento que se sube: por URL, veces que abrió, que falló, promedio hasta la imagen (ms),
+     * cortes y segundos vistos ({@code visto}). Null si el día no trae señales.
      */
     static String uploadDocument(String stored, String appVersion) throws JSONException {
         JSONObject source = new JSONObject(stored);
@@ -162,7 +164,10 @@ final class SignalReports {
                     .put("abre", opened)
                     .put("falla", entry.optInt("falla"))
                     .put("cortes", entry.optInt("cortes"));
-            if (opened > 0) value.put("ms", Math.round(entry.optLong("ms_total") / (double) opened));
+            if (opened > 0) {
+                value.put("ms", Math.round(entry.optLong("ms_total") / (double) opened));
+                value.put("visto", Math.round(entry.optLong("visto_ms") / 1000.0));
+            }
             out.put(url, value);
         }
         return new JSONObject()

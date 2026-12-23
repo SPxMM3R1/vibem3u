@@ -68,6 +68,15 @@ final class PlaybackStartupMetrics {
             active.bufferingSince = -1L;
         }
     }
+    synchronized void playing(long id, boolean isPlaying) {
+        if (!matches(id) || active.firstFrame < 0L) return;
+        if (isPlaying && active.playingSince < 0L) {
+            active.playingSince = elapsed();
+        } else if (!isPlaying && active.playingSince >= 0L) {
+            active.playedMs += elapsed() - active.playingSince;
+            active.playingSince = -1L;
+        }
+    }
     synchronized void failed(long id) { if (matches(id)) active.outcome = "failed"; }
     synchronized Sample snapshot() { return active == null ? null : sample(); }
     synchronized void finish() { finishCurrent(); active = null; }
@@ -101,7 +110,8 @@ final class PlaybackStartupMetrics {
     private long elapsed() { return Math.max(0L, (nanoTime.getAsLong() - active.started) / 1_000_000L); }
     private Sample sample() {
         long buffer = active.rebufferMs + (active.bufferingSince < 0 ? 0 : elapsed() - active.bufferingSince);
-        return new Sample(active, buffer);
+        long played = active.playedMs + (active.playingSince < 0 ? 0 : elapsed() - active.playingSince);
+        return new Sample(active, buffer, played);
     }
     private void finishCurrent() {
         if (active == null) return;
@@ -120,24 +130,25 @@ final class PlaybackStartupMetrics {
     }
 
     static final class Sample {
-        final long id, queueMs, resolvedMs, manifestMs, segmentMs, firstFrameMs, rebufferMs;
+        final long id, queueMs, resolvedMs, manifestMs, segmentMs, firstFrameMs, rebufferMs, playedMs;
         final String provider, outcome, sourceUrl;
         final Reason reason;
         final boolean cacheReused;
         final int rebuffers;
-        Sample(Attempt value, long rebufferMs) {
+        Sample(Attempt value, long rebufferMs, long playedMs) {
             id = value.id; provider = value.provider; reason = value.reason; outcome = value.outcome;
             sourceUrl = value.sourceUrl;
             queueMs = value.dequeued; resolvedMs = value.resolved; manifestMs = value.manifest;
             segmentMs = value.segment; firstFrameMs = value.firstFrame;
             cacheReused = value.cacheReused; rebuffers = value.rebuffers; this.rebufferMs = rebufferMs;
+            this.playedMs = playedMs;
         }
         String safeSummary() {
             return "attempt=" + id + " provider=" + provider + " reason=" + reason
                     + " outcome=" + outcome + " queueMs=" + queueMs + " resolvedMs=" + resolvedMs
                     + " manifestMs=" + manifestMs + " segmentMs=" + segmentMs + " firstFrameMs="
                     + firstFrameMs + " cache=" + cacheReused + " rebuffers=" + rebuffers
-                    + " rebufferMs=" + rebufferMs;
+                    + " rebufferMs=" + rebufferMs + " playedMs=" + playedMs;
         }
     }
     private static final class Attempt {
@@ -146,6 +157,7 @@ final class PlaybackStartupMetrics {
         final Reason reason;
         long dequeued = -1, resolved = -1, manifest = -1, segment = -1, firstFrame = -1;
         long bufferingSince = -1, rebufferMs;
+        long playingSince = -1, playedMs;
         int rebuffers;
         boolean cacheReused;
         String outcome = "opening";
