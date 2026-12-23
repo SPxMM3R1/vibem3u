@@ -9,10 +9,12 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
+import android.text.Layout;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 /**
  * Fondo del OSD con el lenguaje de la Guía: oscuro abajo a la izquierda (donde va el
@@ -31,7 +33,7 @@ import android.view.ViewGroup;
 public final class OsdScrimView extends View {
     private static final int BASE = 0x000000;
     /** Aire entre el comienzo del velo y la fila del logo (dp). */
-    private static final float AIR_DP = 48f;
+    private static final float AIR_DP = 58.5f;
     /** Altura de la sombra lateral y de la inferior (dp) con escala 1. */
     private static final float LEFT_HEIGHT_DP = 400f;
     private static final float BOTTOM_HEIGHT_DP = 190f;
@@ -41,6 +43,8 @@ public final class OsdScrimView extends View {
     private static final float CLOCK_RADIUS_X_DP = 300f;
     private static final float CLOCK_RADIUS_Y_DP = 150f;
     private static final float CLOCK_ALPHA = 0.78f;
+    /** Media altura de los dígitos de Roboto respecto del tamaño de letra. */
+    private static final float DIGIT_HALF_HEIGHT = .355f;
     private static final int STOPS = 16;
 
     private final Paint leftPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
@@ -156,6 +160,14 @@ public final class OsdScrimView extends View {
         }
         float x = clock.getWidth() / 2f;
         float y = clock.getHeight() / 2f;
+        if (clock instanceof TextView && ((TextView) clock).getLayout() != null) {
+            // Centro de los dígitos, no de la caja, que es más ancha y más alta que la hora.
+            TextView text = (TextView) clock;
+            Layout layout = text.getLayout();
+            x = text.getCompoundPaddingLeft()
+                    + (layout.getLineLeft(0) + layout.getLineRight(0)) / 2f;
+            y = text.getBaseline() - text.getTextSize() * DIGIT_HALF_HEIGHT;
+        }
         View view = clock;
         while (view != root) {
             if (view.getVisibility() != View.VISIBLE) return false;

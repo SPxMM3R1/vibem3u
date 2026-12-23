@@ -1,7 +1,7 @@
 """Velo del OSD: el de la 0.7.08 (misma forma y suavidad), menos alto.
 
 La sombra lateral, la de abajo y la de la hora se achican juntas en vertical, para que el velo
-empiece 48 dp sobre el contenido: con el detalle del programa sube con él.
+empiece 58,5 dp sobre el contenido: con el detalle del programa sube con él.
 Uso: python3 osd_velo.py <corto|largo|detalle> [salida]
 CLARO=1 aclara el video, para ver si el texto se lee.
 """
@@ -13,7 +13,7 @@ from lib import background, wpx, fpx, text, logo, CYAN, WHITE
 
 CASO = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else f"osd-velo-{CASO}.png"
-AIRE = 96                                # 48 dp a 1080p
+AIRE = 117                               # 58,5 dp a 1080p
 L, R, Y3 = 64, 1920 - 72, 1032
 Y2, Y1 = Y3 - 48, Y3 - 96
 TITULO = "Noticias" if CASO == "corto" else "Serie A / Milan vs. Como, Fecha 16, San Siro/Giuseppe Meazza"
@@ -31,7 +31,7 @@ if detalle:
     yt = Y3 - 48 - 33 - 48
 lg = logo("espn-5.png", 223, 42)
 ylogo = yt - 72 - 34 - lg.height
-YBLOQUE = ylogo + lg.height - 84         # la fila del logo mide al menos 42 dp
+YBLOQUE = ylogo + lg.height - 63         # comienzo de osd_hero, medido en la app
 
 CX, CY = R - wpx("18:52", 76, "Light", -.01) / 2, Y1 - 27      # centro de la hora
 
