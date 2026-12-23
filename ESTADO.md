@@ -30,11 +30,6 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
   «Conectando» y Opciones). Canales se guarda al encender o apagar, sin «Guardar».
   Letras con su ancho real y sin kerning si llevan interletrado (`AppFonts.exact`).
 
-## En main sin publicar
-
-- Informe de la TV: suma `visto` (segundos reproduciendo, sin cortes ni pausas) por URL y día (#217);
-  Lista M3U lo usa para contar cortes por hora en la estabilidad (lista-m3u #145).
-
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
 - «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando
@@ -44,7 +39,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Pendiente de verificar en la TV (Hisense)
 
-- Informe de la TV (0.7.04): que suba y `tv-reports.yml` lo procese.
+- Informe de la TV: en main sin publicar, `visto` (s vistos, #217) para cortes/hora en Lista M3U.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).
 - Nitidez de logos con el achicado en CPU (0.6.95).
