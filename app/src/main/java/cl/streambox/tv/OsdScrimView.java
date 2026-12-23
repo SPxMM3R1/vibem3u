@@ -9,7 +9,6 @@ import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
-import android.text.Layout;
 import android.util.AttributeSet;
 import android.util.TypedValue;
 import android.view.View;
@@ -154,20 +153,13 @@ public final class OsdScrimView extends View {
             watchedClock = root.findViewById(R.id.osd_right_column);
             if (watchedClock != null) watchedClock.addOnLayoutChangeListener(contentMoved);
         }
-        View clock = root.findViewById(R.id.osd_clock);
+        TextView clock = root.findViewById(R.id.osd_clock_time);
         if (clock == null || clock.getVisibility() != View.VISIBLE || clock.getWidth() <= 0) {
             return false;
         }
         float x = clock.getWidth() / 2f;
-        float y = clock.getHeight() / 2f;
-        if (clock instanceof TextView && ((TextView) clock).getLayout() != null) {
-            // Centro de los dígitos, no de la caja, que es más ancha y más alta que la hora.
-            TextView text = (TextView) clock;
-            Layout layout = text.getLayout();
-            x = text.getCompoundPaddingLeft()
-                    + (layout.getLineLeft(0) + layout.getLineRight(0)) / 2f;
-            y = text.getBaseline() - text.getTextSize() * DIGIT_HALF_HEIGHT;
-        }
+        // Centro de los dígitos: bajo la línea base no hay nada.
+        float y = clock.getBaseline() - clock.getTextSize() * DIGIT_HALF_HEIGHT;
         View view = clock;
         while (view != root) {
             if (view.getVisibility() != View.VISIBLE) return false;
