@@ -55,5 +55,6 @@ Hora, fecha y clima arriba a la derecha: `guia-clima.jpg`, hecha con `guia_clima
 Su ciudad se escribe en Opciones › Interfaz: `ciudad-interfaz.jpg` y `ciudad-buscar.jpg`
 (`interfaz_control4.py hisense ciudad` y `ciudad-buscar`).
 
-El velo del OSD y del detalle es solo una franja abajo (`osd-velo.jpg`, `osd-velo-detalle.jpg`, con
-`velo_osd` de `lib.py`); mandan sobre el de `14-osd-24` y `21-detalle-*`, que oscurecía media pantalla.
+El velo del OSD y del detalle es una sola V que sigue el contorno del contenido y se adapta a él
+(`osd-velo-corto.jpg`, `osd-velo-largo.jpg`, `osd-velo-detalle.jpg`, con `osd_velo.py`). Manda sobre el
+de `14-osd-24` y `21-detalle-*`; la franja de la 0.7.11 (`velo_osd` de `lib.py`) ya no se usa.

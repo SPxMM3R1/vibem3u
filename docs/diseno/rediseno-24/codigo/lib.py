@@ -161,7 +161,7 @@ def veil(im, horizontal, vertical):
     vertical_shade(im, vertical, VEIL)
 
 
-# Velo del OSD desde la 0.7.11 (OsdScrimView), negro puro: una franja pegada abajo, sin sombra a los
+# Velo del OSD de la 0.7.11, reemplazado por osd_velo.py, negro puro: una franja pegada abajo, sin sombra a los
 # lados. El detalle suma otra más alta solo detrás de la descripción (vertical x horizontal).
 OSD_BANDA = [(0, 0), (.56, 0), (.66, .24), (.75, .60), (.84, .86), (.92, .94), (1, .97)]
 DETALLE_Y = [(0, 0), (.44, 0), (.58, .36), (.72, .62), (.84, .50), (1, 0)]
