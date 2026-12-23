@@ -55,6 +55,7 @@ final class PlaybackStartupMetrics {
     synchronized boolean firstFrame(long id) {
         if (!matches(id) || active.firstFrame >= 0L) return false;
         active.firstFrame = elapsed();
+        if (active.playingNow && active.playingSince < 0L) active.playingSince = active.firstFrame;
         active.outcome = "playing";
         return true;
     }
@@ -69,7 +70,9 @@ final class PlaybackStartupMetrics {
         }
     }
     synchronized void playing(long id, boolean isPlaying) {
-        if (!matches(id) || active.firstFrame < 0L) return;
+        if (!matches(id)) return;
+        active.playingNow = isPlaying;
+        if (active.firstFrame < 0L) return;
         if (isPlaying && active.playingSince < 0L) {
             active.playingSince = elapsed();
         } else if (!isPlaying && active.playingSince >= 0L) {
@@ -160,6 +163,7 @@ final class PlaybackStartupMetrics {
         long playingSince = -1, playedMs;
         int rebuffers;
         boolean cacheReused;
+        boolean playingNow;
         String outcome = "opening";
         String sourceUrl;
         Attempt(long id, String provider, Reason reason, long started) {

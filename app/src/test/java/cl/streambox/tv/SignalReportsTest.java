@@ -158,6 +158,24 @@ public final class SignalReportsTest {
     }
 
     @Test
+    public void playingBeforeFirstFrameCountsFromFirstFrame() throws Exception {
+        SignalReports reports = new SignalReports(folder.getRoot());
+        PlaybackStartupMetrics metrics = metrics();
+        long id = metrics.begin("direct", PlaybackStartupMetrics.Reason.CHANNEL);
+        metrics.source(id, URL);
+        // ExoPlayer suele avisar isPlaying antes que onRenderedFirstFrame.
+        metrics.playing(id, true);
+        clock.addAndGet(2_000 * 1_000_000L);
+        metrics.firstFrame(id);
+        clock.addAndGet(600_000 * 1_000_000L);
+        metrics.playing(id, false);
+        metrics.finish();
+        reports.record(finished.get(finished.size() - 1), "2026-12-13");
+        JSONObject entry = uploadedEntry(reports, "2026-12-13");
+        assertEquals(600, entry.getLong("visto"));
+    }
+
+    @Test
     public void sampleWhileStillPlayingCountsTheCurrentSegment() throws Exception {
         SignalReports reports = new SignalReports(folder.getRoot());
         PlaybackStartupMetrics metrics = metrics();
