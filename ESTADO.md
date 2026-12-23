@@ -39,7 +39,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Pendiente de verificar en la TV (Hisense)
 
-- Informe de la TV (0.7.04): que suba y `tv-reports.yml` lo procese.
+- Informe de la TV: `visto` (#217, sin publicar), cortes/hora en Lista M3U.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).
 - Nitidez de logos con el achicado en CPU (0.6.95).
