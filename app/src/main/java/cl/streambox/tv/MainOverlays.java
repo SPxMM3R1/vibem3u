@@ -589,11 +589,9 @@ abstract class MainOverlays extends MainPlayback {
         updateProgrammeDetail();
     }
 
-    /** Con el detalle abierto cambian el velo y el aire sobre la fila del avance. */
+    /** Con el detalle abierto cambia el aire sobre la fila del avance. */
     void setOsdDetailLayout(boolean descriptionVisible) {
         setOsdProgressTopMargin(descriptionVisible);
-        View scrim = channelOverlay.findViewById(R.id.osd_scrim);
-        if (scrim instanceof OsdScrimView) ((OsdScrimView) scrim).setDetail(descriptionVisible);
     }
 
     /** marginTop de la fila del avance en el OSD cerrado (osd_modern.xml), ritmo de 24 dp. */
