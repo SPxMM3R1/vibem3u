@@ -30,8 +30,8 @@ android {
         minSdk = 29
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 329
-        versionName = "0.7.11"
+        versionCode = 330
+        versionName = "0.7.12"
         buildConfigField("boolean", "ENABLE_APP_UPDATES", "true")
         // Client ID pÃºblico de la app OAuth de VibeM3U para el Device Flow de GitHub (papelera
         // desde la TV, 0.5.90). No es un secreto; CI puede reemplazarlo con la variable del repo.
