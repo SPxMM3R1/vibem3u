@@ -1,8 +1,8 @@
 # Checklist de release (VibeM3U)
 
 Para el PR que sube `versionName`/`versionCode`. Un cambio solo de documentación no requiere
-bump ni esta checklist (ver `REGLAS.md` §7). La siguiente versión tras la 0.7.9 es la **0.7.01**:
-el último número siempre va con dos dígitos y el `versionCode` sube en 1.
+bump ni esta checklist (ver `REGLAS.md` §7). El último número siempre va con
+dos dígitos y el `versionCode` sube en 1.
 
 ## Requisitos duros (bloquean la publicación)
 
