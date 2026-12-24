@@ -11,7 +11,7 @@ Reproduce el catálogo que se publica desde el editor web de
 [Lista M3U](https://github.com/SPxMM3R1/lista-m3u) (listas M3U, Highfly y TvVoo). Con el
 control: OK muestra el OSD, un segundo OK el detalle del programa, ◀ la guía completa y ▶ las
 fuentes y calidades. Se actualiza sola desde GitHub Releases. Reglas vigentes:
-[`REGLAS.md`](https://github.com/SPxMM3R1/lista-m3u/blob/main/REGLAS.md).
+[`REGLAS.md`](REGLAS.md).
 
 ## Descargar
 

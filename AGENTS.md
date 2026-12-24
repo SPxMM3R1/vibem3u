@@ -1,42 +1,24 @@
 # AGENTS.md — VibeM3U
 
 App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que publica el repo
-[Lista M3U](https://github.com/SPxMM3R1/lista-m3u). Reglas compartidas de ambos proyectos
-(identidad, EPG, logos, catálogo, versiones): `Lista M3U/REGLAS.md`; mandan sobre todo lo demás.
+[Lista M3U](https://github.com/SPxMM3R1/lista-m3u). Reglas propias de la app: `REGLAS.md` (mandan
+sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 
 ## Protocolo (obligatorio)
 
 - El usuario cambia de proveedor de IA sin aviso: todo lo que otro agente necesite va en este
-  repo, nunca solo en el chat. Al empezar lee este archivo, `ESTADO.md` y `REGLAS.md`.
-- Con cada cambio, en el mismo commit: `ESTADO.md` (estado actual y pendientes) y, si cambió una
-  regla, un comando o una prueba esperada, este archivo. **Sin diario**: la historia la cuentan
-  los commits; no se agregan fechas, mediciones ni datos de publicación que no sean una regla.
+  repo, nunca solo en el chat. Al empezar lee este archivo, `REGLAS.md` y `ESTADO.md`.
+- Con cada cambio, en el mismo commit: `ESTADO.md` (estado actual y pendientes), este archivo si
+  cambió la forma de trabajar, un comando o una prueba esperada, y `REGLAS.md` si cambió una regla.
+  **Sin diario**: la historia la cuentan los commits; no se agregan fechas, mediciones ni datos de publicación que no sean una regla.
   `DocsSizeTest` falla si estos archivos pasan su tope.
 - `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` solo apuntan aquí; `opencode.json`
-  carga este archivo y `ESTADO.md`. No se agregan reglas en ellos.
+  carga este archivo, `REGLAS.md` y `ESTADO.md`. No se agregan reglas en ellos.
 - Detalle viejo (por qué se decidió algo): `docs/archivo/` (`AGENTS-hasta-2026-11-28.md`,
   `ESTADO-hasta-2026-11-28.md`). Solo se consulta si hace falta; no se actualiza.
 
-## El usuario
+## Informes que envía la app
 
-- Responder en español de Chile, tuteando. Ser proactivo: ejecutar lo pedido hasta el final.
-- **Diseño**: todo cambio visual va primero como mockup; se implementa solo con «aplícalo» (o
-  «publica» tras un mockup). Línea oficial «Flotante minimalista»: ver `DISENO.md`. Sin relleno
-  para ocupar espacio.
-- Antes de decir que un canal «no funciona», comprobarlo más de una vez y decir «en este momento».
-- Nunca force push ni reescribir historia; nada destructivo sin confirmación; nunca tokens ni URL
-  firmadas en el repo, JSON públicos o logs.
-- No conectarse por ADB a la TV del usuario (Hisense): diagnosticar en el emulador o preguntar.
-
-## Límites
-
-- No modificar Lista M3U desde este checkout; un commit por repositorio.
-- La identidad de un canal es `catalogKey`/`tvg-id`; URL, slugs y hojas de proveedor rotan.
-- Orden, números, visibilidad, logos y nombres se cambian publicando desde el editor de Lista
-  M3U, no en la app. La TV nunca edita el catálogo: solo deja `data/app-requests/*.json`
-  (`trash`, `promote-backup`) que Lista M3U aplica.
-- Credenciales (GitHub, Highfly Premium) solo cifradas con Android Keystore; URL y tokens de
-  sesión solo en RAM.
 - Cierres (#110): `CrashReports` en `filesDir/crash` (≤12 KB, 3); issue en `SPxMM3R1/vibem3u` solo con la TV vinculada, ~20 s tras el 1.er canal, firma 7 días, ≤3/día, borrado tras 5 fallos.
 - Informe de la TV (0.7.04): `SignalReports` + `SignalReportSender`, cifrado con `TvReportCrypto` a `lista-m3u/data/tv-reports/`; pública en `tv-reports-public.pem`, privada en el secreto `TV_REPORTS_PRIVATE_KEY`.
 
@@ -167,12 +149,10 @@ App Android TV (`cl.streambox.tv`, Media3/ExoPlayer) que reproduce lo que public
   VibeTV -no-snapshot-save -no-window`); abrir un canal con `adb shell am start -n
   cl.streambox.tv/.MainActivity --es cl.streambox.tv.extra.OPEN_CHANNEL_IDENTITY tvg:<id>`; logs
   `VibeM3U-Startup`, `VibeM3U-Quality`, `VibeM3U-Playback`. Cerrarlo al terminar.
-- Versión: solo sube el último número (0.6.78 → 0.6.79; tras .99, la serie siguiente con .00);
-  otro salto lo decide el usuario. `versionCode` +1 en `app/build.gradle.kts`.
-- El último número va siempre con dos dígitos (0.7.01, nunca 0.7.1). 0.7.0–0.7.8 salieron mal; 0.7.9 es la puente que acepta 0.7.01; la siguiente versión es **0.7.01**.
-- Publicar: con CI y emulador bien y el visto bueno del usuario, se une a main el PR que sube
-  `versionName` (y `versionCode`). El workflow «Publicar APK» crea la etiqueta `vX.Y.Z` y el release
-  solo si no existían; no hace falta subir tags a mano. Una etiqueta subida a mano también publica.
+- Publicar (solo si el usuario lo pide, `REGLAS.md` §7): con CI y emulador bien, se une a main el PR
+  que sube `versionName` y `versionCode` (`app/build.gradle.kts`), con el commit
+  `chore(release): bump VibeM3U a X.Y.ZZ`. El workflow «Publicar APK» crea la etiqueta `vX.Y.ZZ` y el
+  release solo si no existían; no hace falta subir tags a mano. Una etiqueta subida a mano también publica.
   Verificar con `gh release view`. Si la versión ya existe, el workflow no publica nada.
 - Checklist de la próxima release (requisitos duros vs. pendientes en la Hisense):
   `docs/release-checklist.md`. Setup de entorno de ambos repos: `Lista M3U/docs/entorno.md`.

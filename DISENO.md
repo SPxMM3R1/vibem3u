@@ -1,8 +1,8 @@
 # DISENO.md — Línea oficial de diseño de VibeM3U: «Flotante minimalista»
 
 > Línea oficial (adoptada el 2026-10-13); todo diseño nuevo la sigue. Todo cambio visual se
-> muestra primero como mockup (imagen sobre un fotograma real de canal) y se implementa solo con
-> «aplícalo» del usuario. Historia: `docs/archivo/DISENO-hasta-2026-11-28.md`.
+> muestra primero como mockup (imagen sobre un fotograma real de canal) y se implementa sin
+> esperar otro «ok» (`REGLAS.md` §8). Historia: `docs/archivo/DISENO-hasta-2026-11-28.md`.
 
 Referencias aprobadas en `docs/diseno/`:
 

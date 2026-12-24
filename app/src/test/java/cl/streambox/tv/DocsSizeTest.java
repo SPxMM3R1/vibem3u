@@ -27,6 +27,12 @@ public final class DocsSizeTest {
     }
 
     @Test
+    public void reglasStaysShort() throws Exception {
+        int size = chars("REGLAS.md");
+        assertTrue("REGLAS.md tiene " + size + " caracteres (tope 14000)", size <= 14_000);
+    }
+
+    @Test
     public void estadoStaysShort() throws Exception {
         int size = chars("ESTADO.md");
         assertTrue("ESTADO.md tiene " + size + " caracteres (tope 5000)", size <= 5_000);

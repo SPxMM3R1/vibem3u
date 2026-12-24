@@ -1,6 +1,6 @@
 # ESTADO.md — VibeM3U hoy
 
-Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de ser cierto. Reglas: `AGENTS.md`.
+Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de ser cierto. Reglas: `REGLAS.md`.
 
 ## Versión publicada
 
