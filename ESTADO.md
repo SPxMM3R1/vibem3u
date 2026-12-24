@@ -5,16 +5,16 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 ## Versión publicada
 
 - **0.7.11** (329): velo del OSD: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.11
-- **0.7.10** (328): ver sus novedades.
 - **0.7.09** (327): rediseño aprobado.
 - **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158).
-- **0.7.06–0.7.07** (324–325): rediseño implícito (reemplazado en 0.7.08); #151.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
 ## Sin publicar
 
 - Velo del OSD como el de la 0.7.08, menos alto.
+- Clima: cinco ciudades fijas (`WeatherCity.PRESETS`) para elegir en Opciones › Interfaz, además
+  de Automática y escribir otra. OK abre el teclado (también en Lista 1 y Lista 2); probar en la Hisense.
 
 ## Novedades de la 0.7.10
 
@@ -85,6 +85,5 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Automatización
 
-- OpenCode (`.github/workflows/opencode.yml`, `opencode/muse-ember-1.1-free` de Zen):
-  `/opencode` en un issue. Instala la 1.x con token (la acción oficial moría por límite de la
-  API; la 2 no la instala el instalador v1).
+- El código lo escribe el agente a cargo; OpenCode ya no se usa por decisión del usuario. Su workflow
+  (`.github/workflows/opencode.yml`) queda sin uso.

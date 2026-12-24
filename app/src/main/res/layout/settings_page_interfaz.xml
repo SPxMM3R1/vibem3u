@@ -2,7 +2,8 @@
 <!-- Opciones › Interfaz (rediseño, interfaz_control4.py): qué hace ▲ y los atajos del control.
      El control y sus rótulos los dibuja RemoteControlView a la derecha, sobre toda la pantalla
      (activity_settings.xml). Líneas base: rótulo 93 dp, título 115, opciones 135, rótulo 177,
-     ayuda 197 y 210, clima 252, ciudad 274 y 294, y «Restablecer» a 516 dp. -->
+     ayuda 197 y 210, clima 252, ciudad 274, Automática 294, La Ligua 318, San Antonio 342,
+     Coyhaique 366, Santiago 390, Viña del Mar 414, campo 438, y «Restablecer» a 516 dp. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/tab_page_interface"
     android:layout_width="match_parent"
@@ -43,7 +44,6 @@
             android:clickable="true"
             android:focusable="true"
             android:includeFontPadding="false"
-            android:nextFocusDown="@+id/weather_city"
             android:text="@string/settings_channel_up_next"
             android:textColor="@color/channel_up_option_text"
             android:textSize="11sp" />
@@ -54,7 +54,6 @@
             android:clickable="true"
             android:focusable="true"
             android:includeFontPadding="false"
-            android:nextFocusDown="@+id/weather_city"
             android:text="@string/settings_channel_up_previous"
             android:textColor="@color/channel_up_option_text"
             android:textSize="11sp" />
@@ -103,45 +102,59 @@
         android:text="@string/weather_city_title"
         android:textColor="#DBFFFFFF"
         android:textSize="12sp" />
-    <EditText
-        android:id="@+id/weather_city"
+    <!-- Alto fijo: lo mismo que hoy ocupan el campo (12,5 dp) y el marco de 200 dp, para que
+         «Restablecer» no se mueva; con la lista escondida, la ayuda y los resultados ocupan
+         el resto y quedan igual que hoy (primera línea base de resultados a 333 dp). -->
+    <LinearLayout
+        android:id="@+id/weather_city_block"
         android:layout_width="300dp"
-        android:layout_height="wrap_content"
+        android:layout_height="212.5dp"
         android:layout_marginTop="7.5dp"
-        android:background="@android:color/transparent"
-        android:imeOptions="actionDone|flagNoExtractUi"
-        android:importantForAutofill="no"
-        android:includeFontPadding="false"
-        android:inputType="textCapWords|textNoSuggestions"
-        android:maxLength="60"
-        android:minHeight="0dp"
-        android:nextFocusUp="@id/channel_up_next"
-        android:nextFocusDown="@+id/shortcuts_reset"
-        android:padding="0dp"
-        android:singleLine="true"
-        android:textColor="@color/playlist_url_text"
-        android:textColorHint="@color/weather_city_hint"
-        android:textSize="11sp" />
-    <!-- Alto fijo: la ayuda y los resultados (primera línea base a 333 dp) no mueven lo de abajo. -->
-    <FrameLayout
-        android:layout_width="300dp"
-        android:layout_height="200dp">
-        <TextView
-            android:id="@+id/weather_city_status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4.5dp"
-            android:includeFontPadding="false"
-            android:lineSpacingExtra="2.5dp"
-            android:textColor="#80FFFFFF"
-            android:textSize="9sp" />
+        android:orientation="vertical">
         <LinearLayout
-            android:id="@+id/weather_city_results"
+            android:id="@+id/weather_city_presets"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="26dp"
             android:orientation="vertical" />
-    </FrameLayout>
+        <EditText
+            android:id="@+id/weather_city"
+            android:layout_width="300dp"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:hint="@string/weather_city_write_hint"
+            android:imeOptions="actionDone|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:includeFontPadding="false"
+            android:inputType="textCapWords|textNoSuggestions"
+            android:maxLength="60"
+            android:minHeight="0dp"
+            android:nextFocusDown="@+id/shortcuts_reset"
+            android:padding="0dp"
+            android:singleLine="true"
+            android:textColor="@color/playlist_url_text"
+            android:textColorHint="@color/weather_city_hint"
+            android:textSize="11sp" />
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+            <TextView
+                android:id="@+id/weather_city_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4.5dp"
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="2.5dp"
+                android:textColor="#80FFFFFF"
+                android:textSize="9sp" />
+            <LinearLayout
+                android:id="@+id/weather_city_results"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="26dp"
+                android:orientation="vertical" />
+        </FrameLayout>
+    </LinearLayout>
     <TextView
         android:id="@+id/shortcuts_reset"
         android:layout_width="wrap_content"
