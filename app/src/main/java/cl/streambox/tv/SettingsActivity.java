@@ -651,8 +651,8 @@ public final class SettingsActivity extends Activity {
                 playbackPreferences, () -> tabs[selectedTabIndex].requestFocus());
         reset.setOnClickListener(view -> shortcutsEditor.restoreDefaults());
         weatherCityEditor = new WeatherCityEditor(findViewById(R.id.weather_city),
-                findViewById(R.id.weather_city_status), findViewById(R.id.weather_city_results),
-                updateExecutor);
+                findViewById(R.id.weather_city_presets), findViewById(R.id.weather_city_status),
+                findViewById(R.id.weather_city_results), updateExecutor);
     }
 
     /** ▶ desde la columna izquierda de Interfaz pasa al control dibujado. */
@@ -660,10 +660,12 @@ public final class SettingsActivity extends Activity {
         if (event.getAction() != android.view.KeyEvent.ACTION_DOWN
                 || event.getKeyCode() != android.view.KeyEvent.KEYCODE_DPAD_RIGHT) return false;
         View focused = getCurrentFocus();
-        if (focused == null || focused.getId() != R.id.channel_up_previous
+        boolean fromPresetRow = focused != null && focused.getParent() instanceof View
+                && ((View) focused.getParent()).getId() == R.id.weather_city_presets;
+        if (focused == null || (!fromPresetRow && focused.getId() != R.id.channel_up_previous
                 && !(focused.getId() == R.id.weather_city
                 && ((EditText) focused).getSelectionEnd() == ((EditText) focused).length())
-                && focused.getId() != R.id.shortcuts_reset) return false;
+                && focused.getId() != R.id.shortcuts_reset)) return false;
         shortcutsEditor.enter(focused);
         return true;
     }
@@ -1577,7 +1579,7 @@ public final class SettingsActivity extends Activity {
      */
     private static void readAsText(EditText field) {
         field.setCursorVisible(false);
-        field.setOnClickListener(v -> field.setCursorVisible(true));
+        TvKeyboard.openOnClick(field);
         field.setOnKeyListener((v, keyCode, event) -> {
             if (keyCode != android.view.KeyEvent.KEYCODE_DPAD_UP
                     || event.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;

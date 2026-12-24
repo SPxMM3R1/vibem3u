@@ -107,8 +107,9 @@
     <string name="weather_city_section">Clima de la Guía</string>
     <string name="weather_city_title">Ciudad</string>
     <string name="weather_city_automatic">Automática</string>
-    <string name="weather_city_automatic_detected">%1$s (automática)</string>
-    <string name="weather_city_automatic_help">Aprieta OK para escribir otra ciudad.</string>
+    <string name="weather_city_automatic_detected">%1$s, según tu conexión</string>
+    <string name="weather_city_according_to_connection">según tu conexión</string>
+    <string name="weather_city_write_hint">Escribir otra…</string>
     <string name="weather_city_saved_help">%1$s\nBorra el nombre para usar tu conexión.</string>
     <string name="weather_city_searching">Buscando…</string>
     <string name="weather_city_pick">Elige cuál es</string>

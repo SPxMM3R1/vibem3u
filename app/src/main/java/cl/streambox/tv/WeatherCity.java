@@ -11,8 +11,11 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 import okhttp3.OkHttpClient;
 
@@ -27,6 +30,18 @@ final class WeatherCity {
     static final String KEY_PLACE_AT = "place_at";
     private static final String KEY_CITY = "guide_weather_city";
     static final int MAX_RESULTS = 4;
+    /** Ciudades fijas para elegir en Opciones › Interfaz (Chile, Open-Meteo). */
+    static final List<WeatherCity> PRESETS = Collections.unmodifiableList(Arrays.asList(
+            new WeatherCity(new GuideWeather.Place("La Ligua", -32.45242, -71.23106),
+                    "Región de Valparaíso, Chile"),
+            new WeatherCity(new GuideWeather.Place("San Antonio", -33.59473, -71.60746),
+                    "Región de Valparaíso, Chile"),
+            new WeatherCity(new GuideWeather.Place("Coyhaique", -45.57524, -72.06619),
+                    "Región de Aysén, Chile"),
+            new WeatherCity(new GuideWeather.Place("Santiago", -33.45694, -70.64827),
+                    "Región Metropolitana, Chile"),
+            new WeatherCity(new GuideWeather.Place("Viña del Mar", -33.02457, -71.55183),
+                    "Región de Valparaíso, Chile")));
 
     final GuideWeather.Place place;
     /** «Araucanía, Chile»: distingue ciudades del mismo nombre. */
@@ -35,6 +50,14 @@ final class WeatherCity {
     private WeatherCity(GuideWeather.Place place, String region) {
         this.place = place;
         this.region = region;
+    }
+
+    /** Mismo nombre y coordenadas a menos de 0,05: una fija guardada a mano también marca. */
+    boolean samePlace(WeatherCity other) {
+        return other != null
+                && Objects.equals(place.city, other.place.city)
+                && Math.abs(place.latitude - other.place.latitude) < 0.05
+                && Math.abs(place.longitude - other.place.longitude) < 0.05;
     }
 
     static String searchUrl(String name) {
