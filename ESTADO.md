@@ -7,7 +7,6 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - **0.7.12** (330): ciudades del clima y teclado: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.12
 - **0.7.11** (329): velo del OSD solo abajo.
 - **0.7.09** (327): rediseño aprobado.
-- **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158).
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
