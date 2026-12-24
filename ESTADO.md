@@ -5,10 +5,8 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 ## Versión publicada
 
 - **0.7.11** (329): velo del OSD: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.11
-- **0.7.10** (328): ver sus novedades.
 - **0.7.09** (327): rediseño aprobado.
 - **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158).
-- **0.7.06–0.7.07** (324–325): rediseño implícito (reemplazado en 0.7.08); #151.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
