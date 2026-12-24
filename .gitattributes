@@ -2,3 +2,5 @@
 *.mp2 binary
 *.pcm binary
 *.bin binary
+# Documentos: siempre LF; con CRLF en Windows pasan el tope de tamaño que revisan las pruebas.
+*.md text eol=lf
