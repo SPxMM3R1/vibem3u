@@ -4,13 +4,13 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.11** (329): velo del OSD: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.11
+- **0.7.12** (330): ciudades del clima y teclado: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.12
+- **0.7.11** (329): velo del OSD solo abajo.
 - **0.7.09** (327): rediseño aprobado.
-- **0.7.08** (326): vuelve el diseño 0.7.05 (#155/#156), con #151 y el título limpio del selector (#158).
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
-## Sin publicar
+## Novedades de la 0.7.12
 
 - Velo del OSD como el de la 0.7.08, menos alto.
 - Clima: cinco ciudades fijas (`WeatherCity.PRESETS`) para elegir en Opciones › Interfaz, además
@@ -42,7 +42,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Pendiente de verificar en la TV (Hisense)
 
-- Informe de la TV: `visto` (#217, sin publicar), cortes/hora en Lista M3U.
+- Informe de la TV: `visto` (#217), cortes/hora en Lista M3U.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).
 - Nitidez de logos con el achicado en CPU (0.6.95).
