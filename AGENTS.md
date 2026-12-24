@@ -14,8 +14,7 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
   `DocsSizeTest` falla si estos archivos pasan su tope.
 - `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` solo apuntan aquí; `opencode.json`
   carga este archivo, `REGLAS.md` y `ESTADO.md`. No se agregan reglas en ellos.
-- Mockups y capturas viejos: `design/` (solo en el PC, ignorada por git); los de Lista M3U, en su
-  `outputs/`.
+- Mockups y capturas que aún sirven: `design/` (solo en el PC, ignorada por git).
 - Detalle viejo (por qué se decidió algo): `docs/archivo/` (`AGENTS-hasta-2026-11-28.md`,
   `ESTADO-hasta-2026-11-28.md`). Solo se consulta si hace falta; no se actualiza.
 
