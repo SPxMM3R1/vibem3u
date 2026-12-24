@@ -102,13 +102,13 @@
         android:text="@string/weather_city_title"
         android:textColor="#DBFFFFFF"
         android:textSize="12sp" />
-    <!-- Alto fijo: lo mismo que hoy ocupan el campo (13 dp) y el marco de 200 dp, para que
+    <!-- Alto fijo: lo mismo que hoy ocupan el campo (12,5 dp) y el marco de 200 dp, para que
          «Restablecer» no se mueva; con la lista escondida, la ayuda y los resultados ocupan
          el resto y quedan igual que hoy (primera línea base de resultados a 333 dp). -->
     <LinearLayout
         android:id="@+id/weather_city_block"
         android:layout_width="300dp"
-        android:layout_height="213dp"
+        android:layout_height="212.5dp"
         android:layout_marginTop="7.5dp"
         android:orientation="vertical">
         <LinearLayout
