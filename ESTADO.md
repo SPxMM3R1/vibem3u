@@ -75,7 +75,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Entorno
 
-- Windows; repos en `D:\Users\SP4MM3R\Documents\Codex\`; `gh` autenticado. Disco D con poco
+- Windows; repos en `D:\Users\SP4MM3R\Documents\Proyectos IA\`; `gh` autenticado. Disco D con poco
   espacio: si un commit falla por espacio, avisar; no borrar nada del usuario.
 - Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`. APK release local: `assembleRelease` y firmar
   con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
