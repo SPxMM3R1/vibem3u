@@ -80,6 +80,45 @@ public final class GuideWeatherTest {
     }
 
     @Test
+    public void presetsAreTheFiveChileanCitiesInOrderAndSurviveSaving() throws Exception {
+        String[] names = {"La Ligua", "San Antonio", "Coyhaique", "Santiago", "Viña del Mar"};
+
+        assertEquals(names.length, WeatherCity.PRESETS.size());
+        assertThrows(UnsupportedOperationException.class,
+                () -> WeatherCity.PRESETS.add(WeatherCity.PRESETS.get(0)));
+        for (int index = 0; index < names.length; index++) {
+            WeatherCity preset = WeatherCity.PRESETS.get(index);
+            assertEquals(names[index], preset.place.city);
+            assertTrue(names[index] + " latitude in Chile",
+                    preset.place.latitude >= -56 && preset.place.latitude <= -17);
+            assertTrue(names[index] + " longitude in Chile",
+                    preset.place.longitude >= -76 && preset.place.longitude <= -66);
+            WeatherCity saved = WeatherCity.fromJson(preset.toJson());
+            assertEquals(preset.place.city, saved.place.city);
+            assertEquals(preset.region, saved.region);
+            assertEquals(preset.place.latitude, saved.place.latitude, 0.00001);
+            assertEquals(preset.place.longitude, saved.place.longitude, 0.00001);
+        }
+    }
+
+    @Test
+    public void samePlaceMatchesTheSavedPresetButNotAnotherPlaceWithTheSameName() throws Exception {
+        WeatherCity sanAntonio = WeatherCity.PRESETS.get(1);
+        WeatherCity saved = WeatherCity.fromJson(sanAntonio.toJson());
+
+        assertTrue(sanAntonio.samePlace(saved));
+        WeatherCity handWritten = WeatherCity.fromJson(
+                "{\"city\":\"La Ligua\",\"region\":\"Valparaíso, Chile\","
+                        + "\"latitude\":-32.45,\"longitude\":-71.23}");
+        assertTrue(WeatherCity.PRESETS.get(0).samePlace(handWritten));
+        WeatherCity texas = WeatherCity.fromJson(
+                "{\"city\":\"San Antonio\",\"region\":\"Texas, Estados Unidos\","
+                        + "\"latitude\":29.42,\"longitude\":-98.49}");
+        assertFalse(sanAntonio.samePlace(texas));
+        assertFalse(sanAntonio.samePlace(null));
+    }
+
+    @Test
     public void groupsWmoCodes() {
         assertEquals(GuideWeather.Sky.CLEAR, GuideWeather.sky(1));
         assertEquals(GuideWeather.Sky.FOG, GuideWeather.sky(48));

@@ -20,13 +20,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
 
 /**
- * Campo «Ciudad» de Opciones › Interfaz. Al terminar de escribir («Listo» o ▼) busca la ciudad:
- * si hay una sola la guarda, y si hay varias las lista debajo. Vacío vuelve a la automática; salir
- * sin elegir deja la que estaba.
+ * «Ciudad» de Opciones › Interfaz: la automática y las fijas se guardan al instante al apretar
+ * OK; al terminar de escribir («Listo» o ▼) busca la ciudad: si hay una sola la guarda, y si hay
+ * varias las lista debajo, escondiendo las fijas. Borrar un nombre escrito vuelve a la automática;
+ * salir sin elegir deja la que estaba.
  */
 final class WeatherCityEditor {
+    private static final int IN_USE = 0xFF00B8D9;
+    private static final int NORMAL = 0xA8FFFFFF;
+
     private final Context context;
     private final EditText field;
+    private final LinearLayout presets;
     private final TextView status;
     private final LinearLayout results;
     private final ExecutorService executor;
@@ -38,15 +43,16 @@ final class WeatherCityEditor {
     private String searched = "";
     private boolean closed;
 
-    WeatherCityEditor(EditText field, TextView status, LinearLayout results,
+    WeatherCityEditor(EditText field, LinearLayout presets, TextView status, LinearLayout results,
                       ExecutorService executor) {
         this.context = field.getContext();
         this.field = field;
+        this.presets = presets;
         this.status = status;
         this.results = results;
         this.executor = executor;
         field.setCursorVisible(false);
-        field.setOnClickListener(view -> field.setCursorVisible(true));
+        TvKeyboard.openOnClick(field);
         field.setOnEditorActionListener((view, action, event) -> {
             if (event != null && event.getAction() != KeyEvent.ACTION_DOWN) return true;
             submit();
@@ -58,6 +64,7 @@ final class WeatherCityEditor {
             field.setCursorVisible(false);
             leaveIfFocusIsElsewhere();
         });
+        buildPresets();
         showSaved();
     }
 
@@ -66,10 +73,12 @@ final class WeatherCityEditor {
         search++;
     }
 
-    /** Con el foco en un resultado la búsqueda sigue; en otro lado, se abandona. */
+    /** Con el foco en una fila (fija o resultado) la búsqueda sigue; en otro lado, se abandona. */
     private void leaveIfFocusIsElsewhere() {
         field.post(() -> {
-            if (!closed && !field.hasFocus() && !results.hasFocus()) showSaved();
+            if (!closed && !field.hasFocus() && !presets.hasFocus() && !results.hasFocus()) {
+                showSaved();
+            }
         });
     }
 
@@ -114,9 +123,92 @@ final class WeatherCityEditor {
         return field.getText().toString().trim();
     }
 
+    /** Lo que muestra el campo por la guardada: vacío si es la automática o una fija. */
     private String savedName() {
         WeatherCity saved = WeatherCity.fromJson(WeatherCity.saved(context));
-        return saved == null ? "" : saved.place.city;
+        return saved == null || isPreset(saved) ? "" : saved.place.city;
+    }
+
+    private static boolean isPreset(WeatherCity saved) {
+        if (saved == null) return false;
+        for (WeatherCity preset : WeatherCity.PRESETS) {
+            if (preset.samePlace(saved)) return true;
+        }
+        return false;
+    }
+
+    /** Automática y las cinco fijas, una vez: al guardar solo se repintan, para no perder el foco. */
+    private void buildPresets() {
+        String detected = WeatherCity.detectedCity(context);
+        addRow(presets, createRow(context.getString(R.string.weather_city_automatic),
+                detected.isEmpty()
+                        ? context.getString(R.string.weather_city_according_to_connection)
+                        : context.getString(R.string.weather_city_automatic_detected, detected),
+                NORMAL, view -> choosePreset(0)));
+        for (int index = 0; index < WeatherCity.PRESETS.size(); index++) {
+            int presetIndex = index + 1;
+            addRow(presets, createRow(WeatherCity.PRESETS.get(index).place.city, null,
+                    NORMAL, view -> choosePreset(presetIndex)));
+        }
+        AppFonts.exact(presets);
+    }
+
+    private void choosePreset(int index) {
+        if (index == 0) {
+            WeatherCity.save(context, "");
+        } else {
+            try {
+                WeatherCity.save(context, WeatherCity.PRESETS.get(index - 1).toJson());
+            } catch (JSONException impossible) {
+                throw new IllegalStateException(impossible);
+            }
+        }
+        // Sin pedir el foco de vuelta: queda en la fila apretada.
+        showSaved();
+    }
+
+    private void refreshPresets(WeatherCity saved) {
+        if (presets.getChildCount() == 0) return;
+        ViewGroup automatic = (ViewGroup) presets.getChildAt(0);
+        if (automatic.getChildCount() > 1) {
+            String detected = WeatherCity.detectedCity(context);
+            ((TextView) automatic.getChildAt(1)).setText(detected.isEmpty()
+                    ? context.getString(R.string.weather_city_according_to_connection)
+                    : context.getString(R.string.weather_city_automatic_detected, detected));
+        }
+        for (int index = 0; index < presets.getChildCount(); index++) {
+            boolean inUse = index == 0
+                    ? saved == null
+                    : saved != null && WeatherCity.PRESETS.get(index - 1).samePlace(saved);
+            ViewGroup row = (ViewGroup) presets.getChildAt(index);
+            if (row.getChildCount() > 0) {
+                ((TextView) row.getChildAt(0)).setTextColor(inUse ? IN_USE : NORMAL);
+            }
+        }
+    }
+
+    /** ▼ de «Canal…» y ▲ del campo saltan a la lista o al campo según esté escondida. */
+    private void updatePresetFocusLinks() {
+        int count = presets.getChildCount();
+        if (count == 0) return;
+        boolean visible = presets.getVisibility() == View.VISIBLE;
+        for (int index = 0; index < count; index++) {
+            presets.getChildAt(index).setNextFocusUpId(index == 0
+                    ? R.id.channel_up_next : presets.getChildAt(index - 1).getId());
+            presets.getChildAt(index).setNextFocusDownId(index == count - 1
+                    ? field.getId() : presets.getChildAt(index + 1).getId());
+        }
+        field.setNextFocusUpId(visible
+                ? presets.getChildAt(count - 1).getId() : R.id.channel_up_next);
+        View root = field.getRootView();
+        View next = root.findViewById(R.id.channel_up_next);
+        if (next != null) {
+            next.setNextFocusDownId(visible ? presets.getChildAt(0).getId() : field.getId());
+        }
+        View previous = root.findViewById(R.id.channel_up_previous);
+        if (previous != null) {
+            previous.setNextFocusDownId(visible ? presets.getChildAt(0).getId() : field.getId());
+        }
     }
 
     private void submit() {
@@ -126,7 +218,9 @@ final class WeatherCityEditor {
         field.setCursorVisible(false);
         String name = typed();
         if (name.isEmpty()) {
-            WeatherCity.save(context, "");
+            // Vacío sin una escrita guardada (automática o fija) no guarda nada; haber borrado
+            // un nombre escrito antes sí vuelve a la automática.
+            if (!savedName().isEmpty()) WeatherCity.save(context, "");
             showSaved();
             return;
         }
@@ -167,34 +261,49 @@ final class WeatherCityEditor {
             return;
         }
         status.setText(R.string.weather_city_pick);
-        float density = context.getResources().getDisplayMetrics().density;
+        // Con varias coincidencias las fijas se esconden y el campo sube a su línea de hoy.
+        presets.setVisibility(View.GONE);
+        updatePresetFocusLinks();
         for (int index = 0; index < cities.size(); index++) {
             WeatherCity city = cities.get(index);
-            LinearLayout row = new LinearLayout(context);
-            row.setId(View.generateViewId());
-            row.setNextFocusLeftId(row.getId());
-            row.setNextFocusRightId(row.getId());
-            row.setFocusable(true);
-            row.setClickable(true);
-            TextView name = text(city.place.city, 11f, 0xA8FFFFFF);
-            row.addView(name);
-            TextView region = text(city.region, 9f, 0x80FFFFFF);
-            region.setEllipsize(TextUtils.TruncateAt.END);
-            LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            beside.leftMargin = Math.round(8f * density);
-            row.addView(region, beside);
-            row.setOnClickListener(view -> choose(city));
-            row.setOnFocusChangeListener((view, focused) -> {
-                if (!focused) leaveIfFocusIsElsewhere();
-            });
-            // Cada fila mide 24 dp, el paso entre ciudades del mockup.
-            results.addView(row, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(24f * density)));
+            addRow(results, createRow(city.place.city, city.region, NORMAL,
+                    view -> choose(city)));
         }
         AppFonts.exact(results);
         results.getChildAt(0).setNextFocusUpId(field.getId());
         results.getChildAt(0).requestFocus();
+    }
+
+    /** Una fila de ciudad: nombre a 11 sp y, si lo trae, detalle a 9 sp a 8 dp a la derecha. */
+    private LinearLayout createRow(String name, String subtitle, int nameColor,
+                                   View.OnClickListener click) {
+        LinearLayout row = new LinearLayout(context);
+        row.setId(View.generateViewId());
+        row.setNextFocusLeftId(row.getId());
+        row.setNextFocusRightId(row.getId());
+        row.setFocusable(true);
+        row.setClickable(true);
+        row.addView(text(name, 11f, nameColor));
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView detail = text(subtitle, 9f, 0x80FFFFFF);
+            detail.setEllipsize(TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams beside = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            beside.leftMargin = Math.round(8f * context.getResources().getDisplayMetrics().density);
+            row.addView(detail, beside);
+        }
+        row.setOnClickListener(click);
+        row.setOnFocusChangeListener((view, focused) -> {
+            if (!focused) leaveIfFocusIsElsewhere();
+        });
+        return row;
+    }
+
+    private void addRow(LinearLayout parent, LinearLayout row) {
+        // Cada fila mide 24 dp, el paso entre ciudades del mockup.
+        float density = context.getResources().getDisplayMetrics().density;
+        parent.addView(row, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(24f * density)));
     }
 
     private TextView text(String value, float size, int color) {
@@ -222,14 +331,18 @@ final class WeatherCityEditor {
         searching = false;
         searched = "";
         results.removeAllViews();
+        presets.setVisibility(View.VISIBLE);
         WeatherCity saved = WeatherCity.fromJson(WeatherCity.saved(context));
-        String detected = WeatherCity.detectedCity(context);
-        field.setHint(detected.isEmpty()
-                ? context.getString(R.string.weather_city_automatic)
-                : context.getString(R.string.weather_city_automatic_detected, detected));
-        field.setText(saved == null ? "" : saved.place.city);
+        refreshPresets(saved);
+        // El campo muestra texto solo si la guardada no es la automática ni una fija.
+        boolean custom = saved != null && !isPreset(saved);
+        field.setTextColor(context.getColorStateList(custom
+                ? R.color.weather_city_in_use : R.color.playlist_url_text));
+        field.setHint(context.getString(R.string.weather_city_write_hint));
+        field.setText(custom ? saved.place.city : "");
         field.setSelection(field.length());
-        status.setText(saved == null ? context.getString(R.string.weather_city_automatic_help)
-                : context.getString(R.string.weather_city_saved_help, saved.region));
+        status.setText(custom
+                ? context.getString(R.string.weather_city_saved_help, saved.region) : "");
+        updatePresetFocusLinks();
     }
 }
