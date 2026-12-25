@@ -1635,10 +1635,12 @@ abstract class MainSelector extends MainGuide {
             interlacedFormat = video;
             interlacedValue = false;
             scanKnownValue = false;
+            declaredFps = 0;
             for (byte[] data : video.initializationData) {
                 VideoSampleInfo info = VideoSampleInfo.probe(data);
                 if (info != null) {
                     interlacedValue = info.interlaced;
+                    declaredFps = info.fps;
                     scanKnownValue = "h264".equals(info.codec);
                     break;
                 }

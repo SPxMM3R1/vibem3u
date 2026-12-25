@@ -104,6 +104,9 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 - Solo los vecinos directos se precalientan (`NeighborPrefetch`); no precargar video de vecinos.
 - Al perder el foco se libera el reproductor completo: todo código fuera de la reproducción
   tolera `player == null`.
+- Cambio automático a 50 Hz (Sistema, apagado): `FrameRateMatcher` decide (SPS, o 3 lecturas
+  medidas) y `DisplayRateSwitcher` pide `preferredDisplayModeId`; no usar `setFrameRate` (por HDMI
+  depende de un ajuste del equipo) ni tocar la pantalla entre canales de la misma frecuencia.
 - `Mp2AudioRenderer` va al final de los renderers; nivelación de volumen a −22 dB RMS ponderado.
 - BACK: no agregar comparaciones con `KEYCODE_BACK` (lint); los paneles usan
   `markBackConsumedByPanel`. Red en el hilo principal prohibida también al salir.

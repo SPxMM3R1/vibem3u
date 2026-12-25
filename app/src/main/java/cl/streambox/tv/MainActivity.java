@@ -2005,6 +2005,11 @@ public final class MainActivity extends MainSelector {
                 .getBoolean(SettingsActivity.KEY_VIDEO_TUNNELING, false);
     }
 
+    boolean isMatchDisplayRateEnabled() {
+        return getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_MATCH_DISPLAY_RATE, false);
+    }
+
     boolean isSoftwareMp2Enabled() {
         return getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE)
                 .getBoolean(SettingsActivity.KEY_SOFTWARE_MP2, true);
