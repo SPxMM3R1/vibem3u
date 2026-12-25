@@ -92,7 +92,7 @@
         android:textColor="#8CFFFFFF"
         android:textSize="9sp"
         android:visibility="gone" />
-    <!-- Reproducción (0.6.29, mockup aprobado): audio MP2 por software y modo túnel. -->
+    <!-- Reproducción (0.6.29, mockup aprobado): audio MP2 por software, modo túnel y 50 Hz. -->
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -240,6 +240,77 @@
         </LinearLayout>
         <TextView
             android:id="@+id/video_tunneling_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3.5dp"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="2.5dp"
+            android:textColor="#8CFFFFFF"
+            android:textSize="9sp" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="vertical">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:includeFontPadding="false"
+            android:text="@string/match_display_rate_title"
+            android:textColor="@color/settings_row_title"
+            android:textSize="13sp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3.5dp"
+            android:layout_marginEnd="20dp"
+            android:includeFontPadding="false"
+            android:lineSpacingExtra="2.5dp"
+            android:text="@string/match_display_rate_detail"
+            android:textColor="@color/settings_row_detail"
+            android:textSize="9sp" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:orientation="horizontal">
+            <Button
+                android:id="@+id/match_display_rate_on"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="15dp"
+                android:background="@drawable/segment_option"
+                android:focusable="true"
+                android:gravity="center_vertical|start"
+                android:includeFontPadding="false"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:stateListAnimator="@null"
+                android:text="@string/match_display_rate_on"
+                android:textAllCaps="false"
+                android:textColor="@color/segment_option_text"
+                android:textSize="12sp" />
+            <Button
+                android:id="@+id/match_display_rate_off"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/segment_option"
+                android:focusable="true"
+                android:gravity="center_vertical|start"
+                android:includeFontPadding="false"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:padding="0dp"
+                android:stateListAnimator="@null"
+                android:text="@string/match_display_rate_off"
+                android:textAllCaps="false"
+                android:textColor="@color/segment_option_text"
+                android:textSize="12sp" />
+        </LinearLayout>
+        <TextView
+            android:id="@+id/match_display_rate_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="3.5dp"

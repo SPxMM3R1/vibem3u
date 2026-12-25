@@ -73,6 +73,8 @@ public final class SettingsActivity extends Activity {
     public static final String KEY_SOFTWARE_MP2 = "software_mp2";
     /** Sistema › Modo túnel de video (0.6.42); apagado por omisión. */
     public static final String KEY_VIDEO_TUNNELING = "video_tunneling";
+    /** Sistema › Cambio automático a 50 Hz; apagado por omisión. */
+    public static final String KEY_MATCH_DISPLAY_RATE = "match_display_rate";
     public static final String KEY_AUTO_RECONNECT = "auto_reconnect";
     public static final String EXTRA_INITIAL_TAB = "initial_tab";
     public static final String EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS =
@@ -261,6 +263,7 @@ public final class SettingsActivity extends Activity {
         bindSystemLinks();
         bindSoftwareMp2();
         bindVideoTunneling();
+        bindMatchDisplayRate();
         enterImmersiveMode();
 
         settingsRoot = findViewById(R.id.settings_root);
@@ -1095,6 +1098,36 @@ public final class SettingsActivity extends Activity {
             status.setText(hasTunneledAvcDecoder()
                     ? R.string.video_tunneling_device_has
                     : R.string.video_tunneling_device_lacks);
+        }
+    }
+
+    /** Sistema › Cambio automático a 50 Hz: misma fila que el modo túnel. */
+    private void bindMatchDisplayRate() {
+        Button on = findViewById(R.id.match_display_rate_on);
+        Button off = findViewById(R.id.match_display_rate_off);
+        TextView status = findViewById(R.id.match_display_rate_status);
+        if (on == null || off == null) return;
+        fixOptionWidth(on, 15f);
+        fixOptionWidth(off, 15f);
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        Runnable render = () -> {
+            boolean enabled = prefs.getBoolean(KEY_MATCH_DISPLAY_RATE, false);
+            on.setSelected(enabled);
+            off.setSelected(!enabled);
+        };
+        on.setOnClickListener(view -> {
+            prefs.edit().putBoolean(KEY_MATCH_DISPLAY_RATE, true).apply();
+            render.run();
+        });
+        off.setOnClickListener(view -> {
+            prefs.edit().putBoolean(KEY_MATCH_DISPLAY_RATE, false).apply();
+            render.run();
+        });
+        render.run();
+        if (status != null) {
+            status.setText(DisplayRateSwitcher.deviceOffers50(this)
+                    ? R.string.match_display_rate_device_has
+                    : R.string.match_display_rate_device_lacks);
         }
     }
 

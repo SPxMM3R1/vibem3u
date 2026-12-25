@@ -595,6 +595,11 @@ abstract class MainState extends Activity {
     int tunnelFpsCount;
     long tunnelFpsSinceMs;
     float tunneledFps;
+    /** Sistema › Cambio automático a 50 Hz. */
+    final FrameRateMatcher frameRateMatcher = new FrameRateMatcher();
+    DisplayRateSwitcher displayRateSwitcher;
+    /** Cuadros que declara el SPS H.264 de la que suena; 0 si no los trae. */
+    int declaredFps;
     long playbackGeneration;
     boolean playbackWatchdogScheduled;
     long playbackLoadingSinceElapsedRealtime = -1L;
@@ -727,6 +732,7 @@ abstract class MainState extends Activity {
             playbackWatchdogScheduled = false;
             if (exiting || resourcesReleased || isFinishing()) return;
             checkPlaybackHealth();
+            matchDisplayRate();
             schedulePlaybackWatchdog();
         }
     };
@@ -943,6 +949,8 @@ abstract class MainState extends Activity {
 
     abstract boolean isSoftwareMp2Enabled();
     abstract boolean isVideoTunnelingEnabled();
+    abstract boolean isMatchDisplayRateEnabled();
+    abstract void matchDisplayRate();
     abstract void showLoadingState(String message);
     abstract void markPublishedHighflyLinkFailed();
     abstract void setStatus(String text, int colorResource);

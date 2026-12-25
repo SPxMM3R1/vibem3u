@@ -95,6 +95,12 @@
     <string name="video_tunneling_off">Desactivado</string>
     <string name="video_tunneling_device_has">Este equipo admite el modo túnel para H.264.</string>
     <string name="video_tunneling_device_lacks">Este equipo no informa modo túnel para H.264: activarlo no cambiará nada.</string>
+    <string name="match_display_rate_title">Cambio automático a 50 Hz</string>
+    <string name="match_display_rate_detail">La pantalla pasa a 50 o 60 Hz según el canal, para que los de 50 cuadros no se vean a tirones. Queda negra uno o dos segundos en cada cambio.</string>
+    <string name="match_display_rate_on">Activado</string>
+    <string name="match_display_rate_off">Desactivado</string>
+    <string name="match_display_rate_device_has">Este equipo ofrece 50 Hz.</string>
+    <string name="match_display_rate_device_lacks">Este equipo no ofrece 50 Hz: activarlo no cambiará nada.</string>
     <string name="software_mp2_device_lacks">Este equipo no tiene decodificador MP2 propio: usa el de software para esos canales.</string>
     <string name="settings_provider_selection_web">Los canales de Highfly y TvVoo se eligen, ordenan y ocultan en el editor web.</string>
     <string name="resolver_groups_title">Proveedores de señal</string>
