@@ -4,8 +4,8 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.12** (330): ciudades del clima y teclado: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.12
-- **0.7.11** (329): velo del OSD solo abajo.
+- **0.7.13** (331): fps de entrelazados: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.13
+- **0.7.12** (330): ciudades del clima y teclado.
 - **0.7.09** (327): rediseño aprobado.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
@@ -25,7 +25,6 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 - Datos técnicos: una sola línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» pasa a Opciones › Video y audio
 - Atajos del control editables en Opciones › Interfaz; por defecto, igual que hoy.
-- #161: borra 8 métodos y constantes sin uso.
 - Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
 - Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
@@ -42,6 +41,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Pendiente de verificar en la TV (Hisense)
 
+- Chromecast 4K: entrelazados a 59.9 FPS, no 120 (0.7.13).
 - Informe de la TV: `visto` (#217), cortes/hora en Lista M3U.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).
