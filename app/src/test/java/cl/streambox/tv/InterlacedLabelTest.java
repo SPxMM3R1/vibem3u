@@ -18,6 +18,19 @@ public final class InterlacedLabelTest {
     }
 
     @Test
+    public void fieldsAlreadyDeliveredByDecoderAreNotDoubled() {
+        assertEquals("59.9", SelectorLabels.fpsText(PlaybackBitrateMeter.normalizeFrameRate(59.94f), true));
+        assertEquals("59.9", SelectorLabels.fpsText(59.94f, true));
+        assertEquals("50", SelectorLabels.fpsText(PlaybackBitrateMeter.normalizeFrameRate(50f), true));
+        assertEquals("60", SelectorLabels.fpsText(60f, false));
+    }
+
+    @Test
+    public void measuredTwentyFiveInterlacedShowsFiftyFields() {
+        assertEquals("50", SelectorLabels.fpsText(PlaybackBitrateMeter.normalizeFrameRate(25f), true));
+    }
+
+    @Test
     public void backupsJsonCarriesInterlaced() {
         PublishedDirectBackups.update("{\"schema\":1,\"channels\":{\"a\":{\"principal_quality\":"
                 + "{\"height\":1080,\"kbps\":4000,\"fps\":29.97,\"ok\":true,\"interlaced\":true},\"backups\":[]}}}");

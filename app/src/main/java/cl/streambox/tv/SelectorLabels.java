@@ -28,11 +28,21 @@ final class SelectorLabels {
         return height + "p";
     }
 
-    /** «59.9» para 29,97 entrelazado (campos), «50» para 25; si no, los cuadros reales. */
+    /** Sobre este ritmo, el decodificador ya entrega campos: no hay señales entrelazadas de más de 30. */
+    private static final float INTERLACED_FIELDS_MIN_FPS = 40f;
+
+    /**
+     * Entrelazada: campos por segundo, «59.9» (29,97) o «50» (25); si no, los cuadros reales.
+     * Hay equipos (Chromecast 4K) que desentrelazan a un cuadro por campo, así que lo medido ya
+     * son 50 o 60 y no se vuelve a duplicar. El 24 viene de {@code normalizeFrameRate}, que
+     * agrupa ahí los 25 medidos.
+     */
     static String fpsText(float fps, boolean interlaced) {
         if (!interlaced || fps <= 0) return MainState.trimDecimal(fps);
-        if (Math.abs(fps - 30f) < 1.2f) return "59.9";
-        return MainState.trimDecimal(Math.round(fps * 2f * 10f) / 10f);
+        float fields = fps >= INTERLACED_FIELDS_MIN_FPS ? fps : fps * 2f;
+        if (Math.abs(fields - 60f) < 2.4f) return "59.9";
+        if (Math.abs(fields - 50f) < 2.4f) return "50";
+        return MainState.trimDecimal(Math.round(fields * 10f) / 10f);
     }
 
     static String qualityTitle(MainState.PlaybackOption option) {
