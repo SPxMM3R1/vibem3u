@@ -4,8 +4,8 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.14** (332): cambio automático a 50 Hz: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.14
-- **0.7.13** (331): fps de entrelazados.
+- **0.7.15** (333): horas parejas en entrelazados: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.15
+- **0.7.14** (332): cambio automático a 50 Hz.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
@@ -40,9 +40,9 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Pendiente de verificar en la TV (Hisense)
 
-- Chromecast 4K: «Cambio automático a 50 Hz» (Sistema, apagado; 0.7.14). En main sin publicar: no
-  vuelve a 60 en los de 25, y horas parejas en entrelazados (HBO 2 mostraba ~40 cuadros de 60;
-  falta comprobarlo en el equipo).
+- Chromecast 4K: «Cambio automático a 50 Hz» (Sistema, apagado; en 0.7.15 no
+  vuelve a 60 en los de 25) y horas parejas en entrelazados (0.7.15; HBO 2 mostraba ~40 cuadros
+  de 60; falta comprobarlo en el equipo).
 - Informe de la TV: `visto` (#217), cortes/hora en Lista M3U.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).
