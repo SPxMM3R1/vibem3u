@@ -41,25 +41,18 @@ final class VibeRenderersFactory extends DefaultRenderersFactory {
             long allowedVideoJoiningTimeMs,
             ArrayList<Renderer> out
     ) {
-        int firstRendererIndex = out.size();
-        super.buildVideoRenderers(
-                context,
-                extensionRendererMode,
-                mediaCodecSelector,
-                enableDecoderFallback,
-                eventHandler,
-                eventListener,
-                allowedVideoJoiningTimeMs,
-                out
-        );
-        videoRenderer = null;
-        for (int i = firstRendererIndex; i < out.size(); i++) {
-            Renderer renderer = out.get(i);
-            if (renderer instanceof MediaCodecVideoRenderer) {
-                videoRenderer = (MediaCodecVideoRenderer) renderer;
-                return;
-            }
-        }
+        // El mismo renderer que arma Media3 (sin extensiones), con horas parejas en entrelazados.
+        SmoothVideoRenderer renderer = new SmoothVideoRenderer(
+                new MediaCodecVideoRenderer.Builder(context)
+                        .setCodecAdapterFactory(getCodecAdapterFactory())
+                        .setMediaCodecSelector(mediaCodecSelector)
+                        .setAllowedJoiningTimeMs(allowedVideoJoiningTimeMs)
+                        .setEnableDecoderFallback(enableDecoderFallback)
+                        .setEventHandler(eventHandler)
+                        .setEventListener(eventListener)
+                        .setMaxDroppedFramesToNotify(MAX_DROPPED_VIDEO_FRAME_COUNT_TO_NOTIFY));
+        out.add(renderer);
+        videoRenderer = renderer;
     }
 
     @Override
