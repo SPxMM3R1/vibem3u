@@ -40,8 +40,9 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Pendiente de verificar en la TV (Hisense)
 
-- Chromecast 4K: entrelazados a 59.9 FPS, no 120 (0.7.13); con «Cambio automático a 50 Hz»
-  (Sistema, apagado; 0.7.14, y en main sin publicar no vuelve a 60 en los de 25) los canales de 50 fps fluidos y sin cortes de audio.
+- Chromecast 4K: «Cambio automático a 50 Hz» (Sistema, apagado; 0.7.14). En main sin publicar: no
+  vuelve a 60 en los de 25, y horas parejas en entrelazados (HBO 2 mostraba ~40 cuadros de 60;
+  falta comprobarlo en el equipo).
 - Informe de la TV: `visto` (#217), cortes/hora en Lista M3U.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).

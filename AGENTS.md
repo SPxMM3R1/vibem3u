@@ -107,6 +107,8 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 - Cambio automático a 50 Hz (Sistema, apagado): `FrameRateMatcher` decide (SPS, o 3 lecturas
   medidas) y `DisplayRateSwitcher` pide `preferredDisplayModeId`; no usar `setFrameRate` (por HDMI
   depende de un ajuste del equipo) ni tocar la pantalla entre canales de la misma frecuencia.
+- Entrelazados en el Chromecast 4K: su decodificador da un cuadro por campo con horas disparejas;
+  `SmoothVideoRenderer` + `FieldTimestampSmoother` las emparejan (en túnel no pasa por ahí).
 - `Mp2AudioRenderer` va al final de los renderers; nivelación de volumen a −22 dB RMS ponderado.
 - BACK: no agregar comparaciones con `KEYCODE_BACK` (lint); los paneles usan
   `markBackConsumedByPanel`. Red en el hilo principal prohibida también al salir.
