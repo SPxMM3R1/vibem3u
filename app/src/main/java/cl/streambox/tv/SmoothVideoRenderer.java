@@ -59,7 +59,7 @@ final class SmoothVideoRenderer extends MediaCodecVideoRenderer {
         super.resetCodecStateForFlush();
         pending = false;
         // Media3 lo llama desde su constructor, antes de crear estos campos.
-        if (smoother != null) smoother.reset();
+        if (smoother != null) smoother.flush();
     }
 
     private boolean isInterlaced(Format format) {
