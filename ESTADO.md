@@ -41,7 +41,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 ## Pendiente de verificar en la TV (Hisense)
 
 - Chromecast 4K: entrelazados a 59.9 FPS, no 120 (0.7.13); con «Cambio automático a 50 Hz»
-  (Sistema, apagado; 0.7.14) los canales de 50 fps fluidos y sin cortes de audio.
+  (Sistema, apagado; 0.7.14, y en main sin publicar no vuelve a 60 en los de 25) los canales de 50 fps fluidos y sin cortes de audio.
 - Informe de la TV: `visto` (#217), cortes/hora en Lista M3U.
 - Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - Roboto 3 igual que en mockups (0.7.4).
@@ -53,7 +53,6 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
   de respaldo (buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
   saturados» en `VibeM3U-Playback`); HTTP por OkHttp con `callTimeout` (caché 60/20/180 s;
   actualizador 20 s, APK 10 min, #112).
-- Fluidez de Guía/animaciones con 0.6.80 (p99 UI 83→13 ms).
 - Que 028 y 029 no aparezcan duplicados (no reproducido en emulador).
 - Segmentos TS cortados en la TV («segmento TS incompleto aceptado» en `VibeM3U-Playback`); en
   emulador pasa siempre: pedir mirarlo.
