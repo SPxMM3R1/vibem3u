@@ -64,6 +64,25 @@ public final class FrameRateMatcherTest {
     }
 
     @Test
+    public void twentyFiveMeasuredAsTwentyFourStaysAtFifty() {
+        FrameRateMatcher matcher = new FrameRateMatcher();
+        matcher.update(1, 25f, 0f);
+        for (int i = 0; i < 20; i++) assertEquals(50, matcher.update(1, 25f, 24f));
+    }
+
+    @Test
+    public void renumberedModesKeepTheSameMode() {
+        List<FrameRateMatcher.Mode> renumbered = Arrays.asList(
+                new FrameRateMatcher.Mode(61, 3840, 2160, 60f),
+                new FrameRateMatcher.Mode(62, 3840, 2160, 50f),
+                new FrameRateMatcher.Mode(63, 3840, 2160, 59.94f));
+        FrameRateMatcher.Mode base = FrameRateMatcher.find(CHROMECAST, UHD5994);
+        assertEquals(63, FrameRateMatcher.sameMode(base, renumbered));
+        assertEquals(62, FrameRateMatcher.chooseMode(50, renumbered, 63));
+        assertEquals(0, FrameRateMatcher.sameMode(null, renumbered));
+    }
+
+    @Test
     public void wrongDeclarationIsCorrectedOnlyOnce() {
         FrameRateMatcher matcher = new FrameRateMatcher();
         assertEquals(60, matcher.update(1, 30f, 0f));

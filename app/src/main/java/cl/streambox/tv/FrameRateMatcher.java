@@ -73,6 +73,8 @@ final class FrameRateMatcher {
             return decided;
         }
         int measuredFamily = familyOf(measured);
+        // 24 medidos en una señal de 25 son cuadros perdidos, no otra frecuencia.
+        if (decided == HZ_50 && measured < 27f) measuredFamily = UNKNOWN;
         if (measuredFamily == UNKNOWN || measuredFamily == decided || corrected) {
             clearCandidate();
             return decided;
@@ -119,6 +121,16 @@ final class FrameRateMatcher {
             if (best == null || Math.abs(mode.hz - family) < Math.abs(best.hz - family)) best = mode;
         }
         return best == null ? 0 : best.id;
+    }
+
+    /** El mismo modo con otra numeración: Android la cambia al reconectarse la pantalla. */
+    static int sameMode(Mode wanted, List<Mode> modes) {
+        if (wanted == null) return 0;
+        for (Mode mode : modes) {
+            if (mode.width == wanted.width && mode.height == wanted.height
+                    && Math.abs(mode.hz - wanted.hz) < 0.02f) return mode.id;
+        }
+        return 0;
     }
 
     /** El equipo puede mostrar 50 Hz con la resolución de {@code baseId}. */

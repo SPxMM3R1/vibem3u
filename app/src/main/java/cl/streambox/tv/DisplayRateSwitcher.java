@@ -24,7 +24,7 @@ final class DisplayRateSwitcher {
 
     private final Context context;
     private final Window window;
-    private int baseModeId;
+    private FrameRateMatcher.Mode baseMode;
     private int requestedModeId;
     private long releasedAtMs = -SETTLE_MS;
 
@@ -39,15 +39,14 @@ final class DisplayRateSwitcher {
         Display display = display(context);
         if (display == null) return;
         List<FrameRateMatcher.Mode> modes = modes(display);
-        if (requestedModeId != 0 && FrameRateMatcher.find(modes, requestedModeId) == null) {
-            // Cambió la pantalla conectada: el modo pedido ya no existe.
-            request(0, family);
-        }
         if (requestedModeId == 0
                 && SystemClock.elapsedRealtime() - releasedAtMs >= SETTLE_MS) {
-            baseModeId = display.getMode().getModeId();
+            baseMode = FrameRateMatcher.find(modes, display.getMode().getModeId());
         }
-        request(FrameRateMatcher.chooseMode(family, modes, baseModeId), family);
+        // El modo del sistema se busca por resolución y Hz: si al cambiar de frecuencia la pantalla
+        // se reconecta, los números son otros y buscar el viejo haría ir y venir la imagen.
+        int baseId = FrameRateMatcher.sameMode(baseMode, modes);
+        request(FrameRateMatcher.chooseMode(family, modes, baseId), family);
     }
 
     /** Opción apagada: la pantalla vuelve al modo del sistema. */
