@@ -186,11 +186,15 @@ page(4, [
     ("toggle", "Lista secundaria", "Sus canales no se cargan", False, ("Encendida", "Apagada")),
     ("value", "https://raw.githubusercontent.com/SPxMM3R1/lista-m3u/main/m3u-externa.m3u"),
     # Sin Guardar/Cancelar: cada lista se guarda sola al encenderla o apagarla (pedido 21 dic).
+    # «Volver a la señal principal»: olvida la fuente fijada en todos los canales.
+    ("label", "SEÑALES DE LOS CANALES"),
+    ("block", "Volver a la señal principal",
+     "Olvida la fuente fijada en cada canal y vuelve a su señal principal.", "Restablecer ›"),
     ("label", "CONTENIDO ADICIONAL"),
     ("block", "Contenido adicional", "Bloqueados · no aparecen en ninguna parte", "Desbloquear ›"),
     ("label", "OCULTOS EN ESTA TV"),
     ("block", "1 canal oculto", "Solo en esta TV. Puedes volver a mostrarlos.", "Ver ›"),
-], None, "16-opciones-canales.png")
+], None, "16-opciones-canales-senal-principal.jpg")
 
 page(5, [
     ("label", "PROVEEDORES DE SEÑAL"),

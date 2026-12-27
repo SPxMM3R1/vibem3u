@@ -63,6 +63,13 @@ final class TvVooSourceHistory {
         return withPinnedFirst(channelIdentity, store.order(channelIdentity, aliases));
     }
 
+    /** Olvida todas las versiones ancladas y el historial aprendido; devuelve cuántas claves borró. */
+    int clearAll() {
+        int removed = preferences.getAll().size();
+        if (removed > 0) preferences.edit().clear().apply();
+        return removed;
+    }
+
     /** Ancla la versión elegida por el usuario para este canal; null o vacío la quita. */
     static void pinAlias(String channelIdentity, String alias) {
         TvVooSourceHistory store = active;

@@ -336,8 +336,7 @@ abstract class MainPlayback extends MainState {
      */
     void markPlaybackStarted() {
         hidePlaybackErrorScreen();
-        boolean firstStart = !playbackHasStarted;
-        if (firstStart) {
+        if (!playbackHasStarted) {
             scheduleNeighborPrefetch();
             if (RewindNowPlaying.isRewind(playbackChannel)) requestRewindNowPlaying();
             maybeScheduleQualityUpgradeCheck();
@@ -348,7 +347,6 @@ abstract class MainPlayback extends MainState {
             SignalReportSender.schedule(this, signalReports);
         }
         playbackHasStarted = true;
-        if (firstStart) matchDisplayRate();
         playbackOpenedAtElapsedRealtime = -1L;
     }
 
@@ -813,30 +811,6 @@ abstract class MainPlayback extends MainState {
         if (player == null) return;
         player.prepare();
         player.play();
-    }
-
-    /**
-     * Sistema › Cambio automático a 50 Hz: corre al primer cuadro y luego una vez por segundo.
-     * Entre canales de la misma frecuencia, o mientras no se sabe la del nuevo, no toca la
-     * pantalla. En túnel no hay cuadros medidos: decide lo que declara la señal.
-     */
-    @Override
-    void matchDisplayRate() {
-        if (!isMatchDisplayRateEnabled()) {
-            if (displayRateSwitcher != null) displayRateSwitcher.release();
-            return;
-        }
-        if (player == null || !playbackHasStarted || zapPreviewPending || !player.isPlaying()) return;
-        Format video = player.getVideoFormat();
-        if (video == null) return;
-        playingInterlaced();
-        float declared = declaredFps;
-        if (declared <= 0f && playerUsesTunneling) declared = Math.max(0f, video.frameRate);
-        float measured = playbackBitrateMeter == null
-                ? 0f : playbackBitrateMeter.snapshot().measuredFrameRate;
-        int family = frameRateMatcher.update(playbackGeneration, declared, measured);
-        if (displayRateSwitcher == null) displayRateSwitcher = new DisplayRateSwitcher(this, getWindow());
-        displayRateSwitcher.apply(family);
     }
 
     void schedulePlaybackWatchdog() {
@@ -2470,6 +2444,23 @@ abstract class MainPlayback extends MainState {
         discardCurrentPlaybackSource();
         playbackChannel = null;
         releasePlayerForRecovery();
+    }
+
+    /**
+     * Opciones › Canales › Volver a la señal principal: olvida el respaldo o la versión en uso
+     * y reabre el canal actual desde su señal principal.
+     */
+    void reopenCurrentChannelOnPrincipal() {
+        tvvooBackupActive = false;
+        directBackupIndex = 0;
+        backupReturnedToPrincipal = false;
+        rememberedBackupStart = false;
+        pendingTvVooBackupIdentity = null;
+        pendingDirectBackupIndex = -1;
+        if (resourcesReleased || channels.isEmpty()) return;
+        int safeIndex = Math.max(0, Math.min(channelIndex, channels.size() - 1));
+        if (player == null) createPlayer();
+        playChannel(safeIndex, false);
     }
 
     /** Recrea el reproductor liberado al perder el foco. */

@@ -218,6 +218,25 @@ final class PlaybackPreferences {
         }
     }
 
+    /** Clave de una fuente fijada por canal (directa, respaldo directo, TvVoo o resolutor). */
+    static boolean isSourceChoiceKey(String key) {
+        return key != null
+                && (key.startsWith(SOURCE_PREFIX) || key.startsWith(RESOLVER_SOURCE_PREFIX));
+    }
+
+    /** Olvida la fuente fijada en todos los canales; devuelve cuántas claves borró. */
+    int clearSourceChoices() {
+        SharedPreferences.Editor editor = preferences.edit();
+        int removed = 0;
+        for (String key : preferences.getAll().keySet()) {
+            if (!isSourceChoiceKey(key)) continue;
+            editor.remove(key);
+            removed++;
+        }
+        if (removed > 0) editor.apply();
+        return removed;
+    }
+
     /** Nombre de la fuente elegida en el selector para ese resolutor, o "". */
     String getResolverSourceChoice(Channel channel, String resolverId) {
         String value = preferences.getString(resolverSourceKey(channel, resolverId), "");

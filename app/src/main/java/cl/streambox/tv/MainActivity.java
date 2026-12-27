@@ -1872,6 +1872,12 @@ public final class MainActivity extends MainSelector {
                         SettingsActivity.EXTRA_ADJUST_LOGO_SIZE, false);
                 adjustAudioSyncAfterSettings = data != null && data.getBooleanExtra(
                         SettingsActivity.EXTRA_ADJUST_AUDIO_SYNC, false);
+                boolean sourceChoicesReset = data != null && data.getBooleanExtra(
+                        SettingsActivity.EXTRA_RESET_SOURCE_CHOICES, false);
+                if (sourceChoicesReset) {
+                    resolverCoordinator.clear();
+                    if (!normalizationChanged) reopenCurrentChannelOnPrincipal();
+                }
             } else if (sources.isEmpty() && !hasPublishedProviderChannels()) {
                 openSettings();
             }
@@ -2003,11 +2009,6 @@ public final class MainActivity extends MainSelector {
     boolean isVideoTunnelingEnabled() {
         return getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE)
                 .getBoolean(SettingsActivity.KEY_VIDEO_TUNNELING, false);
-    }
-
-    boolean isMatchDisplayRateEnabled() {
-        return getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE)
-                .getBoolean(SettingsActivity.KEY_MATCH_DISPLAY_RATE, false);
     }
 
     boolean isSoftwareMp2Enabled() {

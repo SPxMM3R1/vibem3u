@@ -50,6 +50,9 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
   apagada. La app solo recuerda canales de Lista 1 y pide primero su EPG.
 - Respaldos: `backupTvVoo`, `preferredM3u` y `backupm3u` (≤16) en el layout; `backups.json` hasta
   24 por canal (`PublishedDirectBackups.MAX_PER_CHANNEL`); lo que pase el tope nunca se prueba.
+- Opciones › Canales › «Volver a la señal principal» borra `source_*` / `resolver_source_*` de
+  `PlaybackPreferences` y todo `TvVooSourceHistory`, limpia `resolverCoordinator` y reabre el canal
+  actual en su señal principal.
 - EPG: se descarga al disco con huella SHA-256 (nunca a un `byte[]`), tope 64 MB, acepta gzip y
   `data-guide-of` (guías compartidas). La instantánea guardada no se vuelve a normalizar
   (`EpgProgramme.fromSnapshot`). La combinación corre en `epgMergeExecutor`.
@@ -104,9 +107,6 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 - Solo los vecinos directos se precalientan (`NeighborPrefetch`); no precargar video de vecinos.
 - Al perder el foco se libera el reproductor completo: todo código fuera de la reproducción
   tolera `player == null`.
-- Cambio automático a 50 Hz (Sistema, apagado): `FrameRateMatcher` decide (SPS, o 3 lecturas
-  medidas) y `DisplayRateSwitcher` pide `preferredDisplayModeId`; no usar `setFrameRate` (por HDMI
-  depende de un ajuste del equipo) ni tocar la pantalla entre canales de la misma frecuencia.
 - Entrelazados en el Chromecast 4K: su decodificador da un cuadro por campo, con la hora adelantada
   hasta 420 ms en ciclos de 105 cuadros (la verdadera es la más baja);
   `SmoothVideoRenderer` + `FieldTimestampSmoother` las emparejan (en túnel no pasa por ahí).

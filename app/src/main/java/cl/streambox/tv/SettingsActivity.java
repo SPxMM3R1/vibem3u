@@ -73,8 +73,6 @@ public final class SettingsActivity extends Activity {
     public static final String KEY_SOFTWARE_MP2 = "software_mp2";
     /** Sistema › Modo túnel de video (0.6.42); apagado por omisión. */
     public static final String KEY_VIDEO_TUNNELING = "video_tunneling";
-    /** Sistema › Cambio automático a 50 Hz; apagado por omisión. */
-    public static final String KEY_MATCH_DISPLAY_RATE = "match_display_rate";
     public static final String KEY_AUTO_RECONNECT = "auto_reconnect";
     public static final String EXTRA_INITIAL_TAB = "initial_tab";
     public static final String EXTRA_HAS_PUBLISHED_PROVIDER_CHANNELS =
@@ -125,6 +123,8 @@ public final class SettingsActivity extends Activity {
     public static final String EXTRA_STATUS_HIGHFLY_AT = "status_highfly_at";
     /** Resultado: abrir el selector de fuente del canal al volver al reproductor. */
     public static final String EXTRA_OPEN_SOURCE_SELECTOR = "open_source_selector";
+    /** Resultado: volver todos los canales a su señal principal al volver al reproductor. */
+    public static final String EXTRA_RESET_SOURCE_CHOICES = "reset_source_choices";
     /** Al volver, MainActivity abre el ajuste en vivo del tamaño del logo (0.5.60). */
     public static final String EXTRA_ADJUST_LOGO_SIZE = "adjust_logo_size";
     public static final String EXTRA_CHANNEL_LOGO_KEY = "channel_logo_key";
@@ -150,7 +150,9 @@ public final class SettingsActivity extends Activity {
     private Switch autoReconnect;
     private Switch autoBackup;
     private View openSourceSelectorButton;
+    private View sourceResetRow;
     private boolean openSourceSelectorOnSave;
+    private boolean sourceChoicesResetOnSave;
     private boolean adjustLogoSizeOnSave;
     private View updateButton;
     private TextView updateStatus;
@@ -263,7 +265,6 @@ public final class SettingsActivity extends Activity {
         bindSystemLinks();
         bindSoftwareMp2();
         bindVideoTunneling();
-        bindMatchDisplayRate();
         enterImmersiveMode();
 
         settingsRoot = findViewById(R.id.settings_root);
@@ -1101,36 +1102,6 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Sistema › Cambio automático a 50 Hz: misma fila que el modo túnel. */
-    private void bindMatchDisplayRate() {
-        Button on = findViewById(R.id.match_display_rate_on);
-        Button off = findViewById(R.id.match_display_rate_off);
-        TextView status = findViewById(R.id.match_display_rate_status);
-        if (on == null || off == null) return;
-        fixOptionWidth(on, 15f);
-        fixOptionWidth(off, 15f);
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        Runnable render = () -> {
-            boolean enabled = prefs.getBoolean(KEY_MATCH_DISPLAY_RATE, false);
-            on.setSelected(enabled);
-            off.setSelected(!enabled);
-        };
-        on.setOnClickListener(view -> {
-            prefs.edit().putBoolean(KEY_MATCH_DISPLAY_RATE, true).apply();
-            render.run();
-        });
-        off.setOnClickListener(view -> {
-            prefs.edit().putBoolean(KEY_MATCH_DISPLAY_RATE, false).apply();
-            render.run();
-        });
-        render.run();
-        if (status != null) {
-            status.setText(DisplayRateSwitcher.deviceOffers50(this)
-                    ? R.string.match_display_rate_device_has
-                    : R.string.match_display_rate_device_lacks);
-        }
-    }
-
     /** Algún decodificador H.264 del equipo admite el modo túnel. */
     private static boolean hasTunneledAvcDecoder() {
         try {
@@ -1696,6 +1667,7 @@ public final class SettingsActivity extends Activity {
             }
         }
 
+        renderSourceReset();
         renderAdultChannels();
         try {
             resolverCatalog = resolverCatalogRepository.load();
@@ -1788,6 +1760,30 @@ public final class SettingsActivity extends Activity {
     }
 
 
+    /** Opciones › Canales › Señales de los canales: olvida la fuente fijada en todos los canales. */
+    private void renderSourceReset() {
+        LinearLayout container = findViewById(R.id.reset_sources_container);
+        if (container == null) return;
+        container.removeAllViews();
+        View row = settingsActionRow(
+                getString(R.string.settings_sources_reset_title),
+                getString(R.string.settings_sources_reset_detail),
+                getString(R.string.settings_sources_reset_action));
+        row.setOnClickListener(view -> resetSourceChoices());
+        row.setNextFocusUpId(R.id.playlist_url_2);
+        sourceResetRow = row;
+        container.addView(row);
+        if (urlInput2 != null) urlInput2.setNextFocusDownId(row.getId());
+    }
+
+    /** Guarda el reinicio de fuentes y vuelve al canal para reabrirlo en su señal principal. */
+    private void resetSourceChoices() {
+        new PlaybackPreferences(this).clearSourceChoices();
+        new TvVooSourceHistory(this).clearAll();
+        sourceChoicesResetOnSave = true;
+        save();
+    }
+
     /**
      * Opciones › Canales › Canales de adultos (0.6.36): «Desbloquear» pide la clave del usuario;
      * «Bloquear» pide confirmación y los oculta de inmediato. La lista se rehace al volver.
@@ -1818,9 +1814,13 @@ public final class SettingsActivity extends Activity {
                 SceneDialog.hideHostWhileShown(AdultChannelScenes.showUnlock(this, refresh), settingsRoot);
             }
         });
-        // ▼ desde la dirección de la lista secundaria llega a esta fila; ▲ vuelve.
-        row.setNextFocusUpId(R.id.playlist_url_2);
-        if (urlInput2 != null) urlInput2.setNextFocusDownId(row.getId());
+        // Cadena de foco del rediseño: dirección → señal principal → contenido adicional.
+        row.setNextFocusUpId(sourceResetRow != null ? sourceResetRow.getId() : R.id.playlist_url_2);
+        if (sourceResetRow != null) {
+            sourceResetRow.setNextFocusDownId(row.getId());
+        } else if (urlInput2 != null) {
+            urlInput2.setNextFocusDownId(row.getId());
+        }
         container.addView(row);
     }
 
@@ -2284,10 +2284,12 @@ public final class SettingsActivity extends Activity {
                 .putExtra(KEY_PLAYLIST_ENABLED_2, enabled2)
                 .putExtra(EXTRA_OPEN_SOURCE_SELECTOR, openSourceSelectorOnSave)
                 .putExtra(EXTRA_ADJUST_LOGO_SIZE, adjustLogoSizeOnSave)
-                .putExtra(EXTRA_ADJUST_AUDIO_SYNC, adjustAudioSyncOnSave);
+                .putExtra(EXTRA_ADJUST_AUDIO_SYNC, adjustAudioSyncOnSave)
+                .putExtra(EXTRA_RESET_SOURCE_CHOICES, sourceChoicesResetOnSave);
         adjustAudioSyncOnSave = false;
         openSourceSelectorOnSave = false;
         adjustLogoSizeOnSave = false;
+        sourceChoicesResetOnSave = false;
         if (hasCurrentChannel) {
             result.putExtra(EXTRA_CHANNEL_INDEX, currentChannelIndex)
                     .putExtra(EXTRA_CHANNEL_TVG_ID, currentChannelTvgId)

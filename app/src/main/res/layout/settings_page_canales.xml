@@ -148,12 +148,33 @@
         android:textColor="@color/red"
         android:textSize="9sp"
         android:visibility="gone" />
+    <!-- Señal principal: una fila que olvida la fuente fijada en todos los canales. -->
+    <TextView
+        android:id="@+id/reset_sources_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="26.5dp"
+        android:ellipsize="end"
+        android:fontFamily="@font/roboto_medium"
+        android:includeFontPadding="false"
+        android:letterSpacing="0.2"
+        android:singleLine="true"
+        android:text="@string/settings_sources_reset_section"
+        android:textAllCaps="true"
+        android:textColor="#6BFFFFFF"
+        android:textSize="7.5sp" />
+    <LinearLayout
+        android:id="@+id/reset_sources_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="vertical" />
     <!-- Contenido adicional (0.6.36): la fila la arma settingsActionRow, como en Sistema. -->
     <TextView
         android:id="@+id/adult_channels_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="26.5dp"
+        android:layout_marginTop="13dp"
         android:ellipsize="end"
         android:fontFamily="@font/roboto_medium"
         android:includeFontPadding="false"

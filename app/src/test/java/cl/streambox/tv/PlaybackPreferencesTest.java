@@ -1,6 +1,8 @@
 package cl.streambox.tv;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -30,6 +32,20 @@ public final class PlaybackPreferencesTest {
                 "tvg:missing",
                 20
         ));
+    }
+
+    @Test
+    public void onlyPinnedSourceKeysAreClearedOnPrincipalReset() {
+        assertTrue(PlaybackPreferences.isSourceChoiceKey("source_" + PlaybackPreferences.sha256("tvg:0104")));
+        assertTrue(PlaybackPreferences.isSourceChoiceKey(
+                "resolver_source_" + PlaybackPreferences.sha256("tvg:0104|highfly")));
+        assertFalse(PlaybackPreferences.isSourceChoiceKey("quality_0104"));
+        assertFalse(PlaybackPreferences.isSourceChoiceKey("resolver_quality_0104"));
+        assertFalse(PlaybackPreferences.isSourceChoiceKey("subtitles_0104"));
+        assertFalse(PlaybackPreferences.isSourceChoiceKey("audio_0104"));
+        assertFalse(PlaybackPreferences.isSourceChoiceKey("avsync_0104"));
+        assertFalse(PlaybackPreferences.isSourceChoiceKey("last_channel"));
+        assertFalse(PlaybackPreferences.isSourceChoiceKey(null));
     }
 
     @Test
