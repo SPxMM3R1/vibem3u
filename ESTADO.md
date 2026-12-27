@@ -4,15 +4,10 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.16** (334): horas parejas en entrelazados, rehecho: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.16
-- **0.7.15** (333): primer intento; no bastó.
+- **0.7.17** (335): «Volver a la señal principal» y fuera el cambio a 50 Hz: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.17
+- **0.7.16** (334): entrelazados rehechos.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
-
-## Sin publicar
-
-- Se quita «Cambio automático a 50 Hz».
-- Canales: «Volver a la señal principal» olvida la fuente fijada y reabre el actual en su principal.
 
 ## Novedades de la 0.7.12
 
