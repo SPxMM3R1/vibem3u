@@ -1412,23 +1412,9 @@ abstract class MainOverlays extends MainPlayback {
         overlayAwaitingPlayback = true;
         boolean alreadyShown = channelOverlay.getVisibility() == View.VISIBLE && !osdExiting;
         showOverlay(true);
-        // Otro canal con el OSD ya a la vista: su información entra de nuevo, escalonada.
-        if (alreadyShown && channelIndex != osdAnimatedChannel) {
-            long now = SystemClock.uptimeMillis();
-            // Cambios seguidos (tecla mantenida o pulsaciones repetidas): si la entrada
-            // anterior todavía se está animando, reiniciarla dejaría el nombre y el número
-            // en alfa 0 la mayor parte del tiempo. Se actualiza al instante y se espera a
-            // que el usuario se detenga para volver a animar.
-            boolean rapid = zapPreviewPending
-                    || now - osdChannelStartShownAtMs < OSD_SETTLE_WINDOW_MS;
-            if (rapid) {
-                settleOsdMotion();
-            } else {
-                animateOsdRefresh();
-            }
-        }
-        osdChannelStartShownAtMs = SystemClock.uptimeMillis();
-        osdAnimatedChannel = channelIndex;
+        // Con el OSD ya abierto, cambiar de canal actualiza sus datos sin repetir la entrada
+        // desde abajo; si quedó una animación a medias, se deja en reposo al instante.
+        if (alreadyShown) settleOsdMotion();
     }
 
     /** Deja el OSD en reposo sin animar: el zapeo rápido necesita ver el canal al instante. */
@@ -1436,13 +1422,8 @@ abstract class MainOverlays extends MainPlayback {
         for (View view : osdMotionViews(false)) Motion.settle(view);
     }
 
-    /** Si el canal cambia otra vez dentro de esta ventana, el OSD no vuelve a animar. */
-    static final long OSD_SETTLE_WINDOW_MS = 1_000L;
-    long osdChannelStartShownAtMs;
-
     // ---- Movimiento del OSD (2026-11-14, animaciones B aprobadas) ----
     boolean osdExiting;
-    int osdAnimatedChannel = -1;
     final Runnable finishOsdExit = () -> {
         if (!osdExiting) return;
         osdExiting = false;
@@ -1475,7 +1456,6 @@ abstract class MainOverlays extends MainPlayback {
     void animateOsdIn() {
         mainHandler.removeCallbacks(finishOsdExit);
         osdExiting = false;
-        osdAnimatedChannel = channelIndex;
         View scrim = channelOverlay.findViewById(R.id.osd_scrim);
         if (scrim != null) {
             scrim.setTranslationY(0f);
@@ -1483,17 +1463,6 @@ abstract class MainOverlays extends MainPlayback {
             Motion.fadeTo(scrim, 1f, 400L, null);
         }
         Motion.staggerIn(osdMotionViews(false), dpToPx(22));
-    }
-
-    void animateOsdRefresh() {
-        java.util.List<View> hero = new java.util.ArrayList<>();
-        if (osdHero instanceof android.view.ViewGroup) {
-            android.view.ViewGroup group = (android.view.ViewGroup) osdHero;
-            for (int index = 0; index < group.getChildCount(); index++) hero.add(group.getChildAt(index));
-        }
-        hero.add(channelOverlay.findViewById(R.id.channel_number));
-        hero.removeIf(java.util.Objects::isNull);
-        Motion.staggerIn(hero, dpToPx(14));
     }
 
     @Override void animateOsdOut() {

@@ -9,6 +9,10 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
   por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
+## Sin publicar
+
+- OSD: con el OSD ya abierto, cambiar de canal actualiza sus datos sin repetir la animación de entrada.
+
 ## Novedades de la 0.7.12
 
 - Velo del OSD como el de la 0.7.08, menos alto.
