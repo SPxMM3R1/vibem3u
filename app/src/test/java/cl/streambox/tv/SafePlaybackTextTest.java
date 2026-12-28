@@ -9,12 +9,12 @@ public final class SafePlaybackTextTest {
     @Test
     public void redactsCredentialsFromTechnicalUrl() {
         String value = SafePlaybackText.detail(
-                "GET https://api.mega.cl/api/v1/mdstrm"
+                "GET https://api-sitios.megamedia.cl/api/v1/mdstrm"
                         + "?id=stream-123&ua=Mozilla%2F5.0&type=live"
                         + "&process=access_token&key=server-secret"
         );
 
-        assertTrue(value.contains("https://api.mega.cl/api/v1/mdstrm"));
+        assertTrue(value.contains("https://api-sitios.megamedia.cl/api/v1/mdstrm"));
         assertTrue(value.contains("id=stream-123"));
         assertTrue(value.contains("ua=[oculto]"));
         assertTrue(value.contains("key=[oculto]"));

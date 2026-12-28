@@ -378,8 +378,11 @@ public final class ResolverCatalog {
                 "live.tvn.cl", "www.tvn.cl", "mdstrm.com",
                 "tvn-live-test-506364290967.southamerica-west1.run.app"
         ));
+        // Meganoticias movió el token a api-sitios.megamedia.cl (2026-12-28);
+        // api.mega.cl queda por compatibilidad con catálogos guardados.
         result.put("meganoticias", setOf(
-                "www.meganoticias.cl", "meganoticias.cl", "api.mega.cl", "mdstrm.com"
+                "www.meganoticias.cl", "meganoticias.cl", "api.mega.cl",
+                "api-sitios.megamedia.cl", "mdstrm.com"
         ));
         result.put("tvvoo", setOf(
                 "tvvoo.hayd.uk", "www.vavoo.tv", "www.vypn.net", "vavoo.to", "kool.to"

@@ -11,7 +11,8 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Sin publicar
 
-- OSD: con el OSD ya abierto, cambiar de canal actualiza sus datos sin repetir la animación de entrada.
+- OSD abierto: cambiar de canal no reanima la entrada.
+- Meganoticias: token en `api-sitios.megamedia.cl` (`2026.12.28.1`).
 
 ## Novedades de la 0.7.12
 

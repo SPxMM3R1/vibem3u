@@ -23,11 +23,32 @@ public final class ResolverCatalogTest {
         java.nio.file.Path asset = java.nio.file.Paths.get("src/main/assets/resolver_catalog.json");
         String json = new String(java.nio.file.Files.readAllBytes(asset), java.nio.charset.StandardCharsets.UTF_8);
 
+        ResolverCatalog catalog = ResolverCatalog.parse(json);
         java.util.Set<String> ids = new java.util.HashSet<>();
-        for (ResolverDefinition definition : ResolverCatalog.parse(json).getProviders()) {
+        for (ResolverDefinition definition : catalog.getProviders()) {
             ids.add(definition.getId());
         }
         assertTrue(ids.containsAll(java.util.Arrays.asList("tvn", "meganoticias", "tvvoo", "highfly")));
+        assertEquals("2026.12.28.1", catalog.getVersion());
+        assertEquals(
+                "https://api-sitios.megamedia.cl/api/v1/mdstrm",
+                catalog.getById("meganoticias").getConfig("apiUrl", "")
+        );
+    }
+
+    @Test
+    public void meganoticiasAllowsNewAndLegacyTokenHostsOnly() throws Exception {
+        String template = "{\"schemaVersion\":1,\"catalogVersion\":\"test\",\"providers\":[{"
+                + "\"id\":\"meganoticias\",\"name\":\"Meganoticias\","
+                + "\"engine\":\"meganoticias\","
+                + "\"match\":{\"tvgIds\":[\"Meganoticias.cl\"]},"
+                + "\"config\":{\"apiUrl\":\"%s\"}}]}";
+        ResolverCatalog.parse(String.format(template,
+                "https://api-sitios.megamedia.cl/api/v1/mdstrm"));
+        ResolverCatalog.parse(String.format(template,
+                "https://api.mega.cl/api/v1/mdstrm"));
+        assertThrows(IOException.class, () -> ResolverCatalog.parse(String.format(template,
+                "https://attacker.invalid/api/v1/mdstrm")));
     }
 
     /** Nauta y M6Foot se retiraron el 2026-10-29: un catálogo guardado de antes los trae y se ignoran. */

@@ -12,7 +12,7 @@ public final class MeganoticiasStreamResolver implements StreamResolver {
     private static final String LEGACY_TVG_ID = "MeganoticiasAhora.cl";
     private static final String LIVE_PAGE =
             "https://www.meganoticias.cl/senal-en-vivo/meganoticias/";
-    private static final String API_URL = "https://api.mega.cl/api/v1/mdstrm";
+    private static final String API_URL = "https://api-sitios.megamedia.cl/api/v1/mdstrm";
     private static final String PLAYLIST_BASE = "https://mdstrm.com/live-stream-playlist/";
     private static final long SESSION_TOKEN_CACHE_TTL_MILLIS = Long.MAX_VALUE;
     private static final long DEFAULT_RESOLUTION_BUDGET_MILLIS = 12_000L;
