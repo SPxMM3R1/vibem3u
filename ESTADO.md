@@ -49,7 +49,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - Nitidez de logos con el achicado en CPU (0.6.95).
 - Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo.
 - Código Highfly gratuito cambiado (el anterior quedó bloqueado).
-- Logos por volumen y CHV horizontal: verificar en TV; el emulador VibeTV crashea en QEMU.
+- Logos (volumen, CHV, ESPN/Premium/HBO): vistos en emulador; falta la Hisense.
 - Roberto (#107/#109): resolución 25 s y arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
   de respaldo (buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
   saturados» en `VibeM3U-Playback`); HTTP por OkHttp con `callTimeout` (caché 60/20/180 s;
