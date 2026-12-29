@@ -30,8 +30,8 @@ expresa del usuario en el PR de la release.
 
 - [ ] Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
 - [ ] Roboto 3 igual que en mockups.
-- [ ] Nitidez de logos con el achicado en CPU; ESPN 8 y Premium al píxel; letras iguales en
-      los 6 HBO y texto inferior de HBO a tamaño oficial en OSD.
+- [ ] Logos por volumen en Guía y OSD (caja 78×28 / 117×42 dp; 1.000 / 2.250 dp²), CHV horizontal
+      solo en la Guía y ESPN 8/Premium y HBO con sus segundas filas completas; nitidez del achicado en CPU.
 - [ ] Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo.
 - [ ] Selector de la versión en la TV (foco, pantallas, Pulso, promover a principal).
 - [ ] Topes de Roberto (#107/#109) sin disparar en uso normal; logs buscados limpios.
