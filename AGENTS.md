@@ -161,7 +161,8 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
   una lista explícita de clases de la app: una clase nueva que use un resolutor se agrega ahí.
   Lógica pura → JUnit en `app/src/test/java/cl/streambox/tv/`.
 - Emulador obligatorio antes de publicar: AVD `VibeTV` del SDK, siempre oculto (`emulator -avd
-  VibeTV -no-snapshot-save -no-window`); abrir un canal con `adb shell am start -n
+  VibeTV -no-snapshot-save -no-window -no-audio -gpu host -feature -Vulkan`; sin esas banderas de
+  GPU QEMU puede caerse al abrir la app); abrir un canal con `adb shell am start -n
   cl.streambox.tv/.MainActivity --es cl.streambox.tv.extra.OPEN_CHANNEL_IDENTITY tvg:<id>`; logs
   `VibeM3U-Startup`, `VibeM3U-Quality`, `VibeM3U-Playback`. Cerrarlo al terminar.
 - Publicar (solo si el usuario lo pide, `REGLAS.md` §7): con CI y emulador bien, se une a main el PR
