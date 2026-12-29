@@ -36,10 +36,12 @@ leerlos. Sin fechas ni historia: al cambiar una regla se reemplaza la línea. C�
   no lo vuelve TvVoo. La app reproduce cada selección con su propio proveedor desde el layout.
 - `app/src/test/resources/contracts/layout-provider-rows.json` es copia idéntica del contrato de
   Lista M3U (lo validan editor, runner, app y auxiliar). Toda regla nueva de filas va ahí primero.
-- Un host nuevo de un resolutor (p. ej. TVN) se agrega a la lista permitida de la app en el mismo
-  cambio, con test del catálogo: sin eso la app pierde todos los resolutores.
-- Highfly: abrir el enlace directo y, si la hoja rotó, usar el resolutor. Premium se pega en cada
-  TV; la verificación de Highfly no se automatiza.
+- Un host nuevo de la API o de la configuración de un resolutor (p. ej. TVN) se agrega a la lista
+  permitida de la app en el mismo cambio, con test del catálogo: sin eso la app pierde todos los
+  resolutores. Los hosts HLS de Highfly no van en esa lista: salen de su JSON de streams.
+- Highfly: el manifiesto/API sigue en `sports.highfly.to`; los hosts HLS se leen del JSON de
+  streams en cada resolución (sin allowlist fija de CDNs). Abrir el enlace directo y, si la hoja
+  rotó, usar el resolutor. Premium se pega en cada TV; la verificación de Highfly no se automatiza.
 - Nauta y M6Foot están retirados por completo: no volver a agregarlos sin pedido nuevo.
 
 ## 4. Catálogo y listas

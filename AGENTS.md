@@ -76,8 +76,14 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 - Highfly abre primero el enlace de `data/highfly-live.json`; Premium va antes que la gratuita y
   un 401/403 de Premium no se reintenta.
 - Highfly gratis usa el addon con ID de `resolver_catalog.json`; el link sin ID devuelve «Please reinstall».
+- Highfly acepta los hosts HLS que publique su JSON de streams (sin allowlist fija de hosts de
+  stream): exige HTTPS, sin userinfo ni puerto no estándar, ruta `.m3u8`, y rechaza hosts locales
+  o IP privadas. El manifiesto/API sigue restringido a `sports.highfly.to`. No agregar CDNs nuevos
+  a mano; el decodificador de `papacito.cfd` y los enlaces directos publicados
+  (`PublishedHighflyLinks`) quedan como están.
 - `ResolverCatalog` rechaza todo el catálogo si un host no está en su lista permitida: agregar el
-  host en el mismo cambio. Motores: tvn, meganoticias, tvvoo, highfly.
+  host en el mismo cambio. Motores: tvn, meganoticias, tvvoo, highfly. Esa lista valida la
+  configuración del catálogo (manifiesto/API), no los candidatos HLS de runtime de Highfly.
 - RWND en vivo (#86): solo para `RewindTV.cl@SD`, la app consulta en segundo plano la media
   playlist pública `rewindmusic.cl/senal/m3u/playlist.m3u8` (nunca las APIs con sesión) mientras
   suena, al abrir la Guía y al dibujar/enfocar su fila con datos &gt;20 s (`RewindNowPlaying`).

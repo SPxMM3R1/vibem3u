@@ -18,10 +18,7 @@ final class PublicStreamPolicy {
             throw new IOException("El resolutor publicó una URL no permitida.");
         }
         String host = uri.getHost().toLowerCase(Locale.ROOT);
-        if ("localhost".equals(host) || host.endsWith(".localhost")
-                || host.endsWith(".local")) {
-            throw new IOException("El resolutor intentó acceder a una red local.");
-        }
+        requirePublicHostName(host);
         InetAddress[] addresses;
         try {
             ResolutionContext context = ResolutionContext.current();
@@ -36,6 +33,46 @@ final class PublicStreamPolicy {
                 throw new IOException("El resolutor intentó acceder a una red no pública.");
             }
         }
+    }
+
+    /**
+     * Rechaza localhost, dominios locales y direcciones IP literales no
+     * públicas sin consultar DNS. Los nombres públicos se comprueban después
+     * al resolverlos en {@link #requirePublicHttp(URI)}.
+     */
+    static void requirePublicHostName(String rawHost) throws IOException {
+        String host = rawHost == null ? "" : rawHost.trim().toLowerCase(Locale.ROOT);
+        while (host.endsWith(".")) {
+            host = host.substring(0, host.length() - 1);
+        }
+        if (host.isEmpty()) {
+            throw new IOException("El resolutor publicó una URL no permitida.");
+        }
+        if ("localhost".equals(host) || host.endsWith(".localhost")
+                || host.endsWith(".local")) {
+            throw new IOException("El resolutor intentó acceder a una red local.");
+        }
+        if (!isIpLiteral(host)) return;
+        String literal = host.startsWith("[") && host.endsWith("]")
+                ? host.substring(1, host.length() - 1)
+                : host;
+        InetAddress address;
+        try {
+            address = InetAddress.getByName(literal);
+        } catch (UnknownHostException error) {
+            throw new IOException("El resolutor publicó una dirección IP inválida.", error);
+        }
+        if (!isPublic(address)) {
+            throw new IOException("El resolutor intentó acceder a una red no pública.");
+        }
+    }
+
+    private static boolean isIpLiteral(String host) {
+        if (host.startsWith("[") && host.endsWith("]")) return true;
+        if (host.indexOf(':') >= 0) return true;
+        // Java también acepta IPv4 abreviadas o enteras (127.1, 2130706433):
+        // todo host solo numérico se trata como literal y no usa DNS.
+        return !host.isEmpty() && host.matches("[0-9.]+");
     }
 
     static boolean isPublic(InetAddress address) {

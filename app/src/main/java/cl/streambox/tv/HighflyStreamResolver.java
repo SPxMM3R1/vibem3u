@@ -26,7 +26,6 @@ public final class HighflyStreamResolver implements StreamResolver {
     private static final Set<String> STREAM_API_HOSTS = Collections.singleton(
             "sports.highfly.to"
     );
-    private static final Set<String> STREAM_HOSTS = streamHosts();
 
     private final ResolverDefinition definition;
     private final String configuredManifestUrl;
@@ -278,22 +277,18 @@ public final class HighflyStreamResolver implements StreamResolver {
         ResolutionProgressListener quiet = event -> progress.onProgress(ResolutionProgress.of(
                 event.getStage(), "Highfly Premium · validando fuente"));
         for (int index = 0; index < candidates.size(); index++) {
-            URI uri = candidates.get(index).getUri();
-            if (uri == null || uri.getHost() == null || uri.getUserInfo() != null
-                    || !"https".equalsIgnoreCase(uri.getScheme())) {
-                continue;
-            }
             progress.onProgress(ResolutionProgress.counted(
                     ResolutionStage.SOURCE_CANDIDATE, index + 1, candidates.size(),
                     "Highfly Premium · " + candidates.get(index).displayLabel()));
             try {
-                validator.validate(uri, HighflyPremiumClient.headers("*/*"), quiet);
+                URI playbackUri = validateCandidateUri(candidates.get(index).getUri());
+                validator.validate(playbackUri, HighflyPremiumClient.headers("*/*"), quiet);
                 progress.onProgress(ResolutionProgress.of(
                         ResolutionStage.SOURCE_FOUND, "Highfly Premium · fuente válida"));
                 return ResolvedPlaybackSource.dynamic(
                         getId(),
                         stableSourceId(channel),
-                        uri,
+                        playbackUri,
                         HighflyPremiumClient.headers("*/*"),
                         PLAYBACK_USER_AGENT,
                         expiresAt()
@@ -716,17 +711,21 @@ public final class HighflyStreamResolver implements StreamResolver {
         }
     }
 
-    private URI validateCandidateUri(URI candidate) throws IOException {
+    /**
+     * Valida un candidato HLS sin allowlist de hosts: el CDN lo publica el
+     * JSON de streams de Highfly y puede cambiar sin actualizar la APK. El
+     * manifiesto/API sigue restringido a {@code sports.highfly.to}; la
+     * comprobación de que el host resuelva a una IP pública la hace
+     * {@link PublicStreamPolicy#requirePublicHttp(URI)} al validar la lista.
+     */
+    static URI validateCandidateUri(URI candidate) throws IOException {
         if (candidate == null || candidate.getHost() == null
                 || candidate.getUserInfo() != null
                 || candidate.getPort() != -1
                 || !"https".equalsIgnoreCase(candidate.getScheme())) {
             throw new IOException("Highfly publicó una URL HLS no permitida.");
         }
-        String host = candidate.getHost().toLowerCase(Locale.ROOT);
-        if (!STREAM_HOSTS.contains(host)) {
-            throw new IOException("Highfly publicó un host HLS no permitido.");
-        }
+        PublicStreamPolicy.requirePublicHostName(candidate.getHost());
         String path = candidate.getPath();
         if (path == null || !path.toLowerCase(Locale.ROOT).contains(".m3u8")) {
             throw new IOException("Highfly publicó una URL que no es HLS.");
@@ -816,13 +815,6 @@ public final class HighflyStreamResolver implements StreamResolver {
                 1_000,
                 20_000
         );
-    }
-
-    private static Set<String> streamHosts() {
-        LinkedHashSet<String> hosts = new LinkedHashSet<>();
-        hosts.add("leaf.highfly.dev");
-        hosts.add("papacito.cfd");
-        return Collections.unmodifiableSet(hosts);
     }
 
     @FunctionalInterface

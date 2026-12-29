@@ -337,7 +337,7 @@ public final class HighflyStreamResolverTest {
     }
 
     @Test
-    public void rejectsAnUnallowlistedOrNonHttpsCandidateBeforeHlsValidation() throws Exception {
+    public void acceptsAnUnlistedHttpsHostButRejectsHttpBeforeHlsValidation() throws Exception {
         StubHttpClient http = new StubHttpClient(
                 "{\"streams\":["
                         + "{\"url\":\"http://attacker.example/live.m3u8\"},"
@@ -352,12 +352,133 @@ public final class HighflyStreamResolverTest {
 
         ResolvedPlaybackSource source = resolver.resolve(channel());
 
-        assertFalse(source.isDynamicallyResolved());
-        assertEquals(0, attempts.size());
+        assertTrue(source.isDynamicallyResolved());
+        assertEquals(1, attempts.size());
+        assertEquals("https://attacker.example/other.m3u8", attempts.get(0).toString());
         assertEquals(
-                "https://leaf.highfly.dev/m3u/now-sky-sports-tennis/live.m3u8",
+                "https://attacker.example/other.m3u8",
                 source.getPlaybackUri().toString()
         );
+        assertEquals(
+                "https://sports.highfly.to/stream/sport/leaf:now-sky-sports-tennis.json",
+                http.requestedUrls.get(0)
+        );
+    }
+
+    @Test
+    public void acceptsTheNewStreamHostFromTheJsonAndValidatesIt() throws Exception {
+        StubHttpClient http = new StubHttpClient(
+                "{\"streams\":[{\"title\":\"1920x1080 · ~8.5 Mbps\","
+                        + "\"url\":\"https://madelymaine.xyz/m3u/test/live.m3u8?ft=token\"}]}"
+        );
+        List<URI> attempts = new java.util.ArrayList<>();
+        HighflyStreamResolver resolver = new HighflyStreamResolver(
+                definition(Collections.emptyMap()),
+                http,
+                (uri, headers, listener) -> attempts.add(uri)
+        );
+
+        ResolvedPlaybackSource source = resolver.resolve(channel());
+
+        assertTrue(source.isDynamicallyResolved());
+        assertEquals(
+                "https://madelymaine.xyz/m3u/test/live.m3u8?ft=token",
+                source.getPlaybackUri().toString()
+        );
+        assertEquals(1, attempts.size());
+        assertEquals(
+                "https://madelymaine.xyz/m3u/test/live.m3u8?ft=token",
+                attempts.get(0).toString()
+        );
+    }
+
+    @Test
+    public void selectorAcceptsNewHostsFromTheJson() throws Exception {
+        StubHttpClient http = new StubHttpClient(
+                "{\"streams\":["
+                        + "{\"title\":\"1920x1080 · ~8.5 Mbps\","
+                        + "\"url\":\"https://madelymaine.xyz/m3u/test/live.m3u8\"},"
+                        + "{\"title\":\"1920x1080 · ~4.0 Mbps\","
+                        + "\"url\":\"https://nuevo-cdn.example/m3u/test/live.m3u8\"}]}"
+        );
+        List<URI> attempts = java.util.Collections.synchronizedList(
+                new java.util.ArrayList<>()
+        );
+        HighflyStreamResolver resolver = new HighflyStreamResolver(
+                definition(Collections.emptyMap()),
+                http,
+                (uri, headers, listener) -> attempts.add(uri)
+        );
+
+        List<ResolvedPlaybackCandidate> candidates = resolver.resolvePlaybackCandidates(
+                channel(),
+                ResolutionProgressListener.NONE
+        );
+
+        assertEquals(2, candidates.size());
+        assertEquals(
+                "https://madelymaine.xyz/m3u/test/live.m3u8",
+                candidates.get(0).getSource().getPlaybackUri().toString()
+        );
+        assertEquals(
+                "https://nuevo-cdn.example/m3u/test/live.m3u8",
+                candidates.get(1).getSource().getPlaybackUri().toString()
+        );
+        assertTrue(attempts.contains(URI.create(
+                "https://madelymaine.xyz/m3u/test/live.m3u8")));
+        assertTrue(attempts.contains(URI.create(
+                "https://nuevo-cdn.example/m3u/test/live.m3u8")));
+    }
+
+    @Test
+    public void acceptsPublicHttpsCandidatesWithoutAHostAllowlist() throws Exception {
+        assertEquals(
+                "https://madelymaine.xyz/m3u/test/live.m3u8",
+                HighflyStreamResolver.validateCandidateUri(
+                        URI.create("https://madelymaine.xyz/m3u/test/live.m3u8")
+                ).toString()
+        );
+        assertEquals(
+                "https://cdn.example.net/path/live.m3u8?token=abc",
+                HighflyStreamResolver.validateCandidateUri(
+                        URI.create("https://cdn.example.net/path/live.m3u8?token=abc")
+                ).toString()
+        );
+        assertEquals(
+                "https://1.1.1.1/m3u/test/live.m3u8",
+                HighflyStreamResolver.validateCandidateUri(
+                        URI.create("https://1.1.1.1/m3u/test/live.m3u8")
+                ).toString()
+        );
+    }
+
+    @Test
+    public void rejectsUnsafeCandidateUrlsBeforeHlsValidation() {
+        assertRejectedCandidate("http://madelymaine.xyz/m3u/test/live.m3u8");
+        assertRejectedCandidate("https://madelymaine.xyz/m3u/test/live.mp4");
+        assertRejectedCandidate("https://user:pass@madelymaine.xyz/m3u/test/live.m3u8");
+        assertRejectedCandidate("https://madelymaine.xyz:8443/m3u/test/live.m3u8");
+        assertRejectedCandidate("ftp://madelymaine.xyz/m3u/test/live.m3u8");
+        assertRejectedCandidate("https://localhost/m3u/test/live.m3u8");
+        assertRejectedCandidate("https://127.0.0.1/m3u/test/live.m3u8");
+        assertRejectedCandidate("https://[::1]/m3u/test/live.m3u8");
+        assertRejectedCandidate("https://192.168.1.20/m3u/test/live.m3u8");
+    }
+
+    @Test
+    public void keepsManifestRestrictedToSportsHighflyHost() {
+        assertTrue(HighflyStreamResolver.isAllowedManifestUrl(
+                "https://sports.highfly.to/manifest.json"));
+        assertFalse(HighflyStreamResolver.isAllowedManifestUrl(
+                "https://madelymaine.xyz/manifest.json"));
+        assertFalse(HighflyStreamResolver.isAllowedManifestUrl(
+                "http://sports.highfly.to/manifest.json"));
+    }
+
+    private static void assertRejectedCandidate(String url) {
+        assertThrows(IOException.class, () -> HighflyStreamResolver.validateCandidateUri(
+                URI.create(url)
+        ));
     }
 
     @Test
