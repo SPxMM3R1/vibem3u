@@ -4,15 +4,9 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.17** (335): «Volver a la señal principal» y fuera el cambio a 50 Hz: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.17
-- **0.7.16** (334): entrelazados rehechos.
+- **0.7.18** (336): Highfly lee el host HLS de su JSON de streams; Meganoticias con token nuevo; el OSD no reanima al cambiar de canal: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.18
+- **0.7.17** (335): «Volver a la señal principal» y fuera el cambio a 50 Hz.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
-
-## Sin publicar
-
-- OSD abierto: cambiar de canal no reanima la entrada.
-- Meganoticias: token en `api-sitios.megamedia.cl` (`2026.12.28.1`).
-- Highfly: host HLS leído del JSON de streams; pendiente publicar APK y verificar en TV.
 
 ## Novedades de la 0.7.12
 
