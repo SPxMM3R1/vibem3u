@@ -8,6 +8,10 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - **0.7.17** (335): «Volver a la señal principal» y fuera el cambio a 50 Hz.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
+## Sin publicar
+
+- Logos: volumen 1.000/2.250 dp²; CHV horizontal solo en Guía; ESPN 8/Premium y HBO completos.
+
 ## Novedades de la 0.7.12
 
 - Velo del OSD como el de la 0.7.08, menos alto.
@@ -15,12 +19,12 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Novedades de la 0.7.10
 
-- Velos y sombras en negro puro, no azulado (`#020509`).
+- Velos y sombras en negro puro (`#020509`).
 - Guía: logos y detalle centrados, 3 h 30; hora, fecha y clima (ciudad por IP o a mano).
 
 ## Novedades de la 0.7.09
 
-- Datos técnicos: una línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» en Opciones › Video y audio
+- Datos técnicos: una línea en OSD y selector (bitrate de audio, 5.1/7.1); «Cambio automático» en Video y audio
 - Atajos del control editables en Opciones › Interfaz; por defecto, igual que hoy.
 - Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
@@ -45,7 +49,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - Nitidez de logos con el achicado en CPU (0.6.95).
 - Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo.
 - Código Highfly gratuito cambiado (el anterior quedó bloqueado).
-- Letras iguales en los 6 HBO (0.6.94).
+- Logos por volumen y CHV horizontal: verificar en TV; el emulador VibeTV crashea en QEMU.
 - Roberto (#107/#109): resolución 25 s y arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
   de respaldo (buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
   saturados» en `VibeM3U-Playback`); HTTP por OkHttp con `callTimeout` (caché 60/20/180 s;

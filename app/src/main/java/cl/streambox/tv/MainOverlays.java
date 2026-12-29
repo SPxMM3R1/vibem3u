@@ -784,7 +784,7 @@ abstract class MainOverlays extends MainPlayback {
         if (!hasLogo) return;
 
         int expectedIndex = channelIndex;
-        // Se carga con margen de sobra: el tamaño final lo fija el tamaño óptico.
+            // Se carga con margen de sobra: el tamaño final lo fija el volumen visible.
         int targetWidthPx = osdLogoTargetWidthPx();
         int targetHeightPx = osdLogoTargetHeightPx();
         boolean shouldRevalidate = revalidate
@@ -821,7 +821,8 @@ abstract class MainOverlays extends MainPlayback {
                 );
             }
             // Lo de abajo (ESPN 8 y Premium) baja en el mismo hilo y con el mismo destino de
-            // tamaño que la fila. Si falta, el logo se ve igual que un ESPN normal.
+            // tamaño que la fila. El logo se mide como lockup completo aunque el texto falte;
+            // al llegar, se redibuja con la segunda fila.
             String belowKey = osdBelowKey(logoUri, targetWidthPx, targetHeightPx);
             android.graphics.Bitmap below = loadBelowLogo(
                     logoUri, targetWidthPx, targetHeightPx, false);
@@ -998,7 +999,7 @@ abstract class MainOverlays extends MainPlayback {
             android.graphics.Bitmap below = belowKey == null ? null : osdReadyLogos.get(belowKey);
             if (below != null && !below.isRecycled()) displayedLogoBelow = below;
         }
-        // Fija tamaño, escala y bitmap mostrado (los apilados llevan texto achicado debajo).
+        // Fija tamaño y bitmap mostrado; los logos con segunda fila se componen completos.
         sizeModernLogo(bitmap);
         // Un wordmark negro sobre el OSD oscuro no se ve: se dibuja en blanco, conservando
         // la forma (la transparencia del bitmap).
@@ -1014,17 +1015,14 @@ abstract class MainOverlays extends MainPlayback {
     }
 
     /**
-     * Tamaño óptico: la misma superficie visual para todos los logos (los UHD, igual de altos
-     * que su versión normal), con la corrección por tinta y el ajuste a mano de ese logo.
+     * Tamaño por volumen visible (2.250 dp² en el OSD): el logo completo, incluidas las
+     * segundas filas y sufijos, ocupa hasta ese tope dentro de la caja. Los UHD conservan el
+     * alto de su versión normal y el ajuste a mano del logo sigue valiendo.
      */
     /** Alto mínimo de channel_logo_frame en osd_modern.xml (minHeight). */
     static final float OSD_LOGO_FRAME_MIN_HEIGHT_DP = 42f;
-    /** Hueco con que se mide si cabe el texto de abajo de un logo apilado. */
-    static final float OSD_STACKED_ROOM_DP = 11f;
     /** Del pie visible del logo a la línea «027 · canal · categoría», igual para todos. */
     static final float OSD_LOGO_GAP_DP = 10f;
-    /** Aire que queda entre el texto de abajo de un logo apilado y esa línea. */
-    static final float OSD_STACKED_CLEARANCE_DP = 2f;
 
     /** Tamaño con que se pide el logo del OSD al cargador (con margen de sobra). */
     int osdLogoTargetWidthPx() {
@@ -1036,136 +1034,48 @@ abstract class MainOverlays extends MainPlayback {
     }
 
     void sizeModernLogo(android.graphics.Bitmap bitmap) {
-        float[] size = LogoFit.opticalSize(bitmap,
-                dpToPx(LogoFit.OSD_LOGO_AREA_WIDTH_DP) * (float) dpToPx(LogoFit.OSD_LOGO_AREA_HEIGHT_DP),
-                dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP));
-        android.graphics.Bitmap shown = bitmap;
-        android.graphics.Matrix matrix = null;
-        int drawnTop = -1;
-        LogoFit.Stacked stacked = LogoFit.stacked(bitmap);
-        if (stacked != null) {
-            // Apilados HBO: el cuadro mide exactamente lo que el del logo de su familia
-            // (266×110) y la fila de letras se ubica ahí como FIT_CENTER ubicaría la del logo
-            // base. El texto de abajo se dibuja en el hueco libre (achicado si no cabe), sin
-            // contar en la medida: no se mueve el OSD.
-            size = LogoFit.familyRowSize(bitmap,
-                    dpToPx(LogoFit.OSD_LOGO_AREA_WIDTH_DP) * (float) dpToPx(LogoFit.OSD_LOGO_AREA_HEIGHT_DP),
-                    dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP), dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP),
-                    osdLogoTargetWidthPx(), osdLogoTargetHeightPx());
+        if (bitmap == null || bitmap.isRecycled()) return;
+        float density = getResources().getDisplayMetrics().density;
+        float volume = LogoFit.OSD_LOGO_VOLUME_DP2 * density * density;
+        float maxWidth = dpToPx(LogoFit.OSD_LOGO_MAX_WIDTH_DP);
+        float maxHeight = dpToPx(LogoFit.OSD_LOGO_MAX_HEIGHT_DP);
+
+        int width;
+        int height;
+        android.graphics.Bitmap shown;
+        LogoFit.Below belowSpec = displayedLogoBelowSpec;
+        if (belowSpec != null) {
+            LogoFit.FittedLockup lockup = LogoFit.fitLockup(bitmap, belowSpec,
+                    volume, maxWidth, maxHeight);
+            if (lockup == null) return;
+            width = lockup.width;
+            height = lockup.height;
+            shown = LogoFit.composeLockup(bitmap, displayedLogoBelow, lockup);
+            if (shown == null) return;
+        } else {
+            float[] size = LogoFit.logoSize(bitmap, volume, maxWidth, maxHeight);
+            if (!(size[0] > 0f) || !(size[1] > 0f)) return;
+            width = Math.max(1, Math.round(size[0]));
+            height = Math.max(1, Math.round(size[1]));
+            shown = LogoFit.exactForDisplay(bitmap, width, height);
+            if (shown == null) return;
         }
-        int width = Math.max(1, Math.round(size[0]));
-        int height = Math.max(1, Math.round(size[1]));
-        if (stacked != null) {
-            // Lo que FIT_CENTER hace con ESPN 7 (su bitmap tal como llega del cargador)...
-            int[] family = stacked.familyBitmapSize(osdLogoTargetWidthPx(), osdLogoTargetHeightPx());
-            float fit = Math.min(width / (float) family[0], height / (float) family[1]);
-            float perFileX = fit * family[0] / stacked.familyWidth;
-            float perFileY = fit * family[1] / stacked.familyHeight;
-            // ...aplicado al logo apilado: el cargador ya lo recortó/escaló, así que se pasa de
-            // sus píxeles a píxeles del archivo (alto y ancho conservan la proporción).
-            float sourceScale = bitmap.getHeight() / (float) stacked.fileHeight;
-            float scaleX = perFileX / sourceScale;
-            float scaleY = perFileY / sourceScale;
-            float scale = scaleY;
-            int splitRows = stacked.splitRows(bitmap.getHeight());
-            float top = (height - family[1] * fit) / 2f;
-            float rowBottom = top + stacked.rowRows * perFileY;
-            float frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height);
-            // Del borde de abajo de las letras a la línea «027 · …», menos un poco de aire.
-            float budget = (frameHeight - height) / 2f + (height - rowBottom)
-                    + dpToPx(OSD_STACKED_ROOM_DP) - dpToPx(OSD_STACKED_CLEARANCE_DP);
-            // Entre las letras y el corte el hueco queda igual; lo que se achica es lo de abajo.
-            float fixedGap = (splitRows - stacked.rowRows(bitmap.getHeight())) * scale;
-            float natural = (bitmap.getHeight() - splitRows) * scale;
-            // Los HBO apilados muestran su texto a tamaño oficial (escala 1); el resto se achica
-            // si no cabe en el hueco.
-            boolean hboStacked = LogoFit.isHboBitmap(bitmap);
-            shown = LogoFit.stackedComposite(bitmap, splitRows,
-                    LogoFit.stackedBelowScale(hboStacked, natural, budget - fixedGap));
-            int scaledWidth = Math.max(1, Math.round(shown.getWidth() * scaleX));
-            int scaledHeight = Math.max(1, Math.round(shown.getHeight() * scaleY));
-            shown = LogoScaler.toSize(shown, scaledWidth, scaledHeight);
-            matrix = new android.graphics.Matrix();
-            drawnTop = Math.round(top);
-            matrix.postTranslate(
-                    Math.round((width - family[0] * fit) / 2f + stacked.contentLeft * perFileX),
-                    drawnTop);
-        } else if (bitmap != null) {
-            int[] hboFile = LogoFit.hboRowFile(bitmap);
-            if (hboFile != null) {
-                // HBO, HBO 2 y HBO Plus comparten las letras: se escalan una vez con la misma
-                // k y el sufijo va aparte, pegado a la derecha. Se dibuja 1:1 alineado a la
-                // izquierda del cuadro (traslado x = 0), centrado en vertical.
-                float k = size[1] / LogoFit.HBO_CANVAS_HEIGHT;
-                int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
-                int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
-                int suffixWidth = Math.max(0,
-                        Math.round((hboFile[0] - LogoFit.HBO_CANVAS_WIDTH) * k));
-                shown = LogoFit.hboRowForDisplay(bitmap, letterWidth, letterHeight,
-                        suffixWidth, letterHeight);
-                width = Math.max(width, shown.getWidth());
-                height = Math.max(height, shown.getHeight());
-                matrix = new android.graphics.Matrix();
-                drawnTop = Math.round((height - shown.getHeight()) / 2f);
-                matrix.postTranslate(0f, drawnTop);
-            } else {
-            // El bitmap se achica en la CPU a la medida óptica, que ya trae su proporción, y se
-            // dibuja 1:1. Ajustarlo otra vez al cuadro redondeado le quitaba hasta 1 px de ancho.
-            int exactWidth = width;
-            int exactHeight = height;
-            shown = LogoFit.exactForDisplay(bitmap, exactWidth, exactHeight);
-            LogoFit.Below belowSpec = displayedLogoBelowSpec;
-            android.graphics.Bitmap below = displayedLogoBelow;
-            if (belowSpec != null && below != null && !below.isRecycled()) {
-                // La fila ya está en su tamaño exacto: se copia sin volver a escalarla y lo de
-                // abajo se agrega debajo, con el mismo factor de pantalla por píxel de archivo.
-                // Va a su tamaño natural (hojas de logos aprobadas): la línea «027 · …» se corre
-                // con el pie visible del logo, así que no hay tope de alto.
-                int[] rowPixels = new int[exactWidth * exactHeight];
-                shown.getPixels(rowPixels, 0, exactWidth, 0, 0, exactWidth, exactHeight);
-                int belowWidth = below.getWidth();
-                int belowHeight = below.getHeight();
-                int[] belowPixels = new int[belowWidth * belowHeight];
-                below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
-                LogoFit.BelowComposite composite = LogoFit.composeBelow(
-                        rowPixels, exactWidth, exactHeight, belowPixels, belowWidth, belowHeight,
-                        belowSpec.gap, belowSpec.centerColumn, belowSpec.align,
-                        Integer.MAX_VALUE);
-                if (composite.width > 0 && composite.height > exactHeight) {
-                    shown = android.graphics.Bitmap.createBitmap(composite.pixels,
-                            composite.width, composite.height,
-                            android.graphics.Bitmap.Config.ARGB_8888);
-                    shown.prepareToDraw();
-                    // Solo traslada (sin escalar): la fila queda donde la dejaría CENTER y el
-                    // texto sale bajo la medida del cuadro, sin mover el OSD.
-                    matrix = new android.graphics.Matrix();
-                    drawnTop = Math.round((height - exactHeight) / 2f);
-                    matrix.postTranslate(Math.round((width - exactWidth) / 2f), drawnTop);
-                }
-            }
-            }
-        }
+
         ViewGroup.LayoutParams logoParams = channelLogo.getLayoutParams();
         logoParams.width = width;
         logoParams.height = height;
         channelLogo.setLayoutParams(logoParams);
-        if (matrix != null) {
-            channelLogo.setScaleType(ImageView.ScaleType.MATRIX);
-            channelLogo.setImageMatrix(matrix);
-        } else {
-            channelLogo.setScaleType(ImageView.ScaleType.CENTER);
-        }
+        channelLogo.setScaleType(ImageView.ScaleType.CENTER);
+        channelLogo.setImageMatrix(new android.graphics.Matrix());
         android.graphics.drawable.Drawable current = channelLogo.getDrawable();
         if (!(current instanceof android.graphics.drawable.BitmapDrawable)
                 || ((android.graphics.drawable.BitmapDrawable) current).getBitmap() != shown) {
             channelLogo.setImageBitmap(shown);
         }
-        if (shown == null) return;
-        if (drawnTop < 0) drawnTop = Math.round((height - shown.getHeight()) / 2f);
         int frameHeight = Math.max(dpToPx(OSD_LOGO_FRAME_MIN_HEIGHT_DP), height
                 + channelLogoFrame.getPaddingTop() + channelLogoFrame.getPaddingBottom());
-        setOsdEyebrowTopMargin(LogoFit.osdEyebrowMargin(frameHeight, height, drawnTop,
-                shown.getHeight(), dpToPx(OSD_LOGO_GAP_DP)));
+        setOsdEyebrowTopMargin(LogoFit.osdEyebrowMargin(frameHeight, height, 0,
+                height, dpToPx(OSD_LOGO_GAP_DP)));
     }
 
     /** Aire entre el cuadro del logo y la línea «027 · …»; negativo si el logo no llena el cuadro. */

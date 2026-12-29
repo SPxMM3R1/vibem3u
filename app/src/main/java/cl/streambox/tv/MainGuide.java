@@ -196,9 +196,8 @@ abstract class MainGuide extends MainOverlays {
         if (!guideLogoRequests.add(key)) return bitmap;
         if (revalidateRow) guideLogoRevalidatedThisSession.add(key);
         if (revalidateBelow) guideLogoRevalidatedThisSession.add(belowKey);
-        // HBO se pide a un destino donde ningún archivo se achique (miden hasta 370×206): con un
-        // destino chico el cargador remuestrea los apilados (206/194/181 filas) pero no hbo.png
-        // (110 filas), y las letras de Pop y Xtreme salen de otra fuente y ~1 px más bajas.
+        // HBO se pide a un destino amplio para no remuestrear sus apilados (miden hasta
+        // 370×206): ahora se dibujan completos, con letras y texto a la misma escala.
         int width;
         int height;
         if (LogoFit.isHboFamily(logoUri)) {
@@ -231,7 +230,7 @@ abstract class MainGuide extends MainOverlays {
                 below = LogoFit.canvasForDisplay(below);
             }
             android.graphics.Bitmap result = rowReady
-                    ? bitmap : LogoFit.trimForDisplay(loaded, logoUri);
+                    ? bitmap : LogoFit.forGuideDisplay(LogoFit.trimForDisplay(loaded, logoUri), logoUri);
             android.graphics.Bitmap belowLoaded = below;
             mainHandler.post(() -> {
                 boolean changed = false;
@@ -269,8 +268,8 @@ abstract class MainGuide extends MainOverlays {
                 ChannelLogoCache.RefreshResult refreshed = channelLogoCache.refreshIfChanged(
                         logoUri, width, height);
                 if (refreshed.isChanged()) {
-                    android.graphics.Bitmap fresh = LogoFit.trimForDisplay(
-                            refreshed.getBitmap(), logoUri);
+                    android.graphics.Bitmap fresh = LogoFit.forGuideDisplay(
+                            LogoFit.trimForDisplay(refreshed.getBitmap(), logoUri), logoUri);
                     if (fresh != null) {
                         mainHandler.post(() -> {
                             guideLogos.put(logoUri.toString(), fresh);

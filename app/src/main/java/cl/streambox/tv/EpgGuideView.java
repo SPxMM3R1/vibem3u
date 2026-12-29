@@ -84,8 +84,6 @@ public final class EpgGuideView extends View implements GuideSurface {
     private static final int NEXT_LABEL = 0x73FFFFFF;
     private static final int NEXT_TITLE = 0xD9FFFFFF;
     private static final int TRACK = 0x2EFFFFFF;
-    /** Hueco entre las letras y el texto de abajo (THE OCHO, PREMIUM). */
-    private static final float GUIDE_BELOW_GAP_DP = 1f;
 
     private final TextPaint heroTitlePaint = new TextPaint(
             Paint.ANTI_ALIAS_FLAG | AppFonts.TEXT_FLAGS);
@@ -145,9 +143,6 @@ public final class EpgGuideView extends View implements GuideSurface {
     private final java.util.IdentityHashMap<EpgProgramme, String> staticRanges =
             new java.util.IdentityHashMap<>();
     private float titleLabelsGridWidth = Float.NaN;
-    /** Compuesto fila + texto de abajo ya armado, por bitmap exacto de la fila. */
-    private final java.util.IdentityHashMap<Bitmap, ComposedLogo> composedLogos =
-            new java.util.IdentityHashMap<>();
     private Source source;
     private EpgGuideNavigator navigator;
     private long nowMillis;
@@ -829,7 +824,6 @@ public final class EpgGuideView extends View implements GuideSurface {
         sceneWidth = 0;
         sceneHeight = 0;
         sceneKey = Long.MIN_VALUE;
-        composedLogos.clear();
     }
 
     /** Rehace la escena cacheada (llegó un logo, cambió un recordatorio o los datos). */
@@ -1118,12 +1112,13 @@ public final class EpgGuideView extends View implements GuideSurface {
         canvas.drawText(rowNumber(row), left, centerBaseline, textPaint);
         AppFonts.track(textPaint, 0f);
         float logoLeft = left + dp(33);
-        float logoWidth = dp(60 * LogoFit.LOGO_SCALE);
+        float logoWidth = dp(LogoFit.GUIDE_LOGO_MAX_WIDTH_DP);
         Bitmap logo = source.logo(row);
         if (logo != null) {
+            float density = getResources().getDisplayMetrics().density;
             drawBitmapFit(canvas, logo, source.logoBelow(row), logoLeft, rowTop, rowHeight,
-                    dp(44 * LogoFit.LOGO_SCALE) * dp(15 * LogoFit.LOGO_SCALE), logoWidth,
-                    dp(22 * LogoFit.LOGO_SCALE));
+                    LogoFit.GUIDE_LOGO_VOLUME_DP2 * density * density, logoWidth,
+                    dp(LogoFit.GUIDE_LOGO_MAX_HEIGHT_DP));
         } else {
             textPaint.setTextSize(sp(9));
             textPaint.setColor(selected ? WHITE : TEXT_FUTURE);
@@ -1261,138 +1256,61 @@ public final class EpgGuideView extends View implements GuideSurface {
     }
 
     /**
-     * Dibuja el logo con tamaño óptico ({@link LogoFit}): la misma superficie visual para
-     * todos, sin pasar {@code maxWidth}×{@code maxHeight}. Queda centrado en la celda
-     * {@code x}..{@code x + maxWidth} y en la franja {@code y}..{@code y + bandHeight}; devuelve el ancho dibujado. La fila se
-     * dibuja igual que la de ESPN 7; si hay texto aparte, se compone debajo sin tocarla.
+     * Dibuja el logo con la regla de volumen de {@link LogoFit}: el logo completo (con su
+     * segunda fila si la tiene) ocupa hasta {@code area} dentro de la caja
+     * {@code maxWidth}×{@code maxHeight}. Queda centrado en la celda
+     * {@code x}..{@code x + maxWidth} y en la franja {@code y}..{@code y + bandHeight};
+     * devuelve el ancho dibujado. Si hay texto aparte, se compone debajo a escala del lockup.
      */
     private float drawBitmapFit(Canvas canvas, Bitmap bitmap, Bitmap below,
                                 float x, float y, float bandHeight,
                                 float area, float maxWidth, float maxHeight) {
-        if (bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;
-        float[] size = LogoFit.guideSize(bitmap, area, maxWidth, maxHeight);
+        if (bitmap == null || bitmap.getWidth() <= 0 || bitmap.getHeight() <= 0) return 0f;
+        LogoFit.Below spec = LogoFit.belowFor(bitmap);
+        boolean darkWordmark = LogoFit.isDarkMonochrome(bitmap);
+        if (spec != null) {
+            LogoFit.FittedLockup lockup = LogoFit.fitLockup(bitmap, spec,
+                    area, maxWidth, maxHeight);
+            if (lockup != null && lockup.width > 0 && lockup.height > 0) {
+                float fit = Math.min(1f, Math.min(bandHeight / lockup.height,
+                        maxWidth * 1.2f / lockup.width));
+                int totalW = Math.max(1, Math.round(lockup.width * fit));
+                int rowH = Math.max(1, Math.round(lockup.rowHeight * fit));
+                int belowH = Math.max(1, Math.round(lockup.belowHeight * fit));
+                int gap = Math.max(0, Math.round(lockup.gap * fit));
+                float left = x + (maxWidth - totalW) / 2f;
+                float top = y + (bandHeight - (rowH + gap + belowH)) / 2f;
+                if (darkWordmark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
+                Bitmap rowShown = LogoFit.exactForDisplay(bitmap, totalW, rowH);
+                if (rowShown != null) canvas.drawBitmap(rowShown, left, top, bitmapPaint);
+                if (below != null && !below.isRecycled()) {
+                    Bitmap belowShown = LogoFit.exactForDisplay(below, totalW, belowH);
+                    if (belowShown != null) {
+                        canvas.drawBitmap(belowShown, left, top + rowH + gap, bitmapPaint);
+                    }
+                }
+                if (darkWordmark) bitmapPaint.setColorFilter(null);
+                return totalW;
+            }
+        }
+
+        float[] size = LogoFit.logoSize(bitmap, area, maxWidth, maxHeight);
         float drawWidth = size[0];
         float drawHeight = size[1];
-        // Un logo agrandado a mano (o por tinta) no puede salirse de su franja ni de su celda.
-        // Con texto de abajo tienen que caber las dos filas y su hueco.
-        boolean twoRows = below != null && !below.isRecycled();
-        float letterBand = twoRows
-                ? (bandHeight - dp(GUIDE_BELOW_GAP_DP)) / (1f + LogoFit.GUIDE_BELOW_HEIGHT)
-                : bandHeight;
-        float fit = Math.min(1f, Math.min(letterBand / drawHeight, maxWidth * 1.2f / drawWidth));
+        if (!(drawWidth > 0f) || !(drawHeight > 0f)) return 0f;
+        float fit = Math.min(1f, Math.min(bandHeight / drawHeight,
+                maxWidth * 1.2f / drawWidth));
         drawWidth *= fit;
         drawHeight *= fit;
-        int[] hboFile = LogoFit.hboRowFile(bitmap);
-        if (hboFile != null) {
-            // HBO, HBO 2 y HBO Plus: letras idénticas y el sufijo aparte, centrados en la celda
-            // como un logo del ancho de las letras; el sufijo («2» o «+») sale a la derecha.
-            float k = LogoFit.guideHboRowScale(bitmap, area, maxWidth, maxHeight);
-            float hboFit = Math.min(1f, Math.min(bandHeight / (LogoFit.HBO_CANVAS_HEIGHT * k),
-                    maxWidth * 1.2f / (LogoFit.HBO_CANVAS_WIDTH * k)));
-            k *= hboFit;
-            int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
-            int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
-            int suffixWidth = Math.max(0,
-                    Math.round((hboFile[0] - LogoFit.HBO_CANVAS_WIDTH) * k));
-            Bitmap shown = LogoFit.hboRowForDisplay(bitmap, letterWidth, letterHeight,
-                    suffixWidth, letterHeight);
-            // El sufijo no sale de la celda: si no cabe a la derecha, el logo entero se corre.
-            int left = Math.round(Math.max(x, Math.min(x + (maxWidth - letterWidth) / 2f,
-                    x + maxWidth - shown.getWidth())));
-            int top = Math.round(y + (bandHeight - shown.getHeight()) / 2f);
-            boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
-            if (hboDark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
-            canvas.drawBitmap(shown, left, top, bitmapPaint);
-            if (hboDark) bitmapPaint.setColorFilter(null);
-            return shown.getWidth();
-        }
-        if (LogoFit.stacked(bitmap) != null && LogoFit.isHboBitmap(bitmap)) {
-            // HBO Family, Pop y Xtreme: el texto va siempre a su tamaño natural, con el mismo
-            // k que las letras; si «letras + hueco + texto» no entra en la franja, se achica k
-            // (letras y texto juntos) hasta que entre.
-            float k = LogoFit.guideHboRowScale(bitmap, area, maxWidth, maxHeight);
-            float hboFit = Math.min(1f, Math.min(bandHeight / (LogoFit.HBO_CANVAS_HEIGHT * k),
-                    maxWidth * 1.2f / (LogoFit.HBO_CANVAS_WIDTH * k)));
-            k *= hboFit;
-            LogoFit.Stacked spec = LogoFit.stacked(bitmap);
-            int[] file = LogoFit.hboFileSize(bitmap);
-            float stackRows = LogoFit.HBO_CANVAS_HEIGHT + LogoFit.HBO_STACKED_GAP_FILE_PX
-                    + (file[1] - spec.splitRow);
-            float available = bandHeight - 2f * dp(0.5f);
-            k = Math.min(k, available / stackRows);
-            int letterWidth = Math.max(1, Math.round(LogoFit.HBO_CANVAS_WIDTH * k));
-            int letterHeight = Math.max(1, Math.round(LogoFit.HBO_CANVAS_HEIGHT * k));
-            int left = Math.round(x + (maxWidth - letterWidth) / 2f);
-            float gapPx = Math.round(LogoFit.HBO_STACKED_GAP_FILE_PX * k);
-            float belowNatural = (file[1] - spec.splitRow) * k;
-            float total = letterHeight + gapPx + belowNatural;
-            int top = Math.round(y + (bandHeight - total) / 2f);
-            int budget = Math.round((y + bandHeight) - (top + letterHeight) - dp(0.5f));
-            // El redondeo no debe quitarle al texto ni un píxel de su tamaño natural.
-            if (budget < gapPx + belowNatural) budget++;
-            Bitmap shown = LogoFit.hboStackedForDisplay(bitmap, letterWidth, letterHeight, budget);
-            boolean hboDark = LogoFit.isDarkMonochrome(bitmap);
-            if (hboDark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
-            canvas.drawBitmap(shown, left, top, bitmapPaint);
-            if (hboDark) bitmapPaint.setColorFilter(null);
-            return letterWidth;
-        }
-        float drawLeft = x + (maxWidth - drawWidth) / 2f;
-        float drawTop = y + (bandHeight - drawHeight) / 2f;
         int width = Math.max(1, Math.round(drawWidth));
         int height = Math.max(1, Math.round(drawHeight));
-        int left = Math.round(drawLeft);
-        int top = (int) drawTop;
+        int left = Math.round(x + (maxWidth - drawWidth) / 2f);
+        int top = Math.round(y + (bandHeight - drawHeight) / 2f);
         Bitmap exact = LogoFit.exactForDisplay(bitmap, width, height);
-        Bitmap shown = exact;
-        if (twoRows) {
-            // Las dos filas (ESPN 8 «THE OCHO», ESPN Premium) se centran juntas en la franja,
-            // como en el mockup.
-            shown = guideComposite(exact, below);
-            top = (int) (y + (bandHeight - shown.getHeight()) / 2f);
-        }
-        boolean darkWordmark = LogoFit.isDarkMonochrome(bitmap);
         if (darkWordmark) bitmapPaint.setColorFilter(WHITE_LOGO_FILTER);
-        canvas.drawBitmap(shown, left, top, bitmapPaint);
+        if (exact != null) canvas.drawBitmap(exact, left, top, bitmapPaint);
         if (darkWordmark) bitmapPaint.setColorFilter(null);
         return width;
-    }
-
-    /**
-     * Compone la fila exacta (sin remuestrearla) con el texto de abajo, como el OSD. Se guarda
-     * por bitmap de fila para no rearmarlo en cada cuadro; la fila queda en el mismo lugar.
-     */
-    private Bitmap guideComposite(Bitmap row, Bitmap below) {
-        ComposedLogo cached = composedLogos.get(row);
-        if (cached != null && cached.below == below && !cached.bitmap.isRecycled()) {
-            return cached.bitmap;
-        }
-        int rowWidth = row.getWidth();
-        int rowHeight = row.getHeight();
-        int[] rowPixels = new int[rowWidth * rowHeight];
-        row.getPixels(rowPixels, 0, rowWidth, 0, 0, rowWidth, rowHeight);
-        int belowWidth = below.getWidth();
-        int belowHeight = below.getHeight();
-        int[] belowPixels = new int[belowWidth * belowHeight];
-        below.getPixels(belowPixels, 0, belowWidth, 0, 0, belowWidth, belowHeight);
-        LogoFit.BelowComposite composite = LogoFit.composeGuideBelow(
-                rowPixels, rowWidth, rowHeight, belowPixels, belowWidth, belowHeight,
-                Math.round(dp(GUIDE_BELOW_GAP_DP)));
-        Bitmap result = Bitmap.createBitmap(composite.pixels, composite.width, composite.height,
-                Bitmap.Config.ARGB_8888);
-        result.prepareToDraw();
-        composedLogos.put(row, new ComposedLogo(below, result));
-        return result;
-    }
-
-    private static final class ComposedLogo {
-        final Bitmap below;
-        final Bitmap bitmap;
-
-        ComposedLogo(Bitmap below, Bitmap bitmap) {
-            this.below = below;
-            this.bitmap = bitmap;
-        }
     }
 
     private String scheduleText(EpgProgramme programme) {

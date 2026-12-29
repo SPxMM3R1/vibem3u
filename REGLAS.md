@@ -72,8 +72,13 @@ leerlos. Sin fechas ni historia: al cambiar una regla se reemplaza la línea. C�
 
 - La app solo acepta logos de `logos/` de Lista M3U y manda el del layout publicado. Ni el nombre
   con `(FHD)`, ni el `leaf`, ni el archivo remoto identifican un logo; nunca usar el de otra región.
-- Familias exactas (ESPN, TNT Sports, Eurosport): todas se dibujan a la misma medida y posición;
-  solo cambia el número.
+- Tamaño (Guía/OSD): el logo visible completo ocupa hasta 1.000/2.250 dp² dentro de
+  78×28/117×42 dp; si no cabe, manda el alto o el ancho, sin deformar. Se miden también las
+  segundas filas y los sufijos (ESPN 8 The Ocho, ESPN Premium, HBO Family/Pop/Xtreme, HBO 2/Plus).
+- Guía: CHV se muestra horizontal (su logo vertical girado 90°); en el OSD sigue vertical.
+- Familias exactas (ESPN, TNT Sports, Eurosport): las variantes con el mismo lienzo se dibujan a
+  la misma medida y posición; las que agregan fila, sufijo o un lienzo distinto (p. ej. ESPN 8,
+  ESPN Premium) se miden completas. Los logos UHD conservan el alto de su versión normal.
 
 ## 7. Versiones y publicación
 

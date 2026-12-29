@@ -56,10 +56,12 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 - EPG: se descarga al disco con huella SHA-256 (nunca a un `byte[]`), tope 64 MB, acepta gzip y
   `data-guide-of` (guías compartidas). La instantánea guardada no se vuelve a normalizar
   (`EpgProgramme.fromSnapshot`). La combinación corre en `epgMergeExecutor`.
-- Logos: `ChannelLogoCache` ≥ 2× los logos publicados; `LogoFit` recorta y aplica tamaño óptico;
-  `EXACT_FAMILIES` (ESPN, TNT Sports, Eurosport) miden igual; `-uhd` = normal + caja UHD. El logo
-  del layout publicado (`logoPath`/`logoOverride`) manda sobre el `tvg-logo` de la M3U; los
-  wordmarks monocromáticos oscuros se dibujan en blanco para que se vean sobre el OSD/Guía.
+- Logos: `ChannelLogoCache` ≥ 2× los logos publicados; `LogoFit` recorta y aplica el volumen
+  visible (1.000 dp² Guía / 2.250 OSD; caja 78×28 / 117×42 dp) al logo completo: segundas filas
+  (ESPN 8/Premium, HBO Family/Pop/Xtreme) y sufijos incluidos. `-uhd` = normal + caja UHD. CHV se
+  gira 90° solo en la Guía (`forGuideDisplay`). El logo del layout publicado
+  (`logoPath`/`logoOverride`) manda sobre el `tvg-logo` de la M3U; los wordmarks monocromáticos
+  oscuros se dibujan en blanco para que se vean sobre el OSD/Guía.
 
 ## Reproducción
 
