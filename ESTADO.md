@@ -6,19 +6,18 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 - **0.7.17** (335): «Volver a la señal principal» y fuera el cambio a 50 Hz: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.17
 - **0.7.16** (334): entrelazados rehechos.
-- Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode`
-  por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
+- Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
 ## Sin publicar
 
 - OSD abierto: cambiar de canal no reanima la entrada.
 - Meganoticias: token en `api-sitios.megamedia.cl` (`2026.12.28.1`).
+- Highfly: host HLS leído del JSON de streams; pendiente publicar APK y verificar en TV.
 
 ## Novedades de la 0.7.12
 
 - Velo del OSD como el de la 0.7.08, menos alto.
-- Clima: cinco ciudades fijas (`WeatherCity.PRESETS`) para elegir en Opciones › Interfaz, además
-  de Automática y escribir otra. OK abre el teclado (también en Lista 1 y Lista 2); probar en la Hisense.
+- Clima: cinco ciudades fijas (`WeatherCity.PRESETS`) en Opciones › Interfaz, más Automática u otra escrita. OK abre el teclado (también en Lista 1 y 2); probar en la Hisense.
 
 ## Novedades de la 0.7.10
 
@@ -27,7 +26,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Novedades de la 0.7.09
 
-- Datos técnicos: una sola línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» pasa a Opciones › Video y audio
+- Datos técnicos: una línea en OSD y selector (bitrate de audio, 5.1/7.1, sin idioma ni punto); «Cambio automático» en Opciones › Video y audio
 - Atajos del control editables en Opciones › Interfaz; por defecto, igual que hoy.
 - Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
 - Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
@@ -41,7 +40,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando
   1920×1080; cuello: GPU. Guía casi en tiempo (GPU p50 ~5 ms; tirones al rehacer la escena al
   bajar); zapeo con cuadros tarde al abrir canal (p90 48 ms; logos nuevos y GPU ~10 ms); OSD
-  quieto no dibuja (0 cuadros). 0.6.82 y 0.6.85 sin medir.
+  quieto no dibuja (0 cuadros).
 
 ## Pendiente de verificar en la TV (Hisense)
 
@@ -57,11 +56,10 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
   de respaldo (buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
   saturados» en `VibeM3U-Playback`); HTTP por OkHttp con `callTimeout` (caché 60/20/180 s;
   actualizador 20 s, APK 10 min, #112).
-- Que 028 y 029 no aparezcan duplicados (no reproducido en emulador).
+- Que 028 y 029 no se dupliquen (no reproducido en emulador).
 - Segmentos TS cortados en la TV («segmento TS incompleto aceptado» en `VibeM3U-Playback`); en
   emulador pasa siempre: pedir mirarlo.
-- Aviso de mejor calidad: también busca el respaldo TvVoo con principal Highfly/directa; al
-  aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
+- Aviso de mejor calidad: busca el respaldo TvVoo con principal Highfly/directa; al aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
 - Que un ANR/cierre nativo se envíe como issue en el siguiente arranque con la TV vinculada
   (#110).
 - RWND en vivo (#86, 0.7.01): tema real desde el slug en OSD y fila de la Guía mientras
@@ -87,5 +85,4 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Automatización
 
-- El código lo escribe el agente a cargo; OpenCode ya no se usa por decisión del usuario. Su workflow
-  (`.github/workflows/opencode.yml`) queda sin uso.
+- El código lo escribe el agente a cargo; OpenCode ya no se usa (decisión del usuario) y su workflow (`.github/workflows/opencode.yml`) queda sin uso.

@@ -26,7 +26,8 @@ El archivo inicial puede copiar la estructura de
 - una `catalogVersion` ascendente, por ejemplo `2026.08.24.2`;
 - solamente los motores que VibeM3U reconoce: `tvn`, `meganoticias`, `tvvoo`
   y `highfly`;
-- endpoints HTTPS de los hosts permitidos por la app;
+- endpoints HTTPS de los hosts permitidos por la app para el manifiesto/API y la configuración
+  (los hosts HLS de los streams de Highfly no se listan: salen de su JSON de streams);
 - IDs, coincidencias, aliases y reglas estables, nunca respuestas temporales.
 
 El catálogo es declarativo: actualiza identificación, endpoints, plantillas,
@@ -112,7 +113,7 @@ Cada canal debe transportar un slug estable y la URL final del `manifest.json`
 generado por Highfly:
 
 ```m3u
-#EXTINF:-1 tvg-id="SkySportsF1.uk" tvg-name="Sky Sports F1" x-resolver="highfly" x-resolver-id="now-sky-sports-f1-free" x-resolver-manifest="https://HOST_PERMITIDO/RUTA/manifest.json" x-resolver-refresh="on_play",Sky Sports F1
+#EXTINF:-1 tvg-id="SkySportsF1.uk" tvg-name="Sky Sports F1" x-resolver="highfly" x-resolver-id="now-sky-sports-f1-free" x-resolver-manifest="https://sports.highfly.to/RUTA/manifest.json" x-resolver-refresh="on_play",Sky Sports F1
 https://leaf.highfly.dev/m3u/now-sky-sports-f1-free/live.m3u8
 ```
 
@@ -120,10 +121,16 @@ Reglas:
 
 - `x-resolver-id` es el slug estable.
 - `x-resolver-manifest` debe ser el manifiesto final, no la página HTML
-  `https://sports.highfly.dev/configure`.
-- La URL `leaf.highfly.dev` queda como respaldo, no como dirección permanente.
-- Si el manifiesto se publica en GitHub Raw, debe estar dentro de
-  `SPxMM3R1/lista-m3u`.
+  `https://sports.highfly.dev/configure`. Debe estar en `sports.highfly.to`; la app
+  no acepta otro host para el manifiesto/API.
+- La URL de la línea (por ejemplo `leaf.highfly.dev`) es solo respaldo/compatibilidad.
+  Los hosts HLS reales se leen del JSON de streams que devuelve
+  `/stream/sport/leaf:<slug>.json` en cada resolución; pueden cambiar de CDN sin
+  actualizar la app. La app exige HTTPS, sin userinfo ni puerto no estándar, ruta
+  `.m3u8`, y rechaza hosts locales o IP privadas.
+- El enlace directo publicado por el runner (`PublishedHighflyLinks`) y el
+  decodificador de playlists de `papacito.cfd` se mantienen como compatibilidad;
+  no son la fuente de verdad de los hosts HLS.
 
 ## TVN
 
