@@ -8,15 +8,14 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - **0.7.18** (336): Highfly lee el host HLS de su JSON de streams; Meganoticias con token nuevo; el OSD no reanima al cambiar de canal.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
+## Sin publicar
+
+- Nivelación de audio más rápida: adquisición en 0,8 s al cambiar de canal y seguimiento más ágil; probada en VibeTV.
+
 ## Novedades de la 0.7.12
 
 - Velo del OSD como el de la 0.7.08, menos alto.
 - Clima: cinco ciudades fijas (`WeatherCity.PRESETS`) en Opciones › Interfaz, más Automática u otra escrita. OK abre el teclado (también en Lista 1 y 2); probar en la Hisense.
-
-## Novedades de la 0.7.10
-
-- Velos y sombras en negro puro (`#020509`).
-- Guía: logos y detalle centrados, 3 h 30; hora, fecha y clima (ciudad por IP o a mano).
 
 ## Novedades de la 0.7.09
 

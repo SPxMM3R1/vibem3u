@@ -21,6 +21,11 @@ import java.nio.ByteOrder;
  * rango sube a ±20 dB (antes −12/+15) y la ganancia sigue más rápido al nivel: baja en
  * ~0,2 s y sube en ~1 s (antes 1,8 s). Todos los canales de un cuadro llevan la misma
  * ganancia (no se mueve la imagen estéreo).
+ *
+ * <p>2026-12-30 (pedido del usuario «¿puedes hacer que la normalización de audio sea más
+ * rápida?»): al abrir o cambiar de canal, tras un flush, la adquisición usa constantes más
+ * rápidas durante 0,8 s de audio audible; después pasa a un seguimiento estable también más
+ * ágil que antes. El objetivo de sonoridad, el limitador y la compuerta de silencio no cambian.
  */
 @UnstableApi
 final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
@@ -41,6 +46,11 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
     private static final float KNEE = 0.63f;
     /** Bajo ≈ −40 dBFS es silencio o ruido de fondo: la ganancia no sube. */
     private static final float GATE_RMS = 0.01f;
+    /**
+     * Tiempo de adquisición rápida tras un flush (canal nuevo). Se descuenta solo con nivel
+     * medible, para que un arranque en silencio no gaste la ventana antes de que suene el canal.
+     */
+    private static final double ACQUIRE_SECONDS = 0.8d;
 
     private int encoding;
     private int channelCount;
@@ -54,6 +64,13 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
     private float shortStep;
     private float gainDown;
     private float gainUp;
+    private float acquireLevelAttack;
+    private float acquireLevelRelease;
+    private float acquireShortStep;
+    private float acquireGainDown;
+    private float acquireGainUp;
+    private int acquireFrames;
+    private int acquireRemaining;
     private float[] frame = new float[0];
     private KWeighting[] weighting = new KWeighting[0];
 
@@ -67,11 +84,17 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         encoding = inputAudioFormat.encoding;
         int sampleRate = Math.max(1, inputAudioFormat.sampleRate);
         channelCount = Math.max(1, inputAudioFormat.channelCount);
-        levelAttack = step(sampleRate, 0.1d);
-        levelRelease = step(sampleRate, 0.4d);
-        shortStep = step(sampleRate, 0.05d);
-        gainDown = step(sampleRate, 0.2d);
-        gainUp = step(sampleRate, 1.0d);
+        acquireFrames = Math.max(1, (int) Math.ceil(sampleRate * ACQUIRE_SECONDS));
+        levelAttack = step(sampleRate, 0.06d);
+        levelRelease = step(sampleRate, 0.25d);
+        shortStep = step(sampleRate, 0.03d);
+        gainDown = step(sampleRate, 0.1d);
+        gainUp = step(sampleRate, 0.5d);
+        acquireLevelAttack = step(sampleRate, 0.04d);
+        acquireLevelRelease = step(sampleRate, 0.15d);
+        acquireShortStep = step(sampleRate, 0.025d);
+        acquireGainDown = step(sampleRate, 0.06d);
+        acquireGainUp = step(sampleRate, 0.25d);
         frame = new float[channelCount];
         weighting = new KWeighting[channelCount];
         for (int channel = 0; channel < channelCount; channel++) {
@@ -134,19 +157,26 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         weightedSquared /= channelCount;
         plainSquared /= channelCount;
 
+        boolean acquiring = acquireRemaining > 0;
+        float attack = acquiring ? acquireLevelAttack : levelAttack;
+        float release = acquiring ? acquireLevelRelease : levelRelease;
+        float gateStep = acquiring ? acquireShortStep : shortStep;
+        float down = acquiring ? acquireGainDown : gainDown;
+        float up = acquiring ? acquireGainUp : gainUp;
         levelSquared += (weightedSquared - levelSquared)
-                * (weightedSquared > levelSquared ? levelAttack : levelRelease);
-        shortSquared += (plainSquared - shortSquared) * shortStep;
+                * (weightedSquared > levelSquared ? attack : release);
+        shortSquared += (plainSquared - shortSquared) * gateStep;
         boolean silent = shortSquared < GATE_RMS * GATE_RMS;
         float rms = (float) Math.sqrt(levelSquared);
 
         if (rms >= MIN_MEASURABLE_RMS) {
+            if (acquiring) acquireRemaining--;
             float targetGain = clamp(TARGET_RMS / rms, MIN_GAIN, MAX_GAIN);
             // En silencio solo puede bajar: así no se amplifica el ruido entre diálogos.
             if (targetGain < gain) {
-                gain += (targetGain - gain) * gainDown;
+                gain += (targetGain - gain) * down;
             } else if (!silent) {
-                gain += (targetGain - gain) * gainUp;
+                gain += (targetGain - gain) * up;
             }
         }
         return gain;
@@ -165,6 +195,7 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         levelSquared = 0f;
         shortSquared = 0f;
         gain = 1f;
+        acquireRemaining = acquireFrames;
         for (KWeighting filter : weighting) filter.reset();
     }
 

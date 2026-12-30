@@ -60,6 +60,22 @@ public final class VolumeNormalizationAudioProcessorTest {
         assertTrue("rms " + rms, rms < VolumeNormalizationAudioProcessor.TARGET_RMS * 1.3);
     }
 
+    /** 2026-12-30: la adquisición rápida deja un canal bajo en nivel en menos de un segundo. */
+    @Test
+    public void quietChannelSettlesWithinOneSecond() throws Exception {
+        float[] out = process(floatProcessor(), sine(0.018f, 1));
+        double settled = rms(out, out.length - 4_800, out.length);
+        assertTrue("rms " + settled, settled > VolumeNormalizationAudioProcessor.TARGET_RMS * 0.8);
+    }
+
+    /** 2026-12-30: un canal fuerte baja a nivel antes de 0,5 s, sin esperar el segundo completo. */
+    @Test
+    public void loudChannelSettlesWithinHalfASecond() throws Exception {
+        float[] out = process(floatProcessor(), sine(0.5f, 1));
+        double early = rms(out, 19_200, 24_000);
+        assertTrue("rms " + early, early < VolumeNormalizationAudioProcessor.TARGET_RMS * 1.3);
+    }
+
     /** Ponderación K: a igual nivel eléctrico, graves (60 Hz) cuentan menos que agudos (3 kHz). */
     @Test
     public void bassHeavyChannelIsNotTreatedAsLouder() throws Exception {
