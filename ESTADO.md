@@ -4,13 +4,10 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.19** (337): logos por volumen visible (Guía 1.000 dp² / OSD 2.250 dp²), CHV horizontal solo en la Guía y segundas filas completas en ESPN 8/Premium y HBO: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.19
+- **0.7.20** (338): nivelación de audio más rápida al abrir o cambiar de canal: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.20
+- **0.7.19** (337): logos por volumen visible (Guía 1.000 dp² / OSD 2.250 dp²), CHV horizontal solo en la Guía y segundas filas completas en ESPN 8/Premium y HBO.
 - **0.7.18** (336): Highfly lee el host HLS de su JSON de streams; Meganoticias con token nuevo; el OSD no reanima al cambiar de canal.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
-
-## Sin publicar
-
-- Nivelación de audio más rápida: adquisición en 0,8 s al cambiar de canal y seguimiento más ágil; probada en VibeTV.
 
 ## Novedades de la 0.7.12
 
