@@ -137,9 +137,11 @@ public final class EpgParser {
         private long stopMillis;
         private String title;
         private String description;
+        private List<String> categories;
         private StringBuilder text;
         private boolean readingTitle;
         private boolean readingDescription;
+        private boolean readingCategory;
 
         @Override
         public void startElement(String uri, String localName, String qName, Attributes attributes) {
@@ -155,12 +157,22 @@ public final class EpgParser {
                 stopMillis = parseXmlTvTime(attributes.getValue("stop"));
                 title = null;
                 description = null;
+                categories = null;
+                readingTitle = false;
+                readingDescription = false;
+                readingCategory = false;
+                text = null;
             } else if (channelId != null && "title".equalsIgnoreCase(qName) && title == null) {
                 readingTitle = true;
                 text = new StringBuilder();
             } else if (channelId != null && "desc".equalsIgnoreCase(qName)
                     && description == null && !readingTitle) {
                 readingDescription = true;
+                text = new StringBuilder();
+            } else if (channelId != null && "category".equalsIgnoreCase(qName)
+                    && !readingTitle && !readingDescription) {
+                // Varias <category> por programa; el tope y los duplicados se limpian al guardar.
+                readingCategory = true;
                 text = new StringBuilder();
             }
         }
@@ -171,6 +183,9 @@ public final class EpgParser {
                 text.append(chars, start, length);
             } else if (readingDescription
                     && text.length() <= EpgProgramme.MAX_DESCRIPTION_CHARS * 2) {
+                text.append(chars, start, length);
+            } else if (readingCategory
+                    && text.length() <= EpgCategories.MAX_CATEGORY_CHARS * 8) {
                 text.append(chars, start, length);
             }
         }
@@ -187,6 +202,16 @@ public final class EpgParser {
                 if (!candidate.isEmpty()) description = candidate;
                 readingDescription = false;
                 text = null;
+            } else if ("category".equalsIgnoreCase(qName) && readingCategory) {
+                if (categories == null) categories = new ArrayList<>(2);
+                if (categories.size() < EpgCategories.MAX_CATEGORIES_PER_PROGRAMME * 2) {
+                    String candidate = EpgCategories.normalizeLabel(text.toString());
+                    if (!candidate.isEmpty()) {
+                        categories.add(EpgSnapshotCache.pooled(pool, candidate));
+                    }
+                }
+                readingCategory = false;
+                text = null;
             } else if ("programme".equalsIgnoreCase(qName)) {
                 if (channelId != null && !AppStrings.isBlank(channelId) && title != null
                         && startMillis >= 0 && stopMillis > startMillis) {
@@ -195,13 +220,16 @@ public final class EpgParser {
                             EpgSnapshotCache.pooled(pool, title),
                             startMillis,
                             stopMillis,
-                            EpgSnapshotCache.pooled(pool, description)));
+                            EpgSnapshotCache.pooled(pool, description),
+                            categories));
                 }
                 channelId = null;
                 title = null;
                 description = null;
+                categories = null;
                 readingTitle = false;
                 readingDescription = false;
+                readingCategory = false;
                 text = null;
             }
         }

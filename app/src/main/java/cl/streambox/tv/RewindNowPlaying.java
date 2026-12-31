@@ -520,6 +520,43 @@ final class RewindNowPlaying {
         return null;
     }
 
+    /** Título del único bloque de continuidad que publica la EPG de RWND. */
+    static final String LIVE_TITLE = "Live";
+
+    /** Bloque de continuidad de la EPG ({@code Live}), no un tema observado en la playlist. */
+    static boolean isLiveBlock(EpgProgramme programme) {
+        if (programme == null) return false;
+        String title = programme.getTitle();
+        return title != null && LIVE_TITLE.equalsIgnoreCase(title.trim());
+    }
+
+    /** Tema observado vigente en {@code nowMillis}, o null si ahora manda el {@code Live} de la EPG. */
+    static EpgProgramme findCurrentTheme(List<EpgProgramme> programmes, long nowMillis) {
+        EpgProgramme current = findCurrent(programmes, nowMillis);
+        return current != null && !isLiveBlock(current) ? current : null;
+    }
+
+    /**
+     * Bloques que la fila de RWND muestra en la Guía: si hay un tema observado vigente, la tira
+     * empieza en ese tema (se descartan el {@code Live} y los temas anteriores) y conserva los
+     * temas observados posteriores y el {@code Live} residual, con sus horas reales. El {@code Live}
+     * previo ya pasó y no aporta a la fila; sin tema vigente se devuelve la lista intacta.
+     */
+    static List<EpgProgramme> guideRow(List<EpgProgramme> programmes, long nowMillis) {
+        if (programmes == null || programmes.isEmpty()) return Collections.emptyList();
+        int start = -1;
+        for (int index = 0; index < programmes.size(); index++) {
+            EpgProgramme programme = programmes.get(index);
+            if (isLiveBlock(programme)) continue;
+            if (programme.getStartMillis() <= nowMillis && nowMillis < programme.getStopMillis()) {
+                start = index;
+                break;
+            }
+        }
+        if (start <= 0) return programmes;
+        return Collections.unmodifiableList(new ArrayList<>(programmes.subList(start, programmes.size())));
+    }
+
     /** Vigente y siguientes con {@code stop > nowMillis}, en orden, hasta {@code limit}. */
     static List<EpgProgramme> upcoming(List<EpgProgramme> programmes, long nowMillis, int limit) {
         if (programmes == null || limit <= 0) return Collections.emptyList();

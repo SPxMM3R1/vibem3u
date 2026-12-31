@@ -41,14 +41,26 @@ final class SceneDialog {
                             setWindow24Button(oldFocus, false);
                             setWindow24Button(newFocus, true);
                         } else {
-                            setBold(oldFocus, false);
-                            setBold(newFocus, true);
+                            if (!(oldFocus instanceof android.widget.CompoundButton)) {
+                                setBold(oldFocus, false);
+                            }
+                            if (!(newFocus instanceof android.widget.CompoundButton)) {
+                                setBold(newFocus, true);
+                            }
                         }
                         // Animaciones B (2026-11-14): la acción marcada crece con resorte.
                         // En las ventanas chicas el foco es solo color y peso, como el mockup.
                         if (window24) return;
-                        if (oldFocus instanceof android.widget.Button) Motion.focusScale(oldFocus, false, Motion.FOCUS_SCALE);
-                        if (newFocus instanceof android.widget.Button) Motion.focusScale(newFocus, true, Motion.FOCUS_SCALE);
+                        // Los Switch de las escenas (Labs › Funciones de voz) ya marcan su título
+                        // con el selector de color: no se ponen en negrita ni escalan la fila.
+                        if (oldFocus instanceof android.widget.Button
+                                && !(oldFocus instanceof android.widget.CompoundButton)) {
+                            Motion.focusScale(oldFocus, false, Motion.FOCUS_SCALE);
+                        }
+                        if (newFocus instanceof android.widget.Button
+                                && !(newFocus instanceof android.widget.CompoundButton)) {
+                            Motion.focusScale(newFocus, true, Motion.FOCUS_SCALE);
+                        }
                     });
             View decor = window.getDecorView();
             decor.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {

@@ -1,12 +1,18 @@
 package cl.streambox.tv;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.Test;
 
@@ -66,5 +72,160 @@ public final class EpgDataTest {
         String firstSignature = EpgData.mergeSignature(byUrl);
         byUrl.put("https://guide.example/a.xml", original);
         assertEquals(firstSignature, EpgData.mergeSignature(byUrl));
+    }
+
+    @Test
+    public void mergeUnionsCategoriesOfIdenticalProgrammes() {
+        EpgProgramme first = new EpgProgramme(
+                "a", "Acción total", 1_000L, 2_000L, "",
+                Arrays.asList("Acción", "Drama")
+        );
+        EpgProgramme second = new EpgProgramme(
+                "a", "Acción total", 1_000L, 2_000L, "Sinopsis de la otra fuente",
+                Arrays.asList("Drama", "Action", "Película")
+        );
+        EpgProgramme other = new EpgProgramme(
+                "a", "Otro programa", 1_000L, 2_000L, "",
+                Collections.singletonList("Comedia")
+        );
+        EpgData one = new EpgData(Arrays.asList(first, other));
+        EpgData two = new EpgData(Collections.singletonList(second));
+
+        EpgData merged = EpgData.merge(Arrays.asList(one, two));
+
+        assertEquals(2, merged.getProgrammeCount());
+        EpgProgramme movie = find(merged, "Acción total");
+        assertNotNull(movie);
+        assertEquals(
+                Arrays.asList("Acción", "Drama", "Action", "Película"),
+                movie.getCategories()
+        );
+        assertEquals("Sinopsis de la otra fuente", movie.getDescription());
+        EpgProgramme otherProgramme = find(merged, "Otro programa");
+        assertNotNull(otherProgramme);
+        assertEquals(Collections.singletonList("Comedia"), otherProgramme.getCategories());
+    }
+
+    @Test
+    public void programmeMergeKeepsFirstMetadataAndFillsMissingSynopsis() {
+        EpgProgramme first = new EpgProgramme(
+                "c", "Título", 1_000L, 2_000L, "",
+                Arrays.asList("Acción", "Drama")
+        );
+        EpgProgramme second = new EpgProgramme(
+                "otro", "Otro título", 9_000L, 9_500L, "Sinopsis de respaldo",
+                Arrays.asList("Drama", "Action", "Película")
+        );
+
+        EpgProgramme merged = EpgProgramme.merge(first, second);
+
+        assertEquals("c", merged.getChannelId());
+        assertEquals("Título", merged.getTitle());
+        assertEquals(1_000L, merged.getStartMillis());
+        assertEquals(2_000L, merged.getStopMillis());
+        assertEquals("Sinopsis de respaldo", merged.getDescription());
+        assertEquals(
+                Arrays.asList("Acción", "Drama", "Action", "Película"),
+                merged.getCategories()
+        );
+        assertThrows(UnsupportedOperationException.class,
+                () -> merged.getCategories().add("Comedia"));
+    }
+
+    @Test
+    public void snapshotSignatureNoticesCategoryChanges() {
+        EpgData plain = new EpgData(List.of(
+                new EpgProgramme("a", "Mismo", 1_000L, 2_000L)
+        ));
+        EpgData withAction = new EpgData(List.of(
+                new EpgProgramme("a", "Mismo", 1_000L, 2_000L, "", List.of("Acción"))
+        ));
+        Map<String, EpgData> byUrl = new LinkedHashMap<>();
+        byUrl.put("https://guide.example/a.xml", plain);
+        String plainSignature = EpgData.mergeSignature(byUrl);
+        byUrl.put("https://guide.example/a.xml", withAction);
+
+        assertNotEquals(plainSignature, EpgData.mergeSignature(byUrl));
+    }
+
+    @Test
+    public void findProgrammesFiltersByGenreTypeAndTimeWindow() {
+        long now = 10_000L;
+        long hour = 3_600_000L;
+        EpgData data = new EpgData(Arrays.asList(
+                new EpgProgramme("a", "Película de acción", now - 1_000L, now + hour, "acción",
+                        Arrays.asList("Acción", "Película")),
+                new EpgProgramme("b", "Partido", now, now + hour,
+                        "Una película de acción con mucho deporte.",
+                        Arrays.asList("Deporte", "Fútbol")),
+                new EpgProgramme("c", "Serie de acción", now + 10_000L, now + hour, "",
+                        Arrays.asList("Series", "Action")),
+                new EpgProgramme("d", "Deporte extremo", now + 20_000L, now + hour, "",
+                        Collections.singletonList("Action sports")),
+                new EpgProgramme("e", "Cine de acción", now + 30_000L, now + hour, "",
+                        Collections.singletonList("Cine de acción")),
+                new EpgProgramme("f", "Sin categorías", now + 40_000L, now + hour,
+                        "Película de acción", Collections.emptyList()),
+                new EpgProgramme("g", "Futura", now + 8 * hour, now + 9 * hour, "",
+                        Arrays.asList("Movie", "Action")),
+                new EpgProgramme("h", "Pasada", now - 3 * hour, now - 2 * hour, "",
+                        Arrays.asList("Movie", "Action")),
+                new EpgProgramme("i", "Acción sin tipo", now + 50_000L, now + hour, "",
+                        Collections.singletonList("Acción")),
+                new EpgProgramme("j", "Otra película", now + 60_000L, now + hour, "",
+                        Collections.singletonList("Película"))
+        ));
+        EpgCategories.Query movieAction = EpgCategories.Query.parse(
+                "¿Qué películas de acción hay?");
+
+        List<EpgProgramme> matches = data.findProgrammes(movieAction, now, now + 2 * hour);
+
+        assertEquals(List.of("Película de acción", "Cine de acción"), titles(matches));
+        assertEquals("a", matches.get(0).getChannelId());
+        assertEquals("e", matches.get(1).getChannelId());
+
+        List<EpgProgramme> extended = data.findProgrammes(movieAction, now, now + 10 * hour);
+        assertEquals(List.of("Película de acción", "Cine de acción", "Futura"), titles(extended));
+
+        List<EpgProgramme> limited = data.findProgrammes(movieAction, now, now + 2 * hour, 1);
+        assertEquals(1, limited.size());
+        assertEquals("Película de acción", limited.get(0).getTitle());
+        assertTrue(data.findProgrammes(movieAction, now, now + 2 * hour, 0).isEmpty());
+        assertTrue(data.findProgrammes(movieAction, now, now).isEmpty());
+        assertTrue(data.findProgrammes(null, now, now + hour).isEmpty());
+        assertTrue(data.findProgrammes(EpgCategories.Query.parse("XYZ"), now, now + hour).isEmpty());
+
+        List<EpgProgramme> sports = data.findProgrammes(
+                EpgCategories.Query.parse("deportes"), now, now + 2 * hour);
+        assertEquals(List.of("Partido", "Deporte extremo"), titles(sports));
+
+        List<EpgProgramme> action = data.findProgrammes(
+                EpgCategories.Query.parse("acción"), now, now + 2 * hour);
+        assertEquals(
+                List.of("Película de acción", "Serie de acción", "Cine de acción",
+                        "Acción sin tipo"),
+                titles(action)
+        );
+
+        List<EpgProgramme> series = data.findProgrammes(
+                EpgCategories.Query.parse("series de acción"), now, now + 2 * hour);
+        assertEquals(List.of("Serie de acción"), titles(series));
+
+        assertEquals(10, data.getProgrammes().size());
+        assertThrows(UnsupportedOperationException.class,
+                () -> data.getProgrammes().add(new EpgProgramme("z", "Z", 0L, 1L)));
+    }
+
+    private static EpgProgramme find(EpgData data, String title) {
+        for (EpgProgramme programme : data.getProgrammes()) {
+            if (title.equals(programme.getTitle())) return programme;
+        }
+        return null;
+    }
+
+    private static List<String> titles(List<EpgProgramme> programmes) {
+        List<String> result = new ArrayList<>();
+        for (EpgProgramme programme : programmes) result.add(programme.getTitle());
+        return result;
     }
 }

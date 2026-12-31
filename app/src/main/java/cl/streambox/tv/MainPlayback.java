@@ -2846,6 +2846,24 @@ abstract class MainPlayback extends MainState {
                 .build());
     }
 
+    /**
+     * Subtítulos por voz: enciende o apaga la pista de texto del canal actual y lo recuerda para
+     * ese canal. No inventa subtítulos si el stream no trae una pista de texto compatible.
+     */
+    boolean applySubtitlesFromVoice(boolean enabled) {
+        if (player == null || channels.isEmpty() || channelIndex < 0
+                || channelIndex >= channels.size()) return false;
+        Channel channel = channels.get(channelIndex);
+        if (enabled && !hasSupportedTextTrack(player.getCurrentTracks())) return false;
+        playbackPreferences.rememberSubtitles(channel, enabled);
+        subtitlePreferenceAppliedFor = PlaybackPreferences.channelIdentity(channel);
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters()
+                .buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
+                .build());
+        return true;
+    }
+
     void handleSubtitleCues(CueGroup cueGroup) {
         if (!hasNonBlankTextCue(cueGroup)
                 || player == null

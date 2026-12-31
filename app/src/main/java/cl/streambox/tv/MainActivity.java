@@ -3,6 +3,8 @@ package cl.streambox.tv;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Dialog;
+import android.Manifest;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.content.Intent;
@@ -83,6 +85,15 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @UnstableApi
 public final class MainActivity extends MainSelector {
+    private static final int VOICE_MIC_REQUEST = 4202;
+    /** Mantener Play/Pausa este tiempo abre la voz (push-to-talk) si la activación lo pide. */
+    private static final long VOICE_PLAY_PAUSE_HOLD_MS = 400L;
+    private VoicePlaybackSession voiceSession;
+    private Runnable voicePlayPauseHold;
+    private boolean voicePlayPauseFired;
+    private boolean pendingVoiceTestOpen;
+    private int voiceTestOpenAttempts;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -1134,6 +1145,7 @@ public final class MainActivity extends MainSelector {
         int keyCode = event.getKeyCode();
         boolean okKey = keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                 || keyCode == KeyEvent.KEYCODE_ENTER;
+        if (handleVoiceKeyEvent(event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && !okKey) {
             rapidOkSequence.reset();
         }
@@ -1345,6 +1357,202 @@ public final class MainActivity extends MainSelector {
             default:
                 break;
         }
+    }
+
+    // ---- Voz en reproducción (Labs) ------------------------------------------------------
+
+    private static boolean isVoiceKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_VOICE_ASSIST
+                || keyCode == KeyEvent.KEYCODE_ASSIST
+                || keyCode == KeyEvent.KEYCODE_SEARCH;
+    }
+
+    /**
+     * Labs › voz solo abre el panel si la sesión de Labs está desbloqueada, la voz está
+     * encendida y no hay otra capa modal encima del video. Nunca abre el micrófono por sí solo.
+     */
+    private boolean canOpenVoice() {
+        if (settingsOpen || exiting || voiceSession != null) return false;
+        if (isGuideVisible() || isSourceSelectorVisible() || isPlaybackErrorVisible()
+                || isQualityUpgradeVisible() || logoSizeAdjusting || audioSyncAdjusting) {
+            return false;
+        }
+        SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE);
+        return LabsAccess.isUnlocked(this) && LabsSettings.voiceEnabled(prefs);
+    }
+
+    private boolean handleVoiceKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (voiceSession != null) {
+            if (event.getAction() == KeyEvent.ACTION_UP
+                    && voiceSession.isRecordingHardwareKey(key)) {
+                voiceSession.finishHardwareTalk();
+                return true;
+            }
+            // Con el panel de voz abierto, Play/Pausa tampoco cambia la reproducción de atrás.
+            if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return true;
+            return isVoiceKey(key);
+        }
+        if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+            if (!playPauseVoiceArmed()) return false;
+            return handlePlayPauseVoiceKey(event);
+        }
+        if (!isVoiceKey(key) || !canOpenVoice()) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() != 0) return true;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                pendingVoiceTestOpen = false;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
+                        VOICE_MIC_REQUEST);
+                Toast.makeText(this, R.string.voice_mic_permission, Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS,
+                    MODE_PRIVATE);
+            boolean hardware = LabsSettings.activation(prefs)
+                    == LabsSettings.ACTIVATION_VOICE_BUTTON;
+            openVoiceSession(hardware, key);
+            return true;
+        }
+        return true;
+    }
+
+    /** «Mantén Play/Pausa» está elegido y ahora se puede abrir la voz. */
+    private boolean playPauseVoiceArmed() {
+        if (!canOpenVoice()) return false;
+        SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE);
+        return LabsSettings.activation(prefs) == LabsSettings.ACTIVATION_PLAY_PAUSE;
+    }
+
+    /**
+     * Mantener Play/Pausa (~400 ms) con Labs desbloqueado y la voz encendida abre el panel y
+     * empieza a escuchar (push-to-talk); al soltar, el panel termina y reconoce. Un toque corto
+     * conserva exactamente el camino de siempre: el atajo asignado o reanudar la reproducción.
+     */
+    private boolean handlePlayPauseVoiceKey(KeyEvent event) {
+        int action = event.getAction();
+        if (action == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() != 0) return true;
+            cancelVoicePlayPauseHold();
+            voicePlayPauseFired = false;
+            Runnable hold = () -> {
+                voicePlayPauseHold = null;
+                if (isFinishing() || isDestroyed() || voicePlayPauseFired) return;
+                voicePlayPauseFired = true;
+                if (!canOpenVoice()) return;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    pendingVoiceTestOpen = false;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
+                            VOICE_MIC_REQUEST);
+                    Toast.makeText(this, R.string.voice_mic_permission,
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Log.i("VibeM3U-Voice", "Play/Pausa mantenido: abriendo la voz");
+                openVoiceSession(true, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+            };
+            voicePlayPauseHold = hold;
+            mainHandler.postDelayed(hold, VOICE_PLAY_PAUSE_HOLD_MS);
+            return true;
+        }
+        if (action == KeyEvent.ACTION_UP) {
+            boolean fired = voicePlayPauseFired;
+            boolean armed = voicePlayPauseHold != null || fired;
+            voicePlayPauseFired = false;
+            cancelVoicePlayPauseHold();
+            if (fired) {
+                if (voiceSession != null) voiceSession.finishHardwareTalk();
+                return true;
+            }
+            if (!armed) return false;
+            performPlayPauseShortcut();
+            return true;
+        }
+        return true;
+    }
+
+    private void cancelVoicePlayPauseHold() {
+        if (voicePlayPauseHold == null) return;
+        mainHandler.removeCallbacks(voicePlayPauseHold);
+        voicePlayPauseHold = null;
+    }
+
+    /** El toque corto de Play/Pausa: misma acción que el bloque de siempre del dispatch. */
+    private void performPlayPauseShortcut() {
+        RemoteShortcuts.Action action = remoteShortcuts.actionFor(
+                RemoteShortcuts.Button.PLAY_PAUSE);
+        if (action == RemoteShortcuts.Action.NONE) {
+            startPlaybackFromInput();
+        } else {
+            performRemoteShortcut(action);
+        }
+    }
+
+    private void openVoiceSession(boolean hardware, int keyCode) {
+        if (voiceSession != null) return;
+        cancelVoicePlayPauseHold();
+        VoicePlaybackSession session = new VoicePlaybackSession(this);
+        voiceSession = session;
+        try {
+            session.open(hardware, keyCode);
+        } catch (RuntimeException error) {
+            Log.e("VibeM3U-Voice", "No se pudo abrir el panel de voz", error);
+            session.close();
+            voiceSession = null;
+            Toast.makeText(this, R.string.labs_voice_state_error, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Llega desde Labs › Probar búsqueda de voz al volver de Opciones. */
+    private void openVoiceForTest() {
+        if (voiceSession != null || !canOpenVoice()) return;
+        // Si Opciones cambió el reproductor, los canales se recargan enseguida: esperar un poco.
+        if (channels.isEmpty() && voiceTestOpenAttempts++ < 8) {
+            mainHandler.postDelayed(this::openVoiceForTest, 500L);
+            return;
+        }
+        voiceTestOpenAttempts = 0;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceTestOpen = true;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
+                    VOICE_MIC_REQUEST);
+            return;
+        }
+        openVoiceSession(false, 0);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != VOICE_MIC_REQUEST) return;
+        boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (granted) {
+            if (pendingVoiceTestOpen) {
+                pendingVoiceTestOpen = false;
+                mainHandler.postDelayed(this::openVoiceForTest, 200L);
+            }
+        } else {
+            pendingVoiceTestOpen = false;
+            Toast.makeText(this, R.string.voice_mic_permission, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    void onVoiceSessionClosed(VoicePlaybackSession session) {
+        if (voiceSession == session) voiceSession = null;
+    }
+
+    private void closeVoiceSession() {
+        cancelVoicePlayPauseHold();
+        voicePlayPauseFired = false;
+        pendingVoiceTestOpen = false;
+        VoicePlaybackSession session = voiceSession;
+        if (session != null) session.close();
+        voiceSession = null;
     }
 
 
@@ -1801,6 +2009,8 @@ public final class MainActivity extends MainSelector {
         super.onActivityResult(requestCode, resultCode, data);
         if (appUpdater != null && appUpdater.onActivityResult(requestCode)) return;
         if (requestCode == SETTINGS_REQUEST) {
+            boolean voiceTestRequested = resultCode == RESULT_OK && data != null
+                    && data.getBooleanExtra(SettingsActivity.EXTRA_OPEN_VOICE_TEST, false);
             settingsOpen = false;
             // Los atajos pudieron cambiar en Opciones › Interfaz: se leen de nuevo.
             reloadRemoteShortcuts();
@@ -1883,6 +2093,10 @@ public final class MainActivity extends MainSelector {
                 }
             } else if (sources.isEmpty() && !hasPublishedProviderChannels()) {
                 openSettings();
+            }
+            if (voiceTestRequested) {
+                voiceTestOpenAttempts = 0;
+                mainHandler.postDelayed(this::openVoiceForTest, 700L);
             }
         }
     }
@@ -2145,6 +2359,7 @@ public final class MainActivity extends MainSelector {
 
     @Override
     protected void onPause() {
+        closeVoiceSession();
         if (appUpdater != null) appUpdater.onHostPause();
         if (playbackBitrateMeter != null) playbackBitrateMeter.setNotificationsEnabled(false);
         closePlaybackSourceSelector();
@@ -2160,6 +2375,7 @@ public final class MainActivity extends MainSelector {
 
     @Override
     protected void onStop() {
+        closeVoiceSession();
         backgroundSinceElapsedRealtime = SystemClock.elapsedRealtime();
         if (!settingsOpen && !isFinishing() && !resourcesReleased) {
             stopPlaybackForFocusLoss();
@@ -2169,6 +2385,7 @@ public final class MainActivity extends MainSelector {
 
     @Override
     protected void onDestroy() {
+        closeVoiceSession();
         releaseAppResources();
         super.onDestroy();
     }
