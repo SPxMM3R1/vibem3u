@@ -265,6 +265,7 @@ public final class SettingsActivity extends Activity {
         bindSystemLinks();
         bindSoftwareMp2();
         bindVideoTunneling();
+        bindImageQuality();
         enterImmersiveMode();
 
         settingsRoot = findViewById(R.id.settings_root);
@@ -1099,6 +1100,83 @@ public final class SettingsActivity extends Activity {
             status.setText(hasTunneledAvcDecoder()
                     ? R.string.video_tunneling_device_has
                     : R.string.video_tunneling_device_lacks);
+        }
+    }
+
+    /** Video y audio › Calidad de imagen experimental (SDR; el normalizador no se toca). */
+    private void bindImageQuality() {
+        Switch master = findViewById(R.id.image_quality_enabled);
+        TextView status = findViewById(R.id.image_quality_status);
+        View options = findViewById(R.id.image_quality_options);
+        if (master == null || options == null) return;
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        Button[] scale = {
+                findViewById(R.id.image_scale_normal),
+                findViewById(R.id.image_scale_fsr)
+        };
+        Button[] detail = {
+                findViewById(R.id.image_detail_off),
+                findViewById(R.id.image_detail_soft),
+                findViewById(R.id.image_detail_normal),
+                findViewById(R.id.image_detail_strong)
+        };
+        Button[] light = {
+                findViewById(R.id.image_light_off),
+                findViewById(R.id.image_light_soft),
+                findViewById(R.id.image_light_night)
+        };
+        Button[] deband = {
+                findViewById(R.id.image_deband_off),
+                findViewById(R.id.image_deband_auto),
+                findViewById(R.id.image_deband_strong)
+        };
+        ArrayList<Button> all = new ArrayList<>();
+        for (Button[] group : new Button[][]{scale, detail, light, deband}) {
+            for (Button button : group) {
+                if (button == null) return;
+                fixOptionWidth(button, 15f);
+                all.add(button);
+            }
+        }
+        Runnable render = () -> {
+            boolean enabled = prefs.getBoolean(ImageQuality.KEY_ENABLED, false);
+            if (master.isChecked() != enabled) master.setChecked(enabled);
+            if (status != null) {
+                status.setText(enabled ? R.string.image_quality_on : R.string.image_quality_off);
+            }
+            options.setAlpha(enabled ? 1f : 0.5f);
+            for (Button button : all) button.setEnabled(enabled);
+            selectOption(scale, prefs.getInt(ImageQuality.KEY_SCALE, ImageQuality.SCALE_NORMAL));
+            selectOption(detail, prefs.getInt(ImageQuality.KEY_DETAIL, ImageQuality.DETAIL_OFF));
+            selectOption(light, prefs.getInt(ImageQuality.KEY_LIGHT, ImageQuality.LIGHT_OFF));
+            selectOption(deband, prefs.getInt(ImageQuality.KEY_DEBAND, ImageQuality.DEBAND_OFF));
+        };
+        master.setOnCheckedChangeListener((button, checked) -> {
+            if (prefs.getBoolean(ImageQuality.KEY_ENABLED, false) == checked) return;
+            prefs.edit().putBoolean(ImageQuality.KEY_ENABLED, checked).apply();
+            render.run();
+        });
+        bindImageOption(scale, ImageQuality.KEY_SCALE, render);
+        bindImageOption(detail, ImageQuality.KEY_DETAIL, render);
+        bindImageOption(light, ImageQuality.KEY_LIGHT, render);
+        bindImageOption(deband, ImageQuality.KEY_DEBAND, render);
+        render.run();
+    }
+
+    private void bindImageOption(Button[] buttons, String key, Runnable render) {
+        for (int index = 0; index < buttons.length; index++) {
+            final int value = index;
+            buttons[index].setOnClickListener(view -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                        .putInt(key, value).apply();
+                render.run();
+            });
+        }
+    }
+
+    private static void selectOption(Button[] buttons, int selected) {
+        for (int index = 0; index < buttons.length; index++) {
+            buttons[index].setSelected(index == selected);
         }
     }
 

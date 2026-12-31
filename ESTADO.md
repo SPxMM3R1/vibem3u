@@ -9,21 +9,14 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - **0.7.18** (336): Highfly lee el host HLS de su JSON de streams; Meganoticias con token nuevo; el OSD no reanima al cambiar de canal.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
-## Novedades de la 0.7.12
+## Calidad de imagen experimental (sin publicar)
 
-- Velo del OSD como el de la 0.7.08, menos alto.
-- Clima: cinco ciudades fijas (`WeatherCity.PRESETS`) en Opciones › Interfaz, más Automática u otra escrita. OK abre el teclado (también en Lista 1 y 2); probar en la Hisense.
-
-## Novedades de la 0.7.09
-
-- Datos técnicos: una línea en OSD y selector (bitrate de audio, 5.1/7.1); «Cambio automático» en Video y audio
-- Atajos del control editables en Opciones › Interfaz; por defecto, igual que hoy.
-- Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
-- Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
-- Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
-- Rediseño aprobado: completo (OSD, detalle, Guía, selector, ventanas, error, avisos,
-  «Conectando» y Opciones). Canales se guarda al encender o apagar, sin «Guardar».
-  Letras con su ancho real y sin kerning si llevan interletrado (`AppFonts.exact`).
+- Opciones › Video y audio: interruptor propio, apagado por defecto. Detalle CAS (3 niveles),
+  Luz (2), Deband (2) y FSR 1.0 (hasta 1080p, solo SDR y solo al ampliar). No toca la nivelación
+  de volumen. El túnel de video se desactiva mientras haya efectos activos.
+- Probado en emulador: 720p→1080p con FSR activo; 1080p y TVN 1080i con FSR inactivo. Falta la
+  Hisense (fluidez, entrelazados y HDR). El desentrelazado sigue dependiendo del decodificador al
+  quitar el túnel.
 
 ## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
 
