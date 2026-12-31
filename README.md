@@ -100,6 +100,24 @@ principal, el valor mostrado es el total del segmento; la app no lo presenta com
 video o audio por separado. Un `TRACK_TYPE_DEFAULT` aislado no se considera
 suficiente para activar ese modo.
 
+## Calidad de imagen experimental
+
+En **Opciones › Video y audio** hay un interruptor «Calidad de imagen (experimental)», apagado por
+defecto. Solo trabaja en canales SDR y con salida máxima de 1080p:
+
+- **Escalado:** FSR 1.0 (EASU + RCAS), solo cuando el video es más chico que la salida. En 1080p
+  nativo o 1080i no se aplica; en 720p, 576i o 480i sí.
+- **Detalle:** CAS en tres niveles; **Luz:** curvas suave y noche; **Deband:** aproximación propia
+  en GPU (auto y fuerte; no es el deband de mpv).
+- Mientras haya efectos activos, el modo túnel de video se desactiva. Los canales HDR pasan sin
+  procesamiento de imagen.
+
+El desentrelazado de los canales 1080i sigue dependiendo del decodificador del equipo al no usar
+el túnel. La validación de fluidez y entrelazados en la Hisense queda pendiente.
+
+FSR 1.0 y CAS derivan de AMD FidelityFX (MIT), adaptados desde VibePlayer; la licencia está en
+los comentarios de cada shader.
+
 ## Compilación automática
 
 GitHub Actions realiza toda la compilación:

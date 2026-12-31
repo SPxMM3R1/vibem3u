@@ -1840,11 +1840,14 @@ public final class MainActivity extends MainSelector {
                 if (resolverConfigurationChanged || playlistConfigurationChanged) {
                     resolverCoordinator.clear();
                 }
-                boolean normalizationChanged =
+                ImageQuality.Config imageConfig = ImageQuality.Config.from(this);
+                boolean playerSettingsChanged =
                         playerUsesVolumeNormalization != isVolumeNormalizationEnabled()
                                 || playerUsesSoftwareMp2 != isSoftwareMp2Enabled()
-                                || playerUsesTunneling != isVideoTunnelingEnabled();
-                if (normalizationChanged) {
+                                || playerUsesTunneling
+                                        != (isVideoTunnelingEnabled() && !imageConfig.hasEffects())
+                                || !playerImageSignature.equals(imageConfig.signature());
+                if (playerSettingsChanged) {
                     if (playbackBitrateMeter != null) {
                         playbackBitrateMeter.close();
                         playbackBitrateMeter = null;
@@ -1865,7 +1868,7 @@ public final class MainActivity extends MainSelector {
                 }
                 // Salir de Opciones sin cambiar listas ni proveedores no recarga nada.
                 refreshAfterSettings = resolverConfigurationChanged || playlistConfigurationChanged
-                        || normalizationChanged || channels.isEmpty();
+                        || playerSettingsChanged || channels.isEmpty();
                 openSourceSelectorAfterSettings = data != null && data.getBooleanExtra(
                         SettingsActivity.EXTRA_OPEN_SOURCE_SELECTOR, false);
                 adjustLogoSizeAfterSettings = data != null && data.getBooleanExtra(
@@ -1876,7 +1879,7 @@ public final class MainActivity extends MainSelector {
                         SettingsActivity.EXTRA_RESET_SOURCE_CHOICES, false);
                 if (sourceChoicesReset) {
                     resolverCoordinator.clear();
-                    if (!normalizationChanged) reopenCurrentChannelOnPrincipal();
+                    if (!playerSettingsChanged) reopenCurrentChannelOnPrincipal();
                 }
             } else if (sources.isEmpty() && !hasPublishedProviderChannels()) {
                 openSettings();
