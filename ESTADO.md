@@ -4,33 +4,19 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
+- **0.7.21** (339): normalizador con ganancia fija por canal: mide 0,8 s de audio audible y no
+  la mueve más hasta cambiar de canal (sin bombeo). Incluye el modo experimental de imagen SDR.
 - **0.7.20** (338): nivelación de audio más rápida al abrir o cambiar de canal: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.20
 - **0.7.19** (337): logos por volumen visible (Guía 1.000 dp² / OSD 2.250 dp²), CHV horizontal solo en la Guía y segundas filas completas en ESPN 8/Premium y HBO.
 - **0.7.18** (336): Highfly lee el host HLS de su JSON de streams; Meganoticias con token nuevo; el OSD no reanima al cambiar de canal.
 - Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
 
-## Novedades de la 0.7.12
+## Base de trabajo de Labs
 
-- Velo del OSD como el de la 0.7.08, menos alto.
-- Clima: cinco ciudades fijas (`WeatherCity.PRESETS`) en Opciones › Interfaz, más Automática u otra escrita. OK abre el teclado (también en Lista 1 y 2); probar en la Hisense.
-
-## Novedades de la 0.7.09
-
-- Datos técnicos: una línea en OSD y selector (bitrate de audio, 5.1/7.1); «Cambio automático» en Video y audio
-- Atajos del control editables en Opciones › Interfaz; por defecto, igual que hoy.
-- Zapeo rápido: la primera vista previa corta el canal anterior (negro, sin audio); verificar.
-- Tope de 90 s por apertura sin primer cuadro (con respaldos y reintentos), luego pantalla de error (#170).
-- Errores de reproducción en español, nunca el texto de Media3 («Source error») (#169).
-- Rediseño aprobado: completo (OSD, detalle, Guía, selector, ventanas, error, avisos,
-  «Conectando» y Opciones). Canales se guarda al encender o apagar, sin «Guardar».
-  Letras con su ancho real y sin kerning si llevan interletrado (`AppFonts.exact`).
-
-## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
-
-- «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando
-  1920×1080; cuello: GPU. Guía casi en tiempo (GPU p50 ~5 ms; tirones al rehacer la escena al
-  bajar); zapeo con cuadros tarde al abrir canal (p90 48 ms; logos nuevos y GPU ~10 ms); OSD
-  quieto no dibuja (0 cuadros).
+- Parte de 0.7.20 y conserva solo el arreglo de audio de 0.7.21. La imagen experimental sale
+  de la base estable y se incorpora como módulo dentro de Labs. La rama `main` y la publicación
+  0.7.21 no se tocan.
+- Objetivo: si Labs se retira, la app queda como 0.7.20 más la ganancia fija del normalizador.
 
 ## Pendiente de verificar en la TV (Hisense)
 

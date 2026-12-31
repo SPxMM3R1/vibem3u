@@ -9,7 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Applies automatic gain control to decoded PCM while keeping a conservative peak limit.
+ * Aplica una ganancia fija por canal a PCM decodificado, con un limitador suave de picos.
  *
  * <p>0.6.38: también sube los canales bajos (Alcatel ~−25 LUFS, Studio Universal ~−31 LUFS),
  * con un limitador suave en lugar de recortar (sin distorsión rasposa) y sin subir la ganancia
@@ -22,10 +22,11 @@ import java.nio.ByteOrder;
  * ~0,2 s y sube en ~1 s (antes 1,8 s). Todos los canales de un cuadro llevan la misma
  * ganancia (no se mueve la imagen estéreo).
  *
- * <p>2026-12-30 (pedido del usuario «¿puedes hacer que la normalización de audio sea más
- * rápida?»): al abrir o cambiar de canal, tras un flush, la adquisición usa constantes más
- * rápidas durante 0,8 s de audio audible; después pasa a un seguimiento estable también más
- * ágil que antes. El objetivo de sonoridad, el limitador y la compuerta de silencio no cambian.
+ * <p>2026-12-31 (hotfix: «el volumen va cambiando constantemente»): la adquisición usa
+ * constantes rápidas durante 0,8 s de audio audible y, al terminar, la ganancia queda fija
+ * mientras se ve el canal. Ya no persigue el nivel del programa (eso causaba el bombeo).
+ * Solo se reinicia con un flush, al abrir o cambiar de canal. El objetivo de sonoridad, el
+ * limitador y la compuerta de silencio no cambian.
  */
 @UnstableApi
 final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
@@ -59,11 +60,6 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
     /** Nivel de los últimos ~50 ms sin ponderar: decide si es silencio. */
     private float shortSquared;
     private float gain = 1f;
-    private float levelAttack;
-    private float levelRelease;
-    private float shortStep;
-    private float gainDown;
-    private float gainUp;
     private float acquireLevelAttack;
     private float acquireLevelRelease;
     private float acquireShortStep;
@@ -85,11 +81,6 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         int sampleRate = Math.max(1, inputAudioFormat.sampleRate);
         channelCount = Math.max(1, inputAudioFormat.channelCount);
         acquireFrames = Math.max(1, (int) Math.ceil(sampleRate * ACQUIRE_SECONDS));
-        levelAttack = step(sampleRate, 0.06d);
-        levelRelease = step(sampleRate, 0.25d);
-        shortStep = step(sampleRate, 0.03d);
-        gainDown = step(sampleRate, 0.1d);
-        gainUp = step(sampleRate, 0.5d);
         acquireLevelAttack = step(sampleRate, 0.04d);
         acquireLevelRelease = step(sampleRate, 0.15d);
         acquireShortStep = step(sampleRate, 0.025d);
@@ -143,13 +134,21 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         channelCount = 0;
     }
 
-    /** Mide el cuadro en {@link #frame} y devuelve la ganancia que le corresponde. */
+    /**
+     * Mide el cuadro en {@link #frame} y devuelve la ganancia. Solo se mueve durante la
+     * ventana de adquisición; después devuelve siempre la misma ganancia hasta el próximo
+     * flush.
+     */
     private float updateGain() {
+        for (int channel = 0; channel < channelCount; channel++) {
+            frame[channel] = clamp(frame[channel], -1f, 1f);
+        }
+        if (acquireRemaining <= 0) return gain;
+
         float weightedSquared = 0f;
         float plainSquared = 0f;
         for (int channel = 0; channel < channelCount; channel++) {
-            float sample = clamp(frame[channel], -1f, 1f);
-            frame[channel] = sample;
+            float sample = frame[channel];
             float weighted = weighting[channel].process(sample);
             weightedSquared += weighted * weighted;
             plainSquared += sample * sample;
@@ -157,26 +156,20 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         weightedSquared /= channelCount;
         plainSquared /= channelCount;
 
-        boolean acquiring = acquireRemaining > 0;
-        float attack = acquiring ? acquireLevelAttack : levelAttack;
-        float release = acquiring ? acquireLevelRelease : levelRelease;
-        float gateStep = acquiring ? acquireShortStep : shortStep;
-        float down = acquiring ? acquireGainDown : gainDown;
-        float up = acquiring ? acquireGainUp : gainUp;
         levelSquared += (weightedSquared - levelSquared)
-                * (weightedSquared > levelSquared ? attack : release);
-        shortSquared += (plainSquared - shortSquared) * gateStep;
+                * (weightedSquared > levelSquared ? acquireLevelAttack : acquireLevelRelease);
+        shortSquared += (plainSquared - shortSquared) * acquireShortStep;
         boolean silent = shortSquared < GATE_RMS * GATE_RMS;
         float rms = (float) Math.sqrt(levelSquared);
 
         if (rms >= MIN_MEASURABLE_RMS) {
-            if (acquiring) acquireRemaining--;
+            acquireRemaining--;
             float targetGain = clamp(TARGET_RMS / rms, MIN_GAIN, MAX_GAIN);
             // En silencio solo puede bajar: así no se amplifica el ruido entre diálogos.
             if (targetGain < gain) {
-                gain += (targetGain - gain) * down;
+                gain += (targetGain - gain) * acquireGainDown;
             } else if (!silent) {
-                gain += (targetGain - gain) * up;
+                gain += (targetGain - gain) * acquireGainUp;
             }
         }
         return gain;
