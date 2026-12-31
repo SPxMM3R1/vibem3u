@@ -113,4 +113,5 @@
             android:textColor="#9EFFFFFF"
             android:textSize="11sp" />
     </LinearLayout>
+    <include layout="@layout/settings_page_image_quality" />
 </LinearLayout>
