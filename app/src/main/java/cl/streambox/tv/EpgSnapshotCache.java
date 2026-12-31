@@ -18,8 +18,10 @@ import java.util.Locale;
 final class EpgSnapshotCache {
     private static final int MAGIC = 0x56455047; // VEPG
     // v2 añade la sinopsis (<desc>); v3 (0.6.27) los canales que comparten guía
-    // (data-guide-of). Las versiones anteriores se descartan y se regeneran.
-    private static final int FORMAT_VERSION = 3;
+    // (data-guide-of); v4 añade las categorías (<category>) por programa. Las v3 sin
+    // categorías se siguen leyendo (quedan con la lista vacía); las anteriores se regeneran.
+    private static final int FORMAT_VERSION = 4;
+    private static final int LEGACY_FORMAT_VERSION = 3;
     private static final int MAX_SNAPSHOTS = 4;
     private static final int MAX_PROGRAMMES = 250_000;
     private static final int MAX_STRING_BYTES = 256 * 1024;
@@ -58,7 +60,12 @@ final class EpgSnapshotCache {
             // la guía guardada tardaba ~5 s de CPU en abrir en el emulador.
             java.nio.ByteBuffer input = java.nio.ByteBuffer.wrap(
                     java.nio.file.Files.readAllBytes(file.toPath()));
-            if (input.getInt() != MAGIC || input.getInt() != FORMAT_VERSION) {
+            if (input.getInt() != MAGIC) {
+                remove(file);
+                return null;
+            }
+            int version = input.getInt();
+            if (version != FORMAT_VERSION && version != LEGACY_FORMAT_VERSION) {
                 remove(file);
                 return null;
             }
@@ -90,11 +97,28 @@ final class EpgSnapshotCache {
                 long startMillis = input.getLong();
                 long stopMillis = input.getLong();
                 String description = readString(input);
+                List<String> categories = null;
+                if (version >= FORMAT_VERSION) {
+                    int categoryCount = input.getInt();
+                    if (categoryCount < 0
+                            || categoryCount > EpgCategories.MAX_CATEGORIES_PER_PROGRAMME) {
+                        throw new IOException("Categorías EPG fuera de límite.");
+                    }
+                    if (categoryCount > 0) {
+                        categories = new ArrayList<>(categoryCount);
+                        for (int categoryIndex = 0; categoryIndex < categoryCount; categoryIndex++) {
+                            categories.add(pooled(pool, readString(input)));
+                        }
+                    }
+                }
                 if (AppStrings.isBlank(channelId) || AppStrings.isBlank(title) || stopMillis <= startMillis) {
                     throw new IOException("La instantánea EPG no es válida.");
                 }
-                programmes.add(EpgProgramme.fromSnapshot(
-                        channelId, title, startMillis, stopMillis, description));
+                programmes.add(version >= FORMAT_VERSION
+                        ? EpgProgramme.fromSnapshot(
+                                channelId, title, startMillis, stopMillis, description, categories)
+                        : EpgProgramme.fromSnapshot(
+                                channelId, title, startMillis, stopMillis, description));
             }
             int aliasCount = input.getInt();
             if (aliasCount < 0 || aliasCount > MAX_PROGRAMMES) {
@@ -138,6 +162,11 @@ final class EpgSnapshotCache {
                 output.writeLong(programme.getStartMillis());
                 output.writeLong(programme.getStopMillis());
                 writeString(output, programme.getDescription());
+                List<String> categories = programme.getCategories();
+                output.writeInt(categories.size());
+                for (String category : categories) {
+                    writeString(output, category);
+                }
             }
             java.util.Map<String, String> aliases = data.getGuideAliases();
             output.writeInt(aliases.size());

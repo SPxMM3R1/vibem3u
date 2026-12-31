@@ -82,6 +82,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Guía de programación.
@@ -89,8 +90,31 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 @UnstableApi
 abstract class MainGuide extends MainOverlays {
+    /** Antigüedad máxima de la EPG en memoria antes de revalidarla al abrir la Guía. */
+    static final long GUIDE_EPG_MAX_AGE_MS = 5L * 60L * 1000L;
+    /** Mínimo entre intentos de revalidar la EPG desde la Guía (no repite en bucle si falla). */
+    static final long GUIDE_EPG_RETRY_MS = 5L * 60L * 1000L;
+    /** Último chequeo correcto de la EPG desde la Guía (aunque el archivo no cambiara). */
+    long guideEpgCheckedAtMillis;
+    /** Último intento de revalidar la EPG desde la Guía. */
+    long guideEpgAttemptAtMillis;
+    /** Hay una revalidación de EPG lanzada desde la Guía en curso. */
+    boolean guideEpgRefreshRunning;
+
     boolean isGuideVisible() {
         return guideView != null && guideView.getVisibility() == View.VISIBLE;
+    }
+
+    /**
+     * ¿Toca revalidar la EPG al abrir la Guía? Solo si pasó {@link #GUIDE_EPG_MAX_AGE_MS} desde
+     * que se aplicó o se comprobó, y no se intentó hace menos de {@link #GUIDE_EPG_RETRY_MS}.
+     * La decisión es pura para poder probarla sin Android.
+     */
+    static boolean shouldRefreshGuideEpg(long nowMillis, long epgUpdatedAtMillis,
+            long checkedAtMillis, long attemptAtMillis) {
+        long freshAt = Math.max(epgUpdatedAtMillis, checkedAtMillis);
+        if (nowMillis - freshAt < GUIDE_EPG_MAX_AGE_MS) return false;
+        return attemptAtMillis <= 0L || nowMillis - attemptAtMillis >= GUIDE_EPG_RETRY_MS;
     }
 
     /** Guía completa: filas de canales y bloques de programas; OK abre el canal enfocado. */
@@ -337,6 +361,10 @@ abstract class MainGuide extends MainOverlays {
         }
         showGuideWeather(now);
         requestGuideWeather(now);
+        // Una TV encendida todo el día conservaba la EPG de la mañana: al abrir la Guía (y cada
+        // minuto mientras sigue abierta) se revalida solo la guía si está vieja. No toca listas ni
+        // reproducción; si falla o no cambia, espera GUIDE_EPG_RETRY_MS antes de reintentar.
+        refreshGuideEpgIfStale();
         guideSurface.refresh(now);
         mainHandler.postDelayed(guideClockTicker, 60_000L - now % 60_000L + 50L);
     }
@@ -427,6 +455,111 @@ abstract class MainGuide extends MainOverlays {
         if (playbackErrorDeferred) mainHandler.post(showDeferredPlaybackError);
     }
 
+    /**
+     * Revalida solo la EPG en memoria cuando la Guía se abre con datos viejos: mismo flujo de
+     * caché/ETag que la carga normal ({@code epgRepository}), sin recargar las M3U ni tocar la
+     * reproducción. Si no cambió o falla, la Guía sigue con lo que había y no se reintenta hasta
+     * {@link #GUIDE_EPG_RETRY_MS}. Al llegar datos nuevos se rehace la vista de la Guía abierta.
+     */
+    void refreshGuideEpgIfStale() {
+        long now = System.currentTimeMillis();
+        if (exiting || resourcesReleased || isFinishing()) return;
+        if (epgDataByUrl.isEmpty() || activeEpgUrls.isEmpty()) return;
+        if (!shouldRefreshGuideEpg(now, epgUpdatedAtMillis, guideEpgCheckedAtMillis,
+                guideEpgAttemptAtMillis)) return;
+        if (guideEpgRefreshRunning || listOneEpgInFlight > 0 || !deferredEpgUris.isEmpty()) return;
+        guideEpgAttemptAtMillis = now;
+        guideEpgRefreshRunning = true;
+        final int generation = playlistGeneration;
+        final List<String> urls = new ArrayList<>(activeEpgUrls);
+        final AtomicInteger pending = new AtomicInteger(urls.size());
+        final AtomicBoolean failed = new AtomicBoolean(false);
+        Log.i("VibeM3U-Guide", "EPG de la Guía: revalidando " + urls.size() + " guía(s)");
+        for (String url : urls) {
+            boolean hadData = epgDataByUrl.containsKey(url);
+            try {
+                epgExecutor.submit(() -> refreshGuideEpgOne(url, hadData, generation, pending, failed));
+            } catch (java.util.concurrent.RejectedExecutionException closed) {
+                failed.set(true);
+                if (pending.decrementAndGet() == 0) finishGuideEpgRefresh(true);
+            }
+        }
+    }
+
+    private void refreshGuideEpgOne(String url, boolean hadData, int generation,
+            AtomicInteger pending, AtomicBoolean failed) {
+        try {
+            URI uri = URI.create(url);
+            EpgData local = null;
+            try {
+                local = epgRepository.loadCached(uri);
+            } catch (Exception ignored) {
+                // Sin caché legible se intenta la descarga igual.
+            }
+            EpgRepository.LoadResult result = epgRepository.downloadIfChanged(uri, local == null);
+            EpgData data = result.getData();
+            if (data == null && !hadData) data = local;
+            if (data != null && (result.isChanged() || !hadData)) {
+                EpgData fresh = data;
+                mainHandler.post(() -> applyGuideEpgData(url, fresh, generation));
+            }
+        } catch (Exception error) {
+            failed.set(true);
+            Log.i("VibeM3U-Guide", "EPG no se pudo revalidar: " + error.getClass().getSimpleName());
+        } finally {
+            if (pending.decrementAndGet() == 0) {
+                boolean anyFailed = failed.get();
+                mainHandler.post(() -> finishGuideEpgRefresh(anyFailed));
+            }
+        }
+    }
+
+    private void finishGuideEpgRefresh(boolean failed) {
+        guideEpgRefreshRunning = false;
+        if (!failed) {
+            guideEpgCheckedAtMillis = System.currentTimeMillis();
+            Log.i("VibeM3U-Guide", "EPG de la Guía: revalidada");
+        } else {
+            Log.i("VibeM3U-Guide", "EPG de la Guía: falló la revalidación");
+        }
+    }
+
+    /** Aplica la EPG revalidada desde la Guía sin reconstruir listas ni tocar la reproducción. */
+    private void applyGuideEpgData(String url, EpgData data, int generation) {
+        if (generation != playlistGeneration || isFinishing()) return;
+        if (!activeEpgUrls.contains(url)) return;
+        epgDataByUrl.put(url, data == null ? EpgData.empty() : data);
+        scheduleGuideEpgMerge(generation);
+    }
+
+    /** El mismo índice que arma MainActivity: EpgData.merge en segundo plano y aviso a la vista. */
+    private void scheduleGuideEpgMerge(int generation) {
+        String inputSignature = EpgData.mergeSignature(epgDataByUrl);
+        if (inputSignature.equals(epgMergeInputSignature)) return;
+        epgMergeInputSignature = inputSignature;
+        final long mergeGeneration = ++epgMergeGeneration;
+        final List<EpgData> snapshot = Collections.unmodifiableList(
+                new ArrayList<>(epgDataByUrl.values()));
+        epgMergeExecutor.submit(() -> {
+            EpgData merged = EpgData.merge(snapshot);
+            mainHandler.post(() -> {
+                if (generation != playlistGeneration || mergeGeneration != epgMergeGeneration
+                        || isFinishing()) return;
+                epgData = merged;
+                epgUpdatedAtMillis = System.currentTimeMillis();
+                guideEpgCheckedAtMillis = epgUpdatedAtMillis;
+                Log.i("VibeM3U-Guide", "EPG de la Guía actualizada: "
+                        + merged.getProgrammeCount() + " programas");
+                mainHandler.removeCallbacks(updateProgramme);
+                updateProgramme.run();
+                if (isGuideVisible() && guideView instanceof EpgGuideView) {
+                    ((EpgGuideView) guideView).invalidateProgrammes();
+                }
+                if (guideSurface != null) guideSurface.refresh(System.currentTimeMillis());
+            });
+        });
+    }
+
     final Runnable showDeferredPlaybackError = () -> {
         if (!playbackErrorDeferred || isGuideVisible() || settingsOpen || exiting) return;
         mainHandler.removeCallbacks(hideOverlay);
@@ -484,6 +617,10 @@ abstract class MainGuide extends MainOverlays {
         @Override public int selectedFilter() { return guideFilterIndex; }
 
         @Override public boolean filtersFocused() { return guideFiltersFocused; }
+
+        @Override public boolean liveNowStrip(int row) {
+            return RewindNowPlaying.isRewind(guideChannel(row));
+        }
     };
 
     /**

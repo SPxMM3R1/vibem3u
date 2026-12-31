@@ -4,54 +4,28 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.21** (339): normalizador con ganancia fija por canal: mide 0,8 s de audio audible y no
-  la mueve más hasta cambiar de canal (sin bombeo). Incluye el modo experimental de imagen SDR.
-- **0.7.20** (338): nivelación de audio más rápida al abrir o cambiar de canal: https://github.com/SPxMM3R1/vibem3u/releases/tag/v0.7.20
-- **0.7.19** (337): logos por volumen visible (Guía 1.000 dp² / OSD 2.250 dp²), CHV horizontal solo en la Guía y segundas filas completas en ESPN 8/Premium y HBO.
-- **0.7.18** (336): Highfly lee el host HLS de su JSON de streams; Meganoticias con token nuevo; el OSD no reanima al cambiar de canal.
-- Reciente: arranque con `baseline-prof.txt` y `RecentPlaylists`, logos listos, Guía `RenderNode` por fila, Vavoo frío rápido, HBO a proporción oficial, Roboto 3 (`AppFonts`) y cierres (#110).
+- **0.7.22** (340): Labs con voz local (TinyASR, activación y funciones apagables), imagen experimental SDR en Labs (Escalado Apagado|FSR), guía TVN3/RWND con refresco de EPG y temas reales, categorías EPG. Base: 0.7.21.
+- **0.7.21** (339): normalizador con ganancia fija por canal, con el modo experimental de imagen SDR.
+- Anteriores: 0.7.20 (nivelación más rápida), 0.7.19 (logos por volumen, CHV en la Guía), 0.7.18 (Highfly, Meganoticias, OSD).
 
-## Calidad de imagen experimental (0.7.21)
+## Labs y guía (0.7.22)
 
-- Opciones › Video y audio: interruptor propio, apagado por defecto. Detalle CAS (3 niveles),
-  Luz (2), Deband (2) y FSR 1.0 (hasta 1080p, solo SDR y solo al ampliar). No toca la nivelación
-  de volumen. El túnel de video se desactiva mientras haya efectos activos.
-- Probado en emulador: 720p→1080p con FSR activo; 1080p y TVN 1080i con FSR inactivo. Falta la
-  Hisense (fluidez, entrelazados y HDR). El desentrelazado sigue dependiendo del decodificador al
-  quitar el túnel.
-
-## Fluidez medida en la Hisense (2026-11-28, ADB autorizado)
-
-- «SmartTV 4K FFM», Android 12, MediaTek mt5896 (4 núcleos, 2,4 GB), 4K a 60 Hz dibujando
-  1920×1080; cuello: GPU. Guía casi en tiempo (GPU p50 ~5 ms; tirones al rehacer la escena al
-  bajar); zapeo con cuadros tarde al abrir canal (p90 48 ms; logos nuevos y GPU ~10 ms); OSD
-  quieto no dibuja (0 cuadros).
+- Base de rollback: rama `backup/base-0.7.20-audio-fijo` (`ba56ca5`: 0.7.20 + ganancia fija del normalizador, sin imagen). Si Labs se retira, se vuelve ahí.
+- **Labs**: 8.ª pestaña de Opciones, dos columnas, todo apagado por defecto y con la misma clave, intentos y bloqueo que adultos (entrar no desbloquea adultos; estado solo en memoria; «Bloquear Labs»). Voz e imagen tienen maestro e interruptores por separado: voz con «Responder en voz» y tres familias (Canales y zapeo; Reproducción y Guía; Consultas de la guía), imagen con Escalado Apagado|FSR, Detalle, Luz y Deband. «Restablecer Labs» borra solo `labs_*` e `image_quality_*`.
+- **Voz**: panel push-to-talk sobre el video; activación En pantalla (Probar búsqueda), Botón de voz o Mantén Play/Pausa (~0,4 s; el toque corto conserva el atajo). TinyASR local (Apache-2.0), modelo español incluido y TTS offline opcional. Comandos: pon/canal siguiente/anterior y filtros; volumen, Guía, subtítulos, fuentes y Opciones; consultas de EPG por canal, ahora y género (ventana de 6 h en preguntas abiertas). Verificado en emulador: hold Play/Pausa abre el panel; «¿Qué películas de acción hay?» lista 5 programas de 3 canales; «¿Qué dan en TVN?» da «Ahora TVN · ¡Ahora Caigo!»; una familia apagada responde «Esa función está apagada en Labs.». Límite conocido: «Pon TVN» puede oírse «Ponte VN»; `transcribeWithContext` no se usa porque el sesgo empeora otras frases.
+- **Guía**: la EPG se revalida al abrir la Guía y cada 5 min mientras está abierta (solo EPG, sin recargar listas ni tocar la reproducción). RWND muestra en la fila de la Guía los temas reales más el `Live` residual. Categorías `<category>` en la EPG (caché v4) para consultas por género.
+- **Imagen**: el modo experimental SDR salió de «Video y audio» y vive en Labs con sus preferencias; solo SDR y salida ≤1080p. B2.2 (desentrelazado GL) queda pendiente.
+- **Golden Edge** (Lista M3U): la guía pasa a mi.tv `cl/golden-edge` con título original de películas y respaldo Claro Colombia 1068913; se retiran UY1 y las fuentes atrasadas ~1 h (publicado en Lista M3U).
+- Verificación local: suites debug y experimental en verde, lint y builds OK (una corrida conjunta marcó un test de tiempos de Vavoo; pasó aislado). Pendiente: prueba en la Hisense (voz, hold Play/Pausa, TTS audible, micrófono del control); la guía con TVN3/RWND se verificó en emulador.
 
 ## Pendiente de verificar en la TV (Hisense)
 
-- Chromecast 4K: entrelazados (HBO 2 a ~40 de 60); rehecho en 0.7.16, falta verlo.
-- Informe de la TV: `visto` (#217), cortes/hora en Lista M3U.
-- Opciones sin cortes de texto (puntos 1 a 5) y título del OSD a 740 dp.
-- Roboto 3 igual que en mockups (0.7.4).
-- Nitidez de logos con el achicado en CPU (0.6.95).
-- Highfly (Sky/Tennis/Premier/TNT) con el addon nuevo.
-- Código Highfly gratuito cambiado (el anterior quedó bloqueado).
-- Logos (volumen, CHV, ESPN/Premium/HBO): vistos en emulador; falta la Hisense.
-- Roberto (#107/#109): resolución 25 s y arranque sin cuadro 30 s; `playbackExecutor` 2→6 + 4
-  de respaldo (buscar «resolución colgada», «arranque sin imagen» y «hilos de reproducción
-  saturados» en `VibeM3U-Playback`); HTTP por OkHttp con `callTimeout` (caché 60/20/180 s;
-  actualizador 20 s, APK 10 min, #112).
-- Que 028 y 029 no se dupliquen (no reproducido en emulador).
-- Segmentos TS cortados en la TV («segmento TS incompleto aceptado» en `VibeM3U-Playback`); en
-  emulador pasa siempre: pedir mirarlo.
-- Aviso de mejor calidad: busca el respaldo TvVoo con principal Highfly/directa; al aceptar cambia y si falla en 20 s vuelve. Falta verlo en Hisense (`VibeM3U-Quality`).
-- Que un ANR/cierre nativo se envíe como issue en el siguiente arranque con la TV vinculada
-  (#110).
-- RWND en vivo (#86, 0.7.01): tema real desde el slug en OSD y fila de la Guía mientras
-  suena o está abierta, reemplazando el `Live` solo en la app; si la consulta falla o vence,
-  vuelve el `Live`. Verificar en TV/emulador.
-- Vuelta de otra app (#137) y catálogo ETag (#139), 0.7.02.
-- Una lista publicada vacía (solo `#EXTM3U`) vacía la caché; la TV deja de mostrar la Lista 2 vieja.
+- Labs/voz: hold Play/Pausa y botón de voz; TTS audible; micrófono del control; nombres de canales (TVN/ESPN).
+- Entrelazados (Chromecast 4K: HBO 2 a ~40 de 60; rehecho en 0.7.16), desentrelazado B2.2 e imagen experimental; fluidez y nitidez de logos.
+- Informe de la TV (#217), Opciones sin cortes, título del OSD a 740 dp, Roboto 3 como en los mockups.
+- Highfly (Sky/Tennis/Premier/TNT), código gratuito, logos, cortes y segmentos TS incompletos; arranque/resolución lenta.
+- Aviso de mejor calidad, informe de cierre/ANR, vuelta de otra app y catálogo ETag; lista vacía que deje la Lista 2 vieja.
+- La Guía con TVN3/RWND se verificó en emulador; falta verla en la Hisense.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
@@ -60,13 +34,10 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Entorno
 
-- Windows; repos en `D:\Users\SP4MM3R\Documents\Proyectos IA\`; `gh` autenticado. Disco D con poco
-  espacio: si un commit falla por espacio, avisar; no borrar nada del usuario.
-- Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`. APK release local: `assembleRelease` y firmar
-  con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
-- Mockups: imagen con la Roboto del emulador; nunca Segoe UI.
-- Setup de entorno (ambos repos) y glosario de la operación: `Lista M3U/docs/entorno.md` y
-  `Lista M3U/docs/glosario.md`.
+- Windows; repos en `D:\Users\SP4MM3R\Documents\Proyectos IA\`; `gh` autenticado. Disco D con poco espacio: si un commit falla por espacio, avisar; no borrar nada del usuario.
+- Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`; AVD VibeTV. APK release local: `assembleRelease` y firmar con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
+- Mockups: Roboto del emulador; nunca Segoe UI. Labs y voz en `design/labs-20261231/` y `design/voice-20261231/`.
+- Setup de ambos repos y glosario: `Lista M3U/docs/entorno.md` y `docs/glosario.md`.
 
 ## Automatización
 

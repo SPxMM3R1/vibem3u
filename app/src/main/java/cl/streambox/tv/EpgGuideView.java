@@ -54,6 +54,12 @@ public final class EpgGuideView extends View implements GuideSurface {
         int selectedFilter();
         /** True mientras el foco está en la fila de filtros. */
         boolean filtersFocused();
+        /**
+         * True si la fila es RWND en vivo: sus temas observados duran minutos y en la escala de
+         * 3,5 h no caben, así que se dibuja una tira compacta (tema vigente/observado + Live
+         * residual) con las horas reales de cada bloque. El detalle sigue igual.
+         */
+        default boolean liveNowStrip(int row) { return false; }
     }
 
     private static final int CYAN = 0xFF00B8D9;
@@ -789,6 +795,8 @@ public final class EpgGuideView extends View implements GuideSurface {
                               float gridLeft, float gridWidth, long windowStart) {
         liftedProgramme = null;
         if (source.filtersFocused() || focusedRow < 0 || focusedRow >= source.rowCount()) return;
+        // La tira compacta de RWND dibuja su propio foco en la fila; no se superpone el texto real.
+        if (source.liveNowStrip(focusedRow)) return;
         int index = focusedRow - firstVisibleRow;
         if (index < 0) return;
         float rowTop = rowsTop + index * rowPitch + rowOffset(index);
@@ -1131,6 +1139,12 @@ public final class EpgGuideView extends View implements GuideSurface {
         EpgProgramme focusedProgramme = selected
                 ? EpgGuideNavigator.programmeAt(programmes, navigator.getFocusMillis())
                 : null;
+        if (source.liveNowStrip(row)
+                && RewindNowPlaying.findCurrentTheme(programmes, nowMillis) != null) {
+            drawLiveNowStrip(canvas, row, programmes, focusedProgramme, rowTop, rowHeight,
+                    gridLeft, gridWidth, windowStart, windowEnd);
+            return;
+        }
         if (programmes.isEmpty()) {
             textPaint.setTextSize(sp(10));
             textPaint.setColor(TEXT_PAST);
@@ -1163,6 +1177,67 @@ public final class EpgGuideView extends View implements GuideSurface {
             drawTile(canvas, row, programme, tileLeft, tileRight, rowTop, rowHeight, false,
                     windowStart, gridLeft, gridWidth);
         }
+    }
+
+    /**
+     * Fila de RWND con un tema observado vigente. Los temas observados (el vigente y los que
+     * empiezan después) y el {@code Live} residual se dibujan como tira compacta: cada tema
+     * recibe un ancho mínimo legible y el Live se reparte lo que sobra; las horas de la segunda
+     * línea son siempre las reales de cada bloque. El {@code Live} anterior al tema vigente ya
+     * pasó y no se dibuja. El detalle (hero) sigue leyendo los bloques reales sin tocar.
+     */
+    private void drawLiveNowStrip(Canvas canvas, int row, List<EpgProgramme> programmes,
+                                  EpgProgramme focusedProgramme, float rowTop, float rowHeight,
+                                  float gridLeft, float gridWidth, long windowStart,
+                                  long windowEnd) {
+        EpgProgramme current = RewindNowPlaying.findCurrentTheme(programmes, nowMillis);
+        if (current == null) return;
+        List<EpgProgramme> blocks = RewindNowPlaying.guideRow(programmes, nowMillis);
+        if (blocks.isEmpty()) return;
+        // La tira arranca en la hora real del tema vigente (la línea de «ahora» cae dentro de
+        // él); lo anterior queda vacío en vez de mostrar un Live pasado que ya no aporta.
+        float startX = Math.max(gridLeft, Math.min(gridLeft + gridWidth,
+                xFor(current.getStartMillis(), gridLeft, gridWidth, windowStart)));
+        float available = Math.max(0f, gridLeft + gridWidth - startX);
+        if (available < dp(4)) return;
+        int observed = 0;
+        for (EpgProgramme block : blocks) {
+            if (!RewindNowPlaying.isLiveBlock(block)) observed++;
+        }
+        if (observed == 0) return;
+        float minimum = dp(110);
+        float limit = available * 0.72f;
+        if (observed * minimum > limit) minimum = Math.max(dp(54), limit / observed);
+        float observedWidth = 0f;
+        float liveSpan = 0f;
+        for (EpgProgramme block : blocks) {
+            float span = blockWidth(block, windowStart, windowEnd, gridWidth);
+            if (RewindNowPlaying.isLiveBlock(block)) liveSpan += span;
+            else observedWidth += Math.max(span, minimum);
+        }
+        if (observedWidth > available) observedWidth = available;
+        float liveWidth = Math.max(0f, available - observedWidth);
+        float cursor = startX;
+        for (EpgProgramme block : blocks) {
+            boolean live = RewindNowPlaying.isLiveBlock(block);
+            float span = blockWidth(block, windowStart, windowEnd, gridWidth);
+            float width = live
+                    ? (liveSpan > 0f ? liveWidth * (span / liveSpan) : 0f)
+                    : Math.max(span, minimum);
+            if (width < dp(2)) continue;
+            drawTile(canvas, row, block, cursor + dp(1), cursor + width - dp(1), rowTop,
+                    rowHeight, block == focusedProgramme, windowStart, gridLeft, gridWidth);
+            cursor += width;
+        }
+    }
+
+    /** Ancho de un bloque en la escala de la ventana, recortado a {@code [windowStart, windowEnd]}. */
+    private static float blockWidth(EpgProgramme block, long windowStart, long windowEnd,
+                                    float gridWidth) {
+        long start = Math.max(block.getStartMillis(), windowStart);
+        long stop = Math.min(block.getStopMillis(), windowEnd);
+        if (stop <= start || windowEnd <= windowStart) return 0f;
+        return gridWidth * (stop - start) / (float) (windowEnd - windowStart);
     }
 
     /** Un programa de la grilla: título y segunda línea sobre el fondo, sin bloque. */

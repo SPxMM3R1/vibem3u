@@ -11,6 +11,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -38,6 +39,13 @@ final class AdultChannels {
     private static final String KEY_UNLOCKED = "unlocked";
     private static final String KEY_FAILURES = "failures";
     private static final String KEY_LOCKED_UNTIL = "locked_until";
+
+    /**
+     * Avisos de cambios de la sesión (desbloqueo o bloqueo de adultos) para que Labs pueda
+     * seguir el estado sin que la base estable dependa del módulo experimental. No se persiste:
+     * al reiniciar el proceso Labs vuelve a pedir la clave.
+     */
+    private static final AtomicLong SESSION_EVENTS = new AtomicLong();
 
     private static volatile Set<String> published = Collections.emptySet();
     /** Bloqueados en la lista aplicada: los números de después se corren (sin huecos). */
@@ -109,6 +117,12 @@ final class AdultChannels {
 
     static void lock(Context context) {
         prefs(context).edit().putBoolean(KEY_UNLOCKED, false).apply();
+        SESSION_EVENTS.incrementAndGet();
+    }
+
+    /** Cambia con cada desbloqueo o bloqueo de adultos hecho en este proceso. */
+    static long sessionEvents() {
+        return SESSION_EVENTS.get();
     }
 
     /** Milisegundos que faltan para poder volver a intentar; 0 si ya se puede. */
@@ -121,10 +135,30 @@ final class AdultChannels {
      * del hilo principal. Tras {@link #MAX_FAILURES} fallos seguidos, espera {@link #LOCKOUT_MS}.
      */
     static boolean tryUnlock(Context context, String pin, long nowMillis) {
+        synchronized (AdultChannels.class) {
+            if (!verifyPinLocked(context, pin, nowMillis)) return false;
+            prefs(context).edit().putBoolean(KEY_UNLOCKED, true).apply();
+            SESSION_EVENTS.incrementAndGet();
+            return true;
+        }
+    }
+
+    /**
+     * Verifica la clave y actualiza intentos, bloqueo temporal y contadores, pero no cambia
+     * {@code unlocked}. La usan los canales de adultos (vía {@link #tryUnlock}) y Labs, que
+     * comparte la misma clave sin abrir contenido adicional.
+     */
+    static boolean verifyPin(Context context, String pin, long nowMillis) {
+        synchronized (AdultChannels.class) {
+            return verifyPinLocked(context, pin, nowMillis);
+        }
+    }
+
+    private static boolean verifyPinLocked(Context context, String pin, long nowMillis) {
         if (waitMillis(context, nowMillis) > 0) return false;
         SharedPreferences preferences = prefs(context);
         if (matches(pin, SALT_HEX, HASH_HEX, ITERATIONS)) {
-            preferences.edit().putBoolean(KEY_UNLOCKED, true).putInt(KEY_FAILURES, 0)
+            preferences.edit().putInt(KEY_FAILURES, 0)
                     .putLong(KEY_LOCKED_UNTIL, 0L).apply();
             return true;
         }
