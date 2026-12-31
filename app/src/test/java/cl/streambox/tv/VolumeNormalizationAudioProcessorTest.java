@@ -76,6 +76,21 @@ public final class VolumeNormalizationAudioProcessorTest {
         assertTrue("rms " + early, early < VolumeNormalizationAudioProcessor.TARGET_RMS * 1.3);
     }
 
+    /**
+     * 2026-12-31: después de la adquisición la ganancia no cambia más. Un canal que baja de
+     * nivel debe conservar exactamente la misma ganancia; antes el AGC lo volvía a subir y se
+     * escuchaba el bombeo.
+     */
+    @Test
+    public void holdsGainAfterAcquisitionWhenLevelChanges() throws Exception {
+        VolumeNormalizationAudioProcessor processor = floatProcessor();
+        float[] first = process(processor, sine(0.04f, 2));
+        double firstGain = rms(first, first.length - 48_000, first.length) / 0.04d;
+        float[] second = process(processor, sine(0.01f, 2));
+        double secondGain = rms(second, second.length - 48_000, second.length) / 0.01d;
+        assertEquals(firstGain, secondGain, firstGain * 0.02d);
+    }
+
     /** Ponderación K: a igual nivel eléctrico, graves (60 Hz) cuentan menos que agudos (3 kHz). */
     @Test
     public void bassHeavyChannelIsNotTreatedAsLouder() throws Exception {
