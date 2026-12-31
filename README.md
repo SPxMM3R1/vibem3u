@@ -43,7 +43,10 @@ ya podrán anunciarse y descargarse desde la propia app.
 
 En Configuración se puede activar la normalización general de volumen. Esta opción
 procesa el audio PCM para reducir diferencias entre canales y puede desactivar el
-passthrough de audio digital mientras está activa.
+passthrough de audio digital mientras está activa. Mide el nivel de los primeros
+0,8 s de audio audible al abrir o cambiar de canal y mantiene fija esa ganancia mientras
+se ve el canal; no persigue el volumen del programa. El limitador suave sigue protegiendo
+los picos.
 
 La programación y los logos se conservan en una caché privada. Al volver a abrir
 la aplicación se reutiliza la copia disponible mientras se valida la M3U y el XML
