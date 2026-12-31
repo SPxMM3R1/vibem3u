@@ -4,7 +4,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.22** (340): Labs con voz local (TinyASR, activación y funciones apagables), imagen experimental SDR en Labs (Escalado Apagado|FSR), guía TVN3/RWND con refresco de EPG y temas reales, categorías EPG. Base: 0.7.21.
+- **0.7.22** (340): Labs con voz local (TinyASR, activación y funciones apagables), imagen experimental SDR en Labs (Escalado Apagado|FSR), guía TVN3/RWND con refresco de EPG y temas reales, categorías EPG. Base: 0.7.21. APK: 40.422.093 bytes, SHA-256 `6056306a05cdcaf8adf78024209c0ddf757546e1b2f0a40c3e5615ca35bca829`.
 - **0.7.21** (339): normalizador con ganancia fija por canal, con el modo experimental de imagen SDR.
 - Anteriores: 0.7.20 (nivelación más rápida), 0.7.19 (logos por volumen, CHV en la Guía), 0.7.18 (Highfly, Meganoticias, OSD).
 
@@ -16,7 +16,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 - **Guía**: la EPG se revalida al abrir la Guía y cada 5 min mientras está abierta (solo EPG, sin recargar listas ni tocar la reproducción). RWND muestra en la fila de la Guía los temas reales más el `Live` residual. Categorías `<category>` en la EPG (caché v4) para consultas por género.
 - **Imagen**: el modo experimental SDR salió de «Video y audio» y vive en Labs con sus preferencias; solo SDR y salida ≤1080p. B2.2 (desentrelazado GL) queda pendiente.
 - **Golden Edge** (Lista M3U): la guía pasa a mi.tv `cl/golden-edge` con título original de películas y respaldo Claro Colombia 1068913; se retiran UY1 y las fuentes atrasadas ~1 h (publicado en Lista M3U).
-- Verificación local: suites debug y experimental en verde, lint y builds OK (una corrida conjunta marcó un test de tiempos de Vavoo; pasó aislado). Pendiente: prueba en la Hisense (voz, hold Play/Pausa, TTS audible, micrófono del control); la guía con TVN3/RWND se verificó en emulador.
+- Verificación local: suites debug y experimental en verde, lint y builds OK; smoke test en VibeTV OK (canal directo, OSD, Guía, Fuentes, Opciones); una corrida conjunta marcó un test de tiempos de Vavoo que pasó aislado. Pendiente: prueba en la Hisense (voz, hold Play/Pausa, TTS audible, micrófono del control); la guía con TVN3/RWND se verificó en emulador.
 
 ## Pendiente de verificar en la TV (Hisense)
 
