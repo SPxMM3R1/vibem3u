@@ -1,6 +1,6 @@
 # Labs, voz e imagen experimental
 
-Detalle de la rama `feat/labs`. Reglas vigentes: `REGLAS.md` §9; arquitectura general: `AGENTS.md`.
+Detalle de Labs en 0.7.22. Reglas vigentes: `REGLAS.md` §9; arquitectura general: `AGENTS.md`.
 Labs es la 8.ª pestaña de Opciones y todo lo suyo está apagado por defecto; la imagen conserva
 sus claves `image_quality_*` y se movió desde «Video y audio».
 
