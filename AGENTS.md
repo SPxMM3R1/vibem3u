@@ -10,7 +10,7 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
   repo, nunca solo en el chat. Al empezar lee este archivo, `REGLAS.md` y `ESTADO.md`.
 - Con cada cambio, en el mismo commit: `ESTADO.md` (estado actual y pendientes), este archivo si
   cambió la forma de trabajar, un comando o una prueba esperada, y `REGLAS.md` si cambió una regla.
-  **Sin diario**: la historia la cuentan los commits; no se agregan fechas, mediciones ni datos de publicación que no sean una regla.
+  **Sin diario**: la historia la cuentan los commits; no se agregan fechas, mediciones ni datos de publicación que no sean regla.
   `DocsSizeTest` falla si estos archivos pasan su tope.
 - `CLAUDE.md`, `GEMINI.md` y `.github/copilot-instructions.md` solo apuntan aquí; `opencode.json`
   carga este archivo, `REGLAS.md` y `ESTADO.md`. No se agregan reglas en ellos.
@@ -109,8 +109,9 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 - Selector de respaldos: al abrir, solo lista maestra y de medios; el bitrate medido va al
   enfocar (HEAD + Range 256 KiB) y se cachea 10 min por canal + variante; un hilo cancelable.
 - Solo los vecinos directos se precalientan (`NeighborPrefetch`); no precargar video de vecinos.
-- Al perder el foco se libera el reproductor completo: todo código fuera de la reproducción
-  tolera `player == null`.
+- Foco (`AppForegroundTracker` + pantalla off/on): al perder se libera el reproductor aunque
+  Opciones esté arriba; al volver hay soft reboot interno (datos, EPG, APK y mismo canal, sin
+  `recreate()`). Todo código fuera de la reproducción tolera `player == null`.
 - Entrelazados en el Chromecast 4K: su decodificador da un cuadro por campo, con la hora adelantada
   hasta 420 ms en ciclos de 105 cuadros (la verdadera es la más baja);
   `SmoothVideoRenderer` + `FieldTimestampSmoother` las emparejan (en túnel no pasa por ahí).
@@ -137,15 +138,14 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
   El reproductor viejo se detiene al instante. Logos con `LogoFit.trimForDisplay` (sube a la GPU
   en el hilo de fondo); los ya recortados quedan en `osdReadyLogos` y `prefetchNeighborLogos`
   prepara los del anterior y el siguiente solo desde la caché local (nunca red).
-- Perfil de arranque: `baseline-prof.txt` lo instala `profileinstaller`; una librería nueva que
-  se use al abrir o zapear suma su paquete.
+- Perfil de arranque: `baseline-prof.txt` vía `profileinstaller`; librería nueva usada al abrir
+  o zapear suma su paquete.
 - Fuente: Roboto 3 incluida (`@font/roboto`, `_medium`, `_light`; en código `AppFonts`); nunca
   `sans-serif*` ni `Typeface.DEFAULT`. Se regenera con `tools/fonts/build-roboto.sh`. Un `TextView` nuevo pasa por `AppFonts.exact`.
 - Textos dentro de filas enfocables: color con estado (`ColorStateList`), no colores fijos.
 - `Motion.run` pone capa de hardware solo a vistas de hasta ¼ de la pantalla mientras animan; una
   capa casi de pantalla completa empeora la Hisense. Medir fluidez en la TV con la variante
-  experimental (paquete aparte, sin tocar la app ni los ajustes del usuario) y desinstalarla al
-  terminar; ADB a la TV solo con permiso del usuario.
+  experimental (paquete aparte) y desinstalarla al terminar; ADB a la TV solo con permiso.
 
 ## Labs y voz
 
@@ -156,28 +156,27 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
 - Voz: `VoicePlaybackSession` (push-to-talk; activación en `MainActivity`), TinyASR nativo
   (conservar `TinyAsrNative` en ProGuard; modelos `.gz` en assets). `transcribeWithContext` no se
   usa (el sesgo perjudica otras frases). Micrófono solo apretado; `VoiceTts`: sistema o respaldo
-  en línea (texto).
+  en línea (texto), con motor que se cierra al terminar; `.so` recién al abrir voz.
 - Guía: categorías `<category>` (caché v4); revalidación de solo EPG cada 5 min con la Guía
   abierta; fila RWND con temas reales + `Live` residual.
 
 ## Pruebas y publicación
 
-- Ramas: al unir un PR se borra su rama (`opencode/*` incluidas); `backup/*` se conserva; las viejas sin PR, tag `archivo/<rama>`.
+- Ramas: un PR unido borra su rama; `backup/*` se conserva; las viejas sin PR, tag `archivo/<rama>`.
 - Pruebas: `./gradlew testDebugUnitTest testExperimentalUnitTest testReleaseUnitTest lintDebug
   lintExperimental lintRelease assembleDebug assembleExperimental assembleRelease
-  :local-catalog:test :local-catalog:installDist` (lo mismo que el CI). `local-catalog` compila
+  :local-catalog:test :local-catalog:installDist`. `local-catalog` compila
   una lista explícita de clases de la app: una clase nueva que use un resolutor se agrega ahí.
   Lógica pura → JUnit en `app/src/test/java/cl/streambox/tv/`.
 - Emulador obligatorio antes de publicar: AVD `VibeTV` del SDK, siempre oculto (`emulator -avd
-  VibeTV -no-snapshot-save -no-window -no-audio -gpu host -feature -Vulkan`; sin esas banderas de
-  GPU QEMU puede caerse al abrir la app); abrir un canal con `adb shell am start -n
+  VibeTV -no-snapshot-save -no-window -no-audio -gpu host -feature -Vulkan`; si no, QEMU puede
+  caerse); abrir un canal con `adb shell am start -n
   cl.streambox.tv/.MainActivity --es cl.streambox.tv.extra.OPEN_CHANNEL_IDENTITY tvg:<id>`; logs
-  `VibeM3U-Startup`, `VibeM3U-Quality`, `VibeM3U-Playback`. Cerrarlo al terminar.
+  `VibeM3U-Startup`, `VibeM3U-Quality`, `VibeM3U-Playback`.
 - Publicar (solo si el usuario lo pide, `REGLAS.md` §7): con CI y emulador bien, se une a main el PR
   que sube `versionName` y `versionCode` (`app/build.gradle.kts`), con el commit
-  `chore(release): bump VibeM3U a X.Y.ZZ`. El workflow «Publicar APK» crea la etiqueta `vX.Y.ZZ` y el
-  release solo si no existían; no hace falta subir tags a mano. Una etiqueta subida a mano también publica.
-  Verificar con `gh release view`. Si la versión ya existe, el workflow no publica nada.
-- Checklist de la próxima release (requisitos duros vs. pendientes en la Hisense):
-  `docs/release-checklist.md`. Setup de entorno de ambos repos: `Lista M3U/docs/entorno.md`.
+  `chore(release): bump VibeM3U a X.Y.ZZ`. «Publicar APK» crea tag `vX.Y.ZZ` y release solo si no
+  existían; una etiqueta a mano también publica y se verifica con `gh release view`. Corre solo
+  `testReleaseUnitTest lintRelease assembleRelease`; CI cubre las tres variantes.
+- Checklist de release: `docs/release-checklist.md`. Setup de ambos repos: `Lista M3U/docs/entorno.md`.
 - Commits en español con prefijo: `feat(osd)`, `fix(guia)`, `perf(...)`, `docs:`.

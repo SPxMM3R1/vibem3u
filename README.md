@@ -33,6 +33,11 @@ Android no permite a una app normal completar silenciosamente el último paso. L
 versión 0.3.0 debe instalarse una vez mediante Downloader; las versiones posteriores
 ya podrán anunciarse y descargarse desde la propia app.
 
+Al volver a la app después de perder el foco (Home, otra app o pantalla apagada),
+VibeM3U hace un reinicio interno de datos y reproducción: reabre el mismo canal y
+revalida catálogo, listas, guía y actualización de APK. No hace falta cerrarla y
+volver a abrirla; si hay una versión nueva, vuelve a ofrecer el aviso de actualización.
+
 ## Controles
 
 - `↑` / `↓`: canal anterior o siguiente; el sentido puede invertirse en Configuración.
@@ -166,6 +171,8 @@ GitHub Actions realiza toda la compilación:
   un APK descargable desde la ejecución de **Android CI**.
 - Cada etiqueta con formato `vX.Y.Z` vuelve a compilar el proyecto en GitHub y
   publica el APK en **Releases**.
+- La publicación compila y verifica solo la variante release; **Android CI** mantiene
+  la cobertura completa de debug, experimental y release en cada PR y en `main`.
 - La firma se recupera desde un secreto cifrado de GitHub para que el APK pueda
   actualizar instalaciones existentes.
 

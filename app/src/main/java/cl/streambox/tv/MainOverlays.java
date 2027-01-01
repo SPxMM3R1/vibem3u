@@ -272,6 +272,9 @@ abstract class MainOverlays extends MainPlayback {
         // El índice live2 de Vavoo es estático y puede pesar varios MB; se
         // suelta en cuanto Android avisa. Se vuelve a descargar si hace falta.
         VavooSessionClient.clearMemoryCaches();
+        // Los logos decodificados pueden ocupar hasta 16 MB; se reconstruyen desde la caché
+        // de disco cuando hagan falta. No se retienen mientras la app está en segundo plano.
+        if (channelLogoCache != null) channelLogoCache.clearMemory();
         if (playbackBufferManager != null) playbackBufferManager.onMemoryPressure(level);
         if (player == null || playbackChannel == null || !playbackHasStarted
                 || settingsOpen || loadFailed || !hasWindowFocus()) return;

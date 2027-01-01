@@ -3,6 +3,7 @@ package cl.streambox.tv;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
 
 import org.junit.Test;
@@ -93,6 +94,41 @@ public class EpgParserTest {
                 programme.getCategories().size());
         assertEquals("Género 0", programme.getCategories().get(0));
         assertEquals("Género 15", programme.getCategories().get(15));
+    }
+
+    @Test
+    public void sharesIdenticalCategoryListsAndDescriptionsBetweenProgrammes() throws Exception {
+        String xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><tv>"
+                + "<programme channel=\"c\" start=\"20260719180000 -0400\" stop=\"20260719190000 -0400\">"
+                + "<title>Noticias</title><desc>  Boletín   informativo. </desc>"
+                + "<category>Noticias</category><category>Actualidad</category></programme>"
+                + "<programme channel=\"c\" start=\"20260719190000 -0400\" stop=\"20260719200000 -0400\">"
+                + "<title>Noticias 2</title><desc>Boletín informativo.</desc>"
+                + "<category>Noticias</category><category>Actualidad</category></programme>"
+                + "<programme channel=\"c\" start=\"20260719200000 -0400\" stop=\"20260719210000 -0400\">"
+                + "<title>Deportes</title><desc>Boletín informativo.</desc>"
+                + "<category>Deportes</category></programme></tv>";
+
+        EpgData data = EpgParser.parse(
+                new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        EpgProgramme first = data.findCurrent(
+                "c", EpgParser.parseXmlTvTime("20260719183000 -0400"));
+        EpgProgramme second = data.findCurrent(
+                "c", EpgParser.parseXmlTvTime("20260719193000 -0400"));
+        EpgProgramme third = data.findCurrent(
+                "c", EpgParser.parseXmlTvTime("20260719203000 -0400"));
+
+        assertNotNull(first);
+        assertNotNull(second);
+        assertNotNull(third);
+        assertEquals(Arrays.asList("Noticias", "Actualidad"), first.getCategories());
+        assertSame(first.getCategories(), second.getCategories());
+        assertEquals("Boletín informativo.", first.getDescription());
+        assertSame(first.getDescription(), second.getDescription());
+        assertSame(first.getDescription(), third.getDescription());
+        assertEquals(Arrays.asList("Deportes"), third.getCategories());
+        assertThrows(UnsupportedOperationException.class,
+                () -> first.getCategories().add("Drama"));
     }
 
     @Test

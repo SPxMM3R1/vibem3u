@@ -33,6 +33,9 @@ public final class LabsVoiceActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final VoiceRecorder recorder = new VoiceRecorder();
+    private final Object engineLock = new Object();
+    private long engineLease;
+    private boolean engineLeaseStarted;
 
     private TextView state;
     private TextView transcript;
@@ -45,7 +48,7 @@ public final class LabsVoiceActivity extends Activity {
 
     private int mode;
     private boolean recording;
-    private boolean destroyed;
+    private volatile boolean destroyed;
     private long captureStartMs;
     private float peakLevel;
 
@@ -161,8 +164,22 @@ public final class LabsVoiceActivity extends Activity {
     }
 
     private void preloadEngine() {
+        synchronized (engineLock) {
+            if (engineLeaseStarted || destroyed) return;
+            engineLeaseStarted = true;
+        }
         Thread loader = new Thread(() -> {
-            if (!destroyed) VoiceEngine.load(getApplicationContext());
+            if (destroyed) return;
+            long lease = VoiceEngine.loadLease(getApplicationContext());
+            long toRelease = 0L;
+            synchronized (engineLock) {
+                engineLease = lease;
+                if (destroyed) {
+                    toRelease = engineLease;
+                    engineLease = 0L;
+                }
+            }
+            if (toRelease != 0L) VoiceEngine.releaseLease(toRelease);
         }, "vibem3u-voice-preload");
         loader.start();
     }
@@ -301,7 +318,12 @@ public final class LabsVoiceActivity extends Activity {
             recorder.cancel();
         }
         VoiceTts.stop();
-        VoiceEngine.release();
+        long lease;
+        synchronized (engineLock) {
+            lease = engineLease;
+            engineLease = 0L;
+        }
+        if (lease != 0L) VoiceEngine.releaseLeaseAsync(lease);
         super.onDestroy();
     }
 

@@ -3,6 +3,9 @@ package cl.streambox.tv;
 import android.app.ActivityManager;
 import android.app.Application;
 import android.app.ApplicationExitInfo;
+import android.app.Activity;
+import android.os.Bundle;
+import android.os.SystemClock;
 import android.content.SharedPreferences;
 import android.os.Build;
 import android.util.Log;
@@ -27,6 +30,25 @@ public final class VibeApplication extends Application {
         super.onCreate();
         installCrashHandler();
         startExitScan();
+        registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+            @Override
+            public void onActivityStarted(Activity activity) {
+                AppForegroundTracker.get().activityStarted(
+                        activity, SystemClock.elapsedRealtime());
+            }
+
+            @Override
+            public void onActivityStopped(Activity activity) {
+                AppForegroundTracker.get().activityStopped(
+                        activity, SystemClock.elapsedRealtime());
+            }
+
+            @Override public void onActivityCreated(Activity activity, Bundle state) { }
+            @Override public void onActivityResumed(Activity activity) { }
+            @Override public void onActivityPaused(Activity activity) { }
+            @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
+            @Override public void onActivityDestroyed(Activity activity) { }
+        });
     }
 
     /** Guarda el informe al caer y delega siempre en el manejador anterior (no traga el cierre). */

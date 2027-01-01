@@ -72,7 +72,10 @@ sus claves `image_quality_*` y se movió desde «Video y audio».
   respaldo solo va el texto de la respuesta, nunca el audio del micrófono. Mientras habla baja
   el volumen del reproductor y lo restaura; `stop()`/`close()` cancelan descarga y reproducción.
   El endpoint en línea no es oficial y puede fallar según red/país; si falla, la respuesta
-  queda en pantalla. `VoiceTts.probe` se reintenta al reiniciar la app (`close()`).
+  queda en pantalla. `VoiceTts.probe` usa un `TextToSpeech` temporal que cierra al terminar:
+  comprobar disponibilidad no deja el motor enlazado. Cada respuesta recrea el motor del
+  sistema y lo libera al recibir `onDone`/`onError`/`onStop`; `releaseEngine()` cierra motor,
+  sonda y locución al salir de Opciones o bloquear Labs sin borrar el estado comprobado.
 
 ### TinyASR y modelos
 
@@ -82,6 +85,9 @@ sus claves `image_quality_*` y se movió desde «Video y audio».
   licencias, hashes y API exacta en `third_party/tinyasr/README.md` y `MODELS.md`.
 - `.so` en `app/src/main/jniLibs/{armeabi-v7a,arm64-v8a,x86_64}/libtinyasr_jni.so`; el Chromecast
   4K y el Pentonic 700 son de 32 bits, por eso `armeabi-v7a` es obligatorio.
+- `libtinyasr_jni.so` se carga recién al abrir una sesión de voz o la prueba real; desbloquear
+  Labs o mostrar su pestaña solo comprueba el ABI. `VoiceEngine` trabaja con leases: el modelo
+  se libera cuando no queda ninguna sesión activa, incluso si una se cierra durante la carga.
 - Modelos en `app/src/main/assets/models/`: `en-es-it-pt.tzf.gz` (≈32,2 MB comprimido, ≈36,9 MB
   descomprimido) y `silero_vad.onnx.gz` (≈1,9 MB). `VoiceEngine` los descomprime a `filesDir` la
   primera vez; el JNI solo recibe rutas ya descomprimidas.
@@ -105,8 +111,9 @@ sus claves `image_quality_*` y se movió desde «Video y audio».
 
 ## Pruebas
 
-- JUnit: `LabsSettingsTest`, `LabsLockStateTest`, `ImageQualityTest`, `VoiceTtsTextTest` y todo
-  `voice.*` (parser, índice de canales, géneros, categorías, números, texto). Guía:
+- JUnit: `LabsSettingsTest`, `LabsLockStateTest`, `ImageQualityTest`, `VoiceTtsTextTest`,
+  `VoiceLeaseTrackerTest` y todo `voice.*` (parser, índice de canales, géneros, categorías,
+  números, texto). Guía:
   `MainGuideEpgRefreshTest` y `RewindNowPlayingTest`.
 - Emulador `VibeTV`: se desbloqueó Labs con la clave de prueba, se encendieron voces, se probó
   apagar una familia (aviso correcto), hold Play/Pausa (~0,4 s), consulta de género y consulta
