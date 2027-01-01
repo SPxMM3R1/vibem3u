@@ -103,10 +103,31 @@ leerlos. Sin fechas ni historia: al cambiar una regla se reemplaza la línea. C�
   cerrada si tiene «Mostrar sobre otras apps»; se gestionan en Opciones); ◀ ▶ mueven el foco entre
   programas; ▲ desde el primer canal va a los filtros.
 
-## 9. Audio y Labs retirado
+## 9. Labs, voz e imagen experimental
 
-- La nivelación de volumen usa el AGC anterior a 0.7.20: objetivo −22 dB RMS ponderado y
-  seguimiento continuo del nivel del programa. No volver a la adquisición rápida ni a la
-  ganancia fija por canal.
-- Labs (voz local, imagen experimental y sus ajustes) queda retirado de la app: no volver a
-  agregarlo sin pedido nuevo.
+- Labs es la 8.ª pestaña de Opciones y todo lo suyo está apagado por defecto. Se entra con la
+  misma clave y los mismos intentos/bloqueo que los canales de adultos, pero entrar a Labs no
+  desbloquea esos canales. El desbloqueo de Labs vive solo en memoria: cerrar la app, pulsar
+  «Bloquear Labs» o bloquear adultos lo cierra. «Restablecer Labs» borra solo `labs_*` e
+  `image_quality_*`; no toca listas, canales ni ajustes normales.
+- Cada función se apaga por separado: voz (maestro, «Responder en voz» y las familias Canales
+  y zapeo, Reproducción y Guía, Consultas de la guía) e imagen (Escalado Apagado|FSR, Detalle,
+  Luz, Deband). El maestro de voz apaga y deshabilita «Responder en voz», «Probar búsqueda»,
+  «Tecla de activación» y «Funciones de voz»; el maestro de imagen apaga y deshabilita sus
+  efectos. Escalado y Detalle son independientes: Detalle (CAS) funciona con FSR en Apagado.
+  El estado guardado de las funciones se conserva al reactivar el maestro.
+- Voz: el audio se procesa solo en el equipo con TinyASR (Apache-2.0, revisión fijada en
+  `third_party/tinyasr/`); no se envía a internet ni se guarda. El micrófono se abre solo
+  mientras se mantiene apretado el botón de hablar y se cierra al soltar, cerrar el panel o
+  salir; no hay escucha permanente, palabra de activación ni captura en segundo plano.
+- La respuesta hablada usa la voz TTS en español del sistema (se prefiere una offline; también
+  vale una del sistema que use red). Si no hay motor o voz en español, usa un respaldo en línea
+  (Google Translate TTS); a ese respaldo solo se envía el texto de la respuesta, nunca audio.
+  Suena solo con «Responder en voz» encendido y Labs desbloqueado; si falla, la respuesta queda
+  en pantalla. La activación «Mantén Play/Pausa» exige Labs desbloqueado y la voz encendida; un
+  toque corto conserva la función normal de Play/Pausa. Con la voz abierta, Play/Pausa no cambia
+  la reproducción.
+- TinyASR y sus modelos son locales (armv7, arm64 y x86_64); si falta la librería o el modelo,
+  la app debe avisar y seguir funcionando sin voz. ProGuard debe conservar `TinyAsrNative`.
+- Imagen experimental: solo SDR y salida ≤1080p; con efectos activos se desactiva el modo túnel;
+  los canales HDR no se procesan. El desentrelazado B2.2 sigue pendiente.

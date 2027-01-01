@@ -55,10 +55,20 @@ public final class EpgRepository {
      * vuelve a procesar: devuelve sin cambios y, solo si {@code needData}, la guardada.
      */
     public LoadResult downloadIfChanged(URI epgUri, boolean needData) throws IOException {
+        return downloadIfChanged(epgUri, needData, false);
+    }
+
+    /**
+     * @param force salta la ventana de 5 min y consulta igual con ETag/If-None-Match. Se usa una
+     *              sola vez al volver el foco a la app; si el servidor responde 304 no baja
+     *              ni reprocesa nada.
+     */
+    public LoadResult downloadIfChanged(URI epgUri, boolean needData, boolean force) throws IOException {
         String url = validUrl(epgUri);
         if (url == null) return new LoadResult(EpgData.empty(), false);
         HttpResourceCache.EntryInfo entry = cache.entryInfo(url, MAX_EPG_BYTES);
-        if (entry != null && entry.isFresh(System.currentTimeMillis(), REVALIDATION_INTERVAL_MS)) {
+        if (canUseFreshCache(force,
+                entry != null && entry.isFresh(System.currentTimeMillis(), REVALIDATION_INTERVAL_MS))) {
             return new LoadResult(needData ? loadCached(epgUri) : null, false);
         }
         HttpResourceCache.StreamFetch fetched = cache.fetchToFile(url, MAX_EPG_BYTES, USER_AGENT, ACCEPT);
@@ -79,6 +89,10 @@ public final class EpgRepository {
 
     public LoadResult downloadIfChanged(URI epgUri) throws IOException {
         return downloadIfChanged(epgUri, true);
+    }
+
+    static boolean canUseFreshCache(boolean force, boolean fresh) {
+        return !force && fresh;
     }
 
     /** Compatibility entry point for callers that do not need change metadata. */

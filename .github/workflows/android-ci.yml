@@ -12,6 +12,13 @@ on:
 permissions:
   contents: read
 
+# Al subir un commit a un PR se cancela su corrida anterior, que ya no sirve. main y
+# workflow_dispatch usan un grupo único por ejecución y no se cancelan entre sí.
+# «Publicar APK» no define concurrencia, así que este grupo no puede frenar una publicación.
+concurrency:
+  group: android-ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     name: Probar y compilar APK

@@ -3,9 +3,14 @@ package cl.streambox.tv;
 import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.Dialog;
+import android.Manifest;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.net.ConnectivityManager;
 import android.net.Network;
@@ -15,6 +20,7 @@ import android.os.Bundle;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.SystemClock;
 import android.text.SpannableString;
 import android.text.Spanned;
@@ -64,6 +70,9 @@ import androidx.media3.ui.PlayerView;
 
 import okhttp3.OkHttpClient;
 
+import cl.streambox.tv.voice.VoiceEngine;
+import cl.streambox.tv.voice.VoiceTts;
+
 import java.net.URI;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -83,10 +92,71 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 @UnstableApi
 public final class MainActivity extends MainSelector {
+    private static final int VOICE_MIC_REQUEST = 4202;
+    private static final long MIN_EXTERNAL_BACKGROUND_MS = 1_000L;
+    private static final long SCREEN_ON_SETTLE_MS = 600L;
+    private static final long FORCE_EPG_MIN_MS = 60_000L;
+    private static final String FOCUS_TAG = "VibeM3U-Focus";
+    /** Mantener Play/Pausa este tiempo abre la voz (push-to-talk) si la activación lo pide. */
+    private static final long VOICE_PLAY_PAUSE_HOLD_MS = 400L;
+    private VoicePlaybackSession voiceSession;
+    private Runnable voicePlayPauseHold;
+    private boolean voicePlayPauseFired;
+    private boolean pendingVoiceTestOpen;
+    private int voiceTestOpenAttempts;
+    private final Runnable openVoiceForTestRunnable = this::openVoiceForTest;
+
+    /** La app completa salió a segundo plano (o pantalla apagada) y aún no hizo el soft reboot. */
+    private boolean externalBackgroundPending;
+    private long externalBackgroundAtElapsedRealtime = -1L;
+    private long externalAwayMs = -1L;
+    /** El regreso fue a Opciones; el soft reboot se hace cuando MainActivity vuelve a estar arriba. */
+    private boolean pendingSoftRebootAfterSettings;
+    private long pendingSoftRebootAwayMs = -1L;
+    private boolean softRebootInProgress;
+    private boolean activityResumed;
+    /** Una sola revalidación forzada de EPG en el refresco que sigue (regreso externo). */
+    private boolean forceEpgNextRefresh;
+    private int forceEpgGeneration = -1;
+    private boolean screenReceiverRegistered;
+
+    private final AppForegroundTracker.Listener foregroundListener =
+            new AppForegroundTracker.Listener() {
+                @Override
+                public void onAppBackgrounded() {
+                    onExternalFocusLost("app en segundo plano");
+                }
+
+                @Override
+                public void onAppForegrounded(long awayMs) {
+                    if (externalBackgroundPending && awayMs >= 0L) {
+                        externalAwayMs = awayMs;
+                        Log.i(FOCUS_TAG, "app de vuelta tras " + awayMs + " ms");
+                    }
+                }
+            };
+
+    private final BroadcastReceiver screenStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || intent.getAction() == null) return;
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                onExternalFocusLost("pantalla apagada");
+            } else if (Intent.ACTION_SCREEN_ON.equals(intent.getAction())) {
+                mainHandler.postDelayed(
+                        MainActivity.this::maybeCompletePendingSoftReboot,
+                        SCREEN_ON_SETTLE_MS
+                );
+            }
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         consumeReminderIntent(getIntent());
+        AppForegroundTracker.get().addListener(foregroundListener);
+        registerScreenStateReceiver();
         // Android borra las alarmas si la app fue detenida: se reponen al abrirla.
         // Recordatorios: no hacen falta para el primer cuadro; se reponen 10 s después (0.5.87).
         mainHandler.postDelayed(() -> {
@@ -294,6 +364,10 @@ public final class MainActivity extends MainSelector {
         boolean preserveCurrentPlayback = !sourceChanged && !channels.isEmpty();
         boolean resetPlayback = sourceChanged || channels.isEmpty();
         int generation = ++playlistGeneration;
+        if (forceEpgNextRefresh) {
+            forceEpgGeneration = generation;
+            forceEpgNextRefresh = false;
+        }
         epgRequests.clear();
         resetEpgStaging();
         if (!preserveCurrentPlayback) {
@@ -534,17 +608,21 @@ public final class MainActivity extends MainSelector {
         if (listOne) epgRequestedAtMillis = android.os.SystemClock.elapsedRealtime();
         Log.i(PlaybackStartupAnalytics.LOG_TAG, "EPG pedida (" + (listOne ? "Lista 1" : "otra lista")
                 + "): " + epgUri);
+        boolean hadData = epgDataByUrl.containsKey(epgUri.toString());
+        boolean force = generation == forceEpgGeneration;
         epgExecutor.submit(() -> {
             EpgData local = null;
-            try {
-                local = epgRepository.loadCached(epgUri);
-                if (local != null) {
-                    EpgData cachedData = local;
-                    mainHandler.post(() -> applyEpgData(cachedData, epgUri, generation));
+            if (!hadData) {
+                try {
+                    local = epgRepository.loadCached(epgUri);
+                    if (local != null) {
+                        EpgData cachedData = local;
+                        mainHandler.post(() -> applyEpgData(cachedData, epgUri, generation));
+                    }
+                } catch (Exception error) {
+                    Log.w(RESOURCE_HEALTH_TAG, "EPG en caché ilegible", error);
+                    // La reproducción continúa usando el grupo del canal como respaldo.
                 }
-            } catch (Exception error) {
-                Log.w(RESOURCE_HEALTH_TAG, "EPG en caché ilegible", error);
-                // La reproducción continúa usando el grupo del canal como respaldo.
             }
             if (!isNetworkAvailable()) {
                 if (listOne) mainHandler.post(() -> finishListOneEpg(generation));
@@ -555,9 +633,13 @@ public final class MainActivity extends MainSelector {
             epgExecutor.submit(() -> {
                 try {
                     // 0.6.26: sin cambios y ya mostrada, la guía no se vuelve a procesar.
+                    // Si ya estaba en memoria no se lee ni se reconstruye el snapshot: solo
+                    // se revalida con ETag. En un regreso forzado se salta la ventana de 5 min.
                     EpgRepository.LoadResult result =
-                            epgRepository.downloadIfChanged(epgUri, baseline == null);
-                    if ((result.isChanged() || baseline == null) && result.getData() != null) {
+                            epgRepository.downloadIfChanged(
+                                    epgUri, !hadData && baseline == null, force);
+                    if ((result.isChanged() || (!hadData && baseline == null))
+                            && result.getData() != null) {
                         mainHandler.post(() -> applyEpgData(
                                 result.getData(),
                                 epgUri,
@@ -1134,6 +1216,7 @@ public final class MainActivity extends MainSelector {
         int keyCode = event.getKeyCode();
         boolean okKey = keyCode == KeyEvent.KEYCODE_DPAD_CENTER
                 || keyCode == KeyEvent.KEYCODE_ENTER;
+        if (handleVoiceKeyEvent(event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0 && !okKey) {
             rapidOkSequence.reset();
         }
@@ -1347,6 +1430,202 @@ public final class MainActivity extends MainSelector {
         }
     }
 
+    // ---- Voz en reproducción (Labs) ------------------------------------------------------
+
+    private static boolean isVoiceKey(int keyCode) {
+        return keyCode == KeyEvent.KEYCODE_VOICE_ASSIST
+                || keyCode == KeyEvent.KEYCODE_ASSIST
+                || keyCode == KeyEvent.KEYCODE_SEARCH;
+    }
+
+    /**
+     * Labs › voz solo abre el panel si la sesión de Labs está desbloqueada, la voz está
+     * encendida y no hay otra capa modal encima del video. Nunca abre el micrófono por sí solo.
+     */
+    private boolean canOpenVoice() {
+        if (settingsOpen || exiting || voiceSession != null) return false;
+        if (isGuideVisible() || isSourceSelectorVisible() || isPlaybackErrorVisible()
+                || isQualityUpgradeVisible() || logoSizeAdjusting || audioSyncAdjusting) {
+            return false;
+        }
+        SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE);
+        return LabsAccess.isUnlocked(this) && LabsSettings.voiceEnabled(prefs);
+    }
+
+    private boolean handleVoiceKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (voiceSession != null) {
+            if (event.getAction() == KeyEvent.ACTION_UP
+                    && voiceSession.isRecordingHardwareKey(key)) {
+                voiceSession.finishHardwareTalk();
+                return true;
+            }
+            // Con el panel de voz abierto, Play/Pausa tampoco cambia la reproducción de atrás.
+            if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) return true;
+            return isVoiceKey(key);
+        }
+        if (key == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+            if (!playPauseVoiceArmed()) return false;
+            return handlePlayPauseVoiceKey(event);
+        }
+        if (!isVoiceKey(key) || !canOpenVoice()) return false;
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() != 0) return true;
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                pendingVoiceTestOpen = false;
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
+                        VOICE_MIC_REQUEST);
+                Toast.makeText(this, R.string.voice_mic_permission, Toast.LENGTH_SHORT).show();
+                return true;
+            }
+            SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS,
+                    MODE_PRIVATE);
+            boolean hardware = LabsSettings.activation(prefs)
+                    == LabsSettings.ACTIVATION_VOICE_BUTTON;
+            openVoiceSession(hardware, key);
+            return true;
+        }
+        return true;
+    }
+
+    /** «Mantén Play/Pausa» está elegido y ahora se puede abrir la voz. */
+    private boolean playPauseVoiceArmed() {
+        if (!canOpenVoice()) return false;
+        SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS, MODE_PRIVATE);
+        return LabsSettings.activation(prefs) == LabsSettings.ACTIVATION_PLAY_PAUSE;
+    }
+
+    /**
+     * Mantener Play/Pausa (~400 ms) con Labs desbloqueado y la voz encendida abre el panel y
+     * empieza a escuchar (push-to-talk); al soltar, el panel termina y reconoce. Un toque corto
+     * conserva exactamente el camino de siempre: el atajo asignado o reanudar la reproducción.
+     */
+    private boolean handlePlayPauseVoiceKey(KeyEvent event) {
+        int action = event.getAction();
+        if (action == KeyEvent.ACTION_DOWN) {
+            if (event.getRepeatCount() != 0) return true;
+            cancelVoicePlayPauseHold();
+            voicePlayPauseFired = false;
+            Runnable hold = () -> {
+                voicePlayPauseHold = null;
+                if (isFinishing() || isDestroyed() || voicePlayPauseFired) return;
+                voicePlayPauseFired = true;
+                if (!canOpenVoice()) return;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    pendingVoiceTestOpen = false;
+                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
+                            VOICE_MIC_REQUEST);
+                    Toast.makeText(this, R.string.voice_mic_permission,
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Log.i("VibeM3U-Voice", "Play/Pausa mantenido: abriendo la voz");
+                openVoiceSession(true, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+            };
+            voicePlayPauseHold = hold;
+            mainHandler.postDelayed(hold, VOICE_PLAY_PAUSE_HOLD_MS);
+            return true;
+        }
+        if (action == KeyEvent.ACTION_UP) {
+            boolean fired = voicePlayPauseFired;
+            boolean armed = voicePlayPauseHold != null || fired;
+            voicePlayPauseFired = false;
+            cancelVoicePlayPauseHold();
+            if (fired) {
+                if (voiceSession != null) voiceSession.finishHardwareTalk();
+                return true;
+            }
+            if (!armed) return false;
+            performPlayPauseShortcut();
+            return true;
+        }
+        return true;
+    }
+
+    private void cancelVoicePlayPauseHold() {
+        if (voicePlayPauseHold == null) return;
+        mainHandler.removeCallbacks(voicePlayPauseHold);
+        voicePlayPauseHold = null;
+    }
+
+    /** El toque corto de Play/Pausa: misma acción que el bloque de siempre del dispatch. */
+    private void performPlayPauseShortcut() {
+        RemoteShortcuts.Action action = remoteShortcuts.actionFor(
+                RemoteShortcuts.Button.PLAY_PAUSE);
+        if (action == RemoteShortcuts.Action.NONE) {
+            startPlaybackFromInput();
+        } else {
+            performRemoteShortcut(action);
+        }
+    }
+
+    private void openVoiceSession(boolean hardware, int keyCode) {
+        if (voiceSession != null) return;
+        cancelVoicePlayPauseHold();
+        VoicePlaybackSession session = new VoicePlaybackSession(this);
+        voiceSession = session;
+        try {
+            session.open(hardware, keyCode);
+        } catch (RuntimeException error) {
+            Log.e("VibeM3U-Voice", "No se pudo abrir el panel de voz", error);
+            session.close();
+            voiceSession = null;
+            Toast.makeText(this, R.string.labs_voice_state_error, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Llega desde Labs › Probar búsqueda de voz al volver de Opciones. */
+    private void openVoiceForTest() {
+        if (voiceSession != null || !canOpenVoice()) return;
+        // Si Opciones cambió el reproductor, los canales se recargan enseguida: esperar un poco.
+        if (channels.isEmpty() && voiceTestOpenAttempts++ < 8) {
+            mainHandler.postDelayed(openVoiceForTestRunnable, 500L);
+            return;
+        }
+        voiceTestOpenAttempts = 0;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingVoiceTestOpen = true;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},
+                    VOICE_MIC_REQUEST);
+            return;
+        }
+        openVoiceSession(false, 0);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+                                           int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != VOICE_MIC_REQUEST) return;
+        boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (granted) {
+            if (pendingVoiceTestOpen) {
+                pendingVoiceTestOpen = false;
+                mainHandler.postDelayed(openVoiceForTestRunnable, 200L);
+            }
+        } else {
+            pendingVoiceTestOpen = false;
+            Toast.makeText(this, R.string.voice_mic_permission, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    void onVoiceSessionClosed(VoicePlaybackSession session) {
+        if (voiceSession == session) voiceSession = null;
+    }
+
+    private void closeVoiceSession() {
+        cancelVoicePlayPauseHold();
+        voicePlayPauseFired = false;
+        pendingVoiceTestOpen = false;
+        VoicePlaybackSession session = voiceSession;
+        if (session != null) session.close();
+        voiceSession = null;
+    }
+
 
     int channelNavigationDelta(int keyCode) {
         boolean inverted = isChannelNavigationInverted();
@@ -1457,6 +1736,15 @@ public final class MainActivity extends MainSelector {
     void releaseAppResources() {
         if (resourcesReleased) return;
         resourcesReleased = true;
+        AppForegroundTracker.get().removeListener(foregroundListener);
+        if (screenReceiverRegistered) {
+            try {
+                unregisterReceiver(screenStateReceiver);
+            } catch (IllegalArgumentException alreadyGone) {
+                // El sistema ya lo dio de baja al destruir la Activity.
+            }
+            screenReceiverRegistered = false;
+        }
         closePlaybackSourceSelector();
         if (playbackBufferManager != null) {
             playbackBufferManager.close();
@@ -1801,6 +2089,8 @@ public final class MainActivity extends MainSelector {
         super.onActivityResult(requestCode, resultCode, data);
         if (appUpdater != null && appUpdater.onActivityResult(requestCode)) return;
         if (requestCode == SETTINGS_REQUEST) {
+            boolean voiceTestRequested = resultCode == RESULT_OK && data != null
+                    && data.getBooleanExtra(SettingsActivity.EXTRA_OPEN_VOICE_TEST, false);
             settingsOpen = false;
             // Los atajos pudieron cambiar en Opciones › Interfaz: se leen de nuevo.
             reloadRemoteShortcuts();
@@ -1840,11 +2130,14 @@ public final class MainActivity extends MainSelector {
                 if (resolverConfigurationChanged || playlistConfigurationChanged) {
                     resolverCoordinator.clear();
                 }
-                boolean normalizationChanged =
+                ImageQuality.Config imageConfig = ImageQuality.Config.from(this);
+                boolean playerSettingsChanged =
                         playerUsesVolumeNormalization != isVolumeNormalizationEnabled()
                                 || playerUsesSoftwareMp2 != isSoftwareMp2Enabled()
-                                || playerUsesTunneling != isVideoTunnelingEnabled();
-                if (normalizationChanged) {
+                                || playerUsesTunneling
+                                        != (isVideoTunnelingEnabled() && !imageConfig.hasEffects())
+                                || !playerImageSignature.equals(imageConfig.signature());
+                if (playerSettingsChanged) {
                     if (playbackBitrateMeter != null) {
                         playbackBitrateMeter.close();
                         playbackBitrateMeter = null;
@@ -1865,7 +2158,7 @@ public final class MainActivity extends MainSelector {
                 }
                 // Salir de Opciones sin cambiar listas ni proveedores no recarga nada.
                 refreshAfterSettings = resolverConfigurationChanged || playlistConfigurationChanged
-                        || normalizationChanged || channels.isEmpty();
+                        || playerSettingsChanged || channels.isEmpty();
                 openSourceSelectorAfterSettings = data != null && data.getBooleanExtra(
                         SettingsActivity.EXTRA_OPEN_SOURCE_SELECTOR, false);
                 adjustLogoSizeAfterSettings = data != null && data.getBooleanExtra(
@@ -1876,10 +2169,14 @@ public final class MainActivity extends MainSelector {
                         SettingsActivity.EXTRA_RESET_SOURCE_CHOICES, false);
                 if (sourceChoicesReset) {
                     resolverCoordinator.clear();
-                    if (!normalizationChanged) reopenCurrentChannelOnPrincipal();
+                    if (!playerSettingsChanged) reopenCurrentChannelOnPrincipal();
                 }
             } else if (sources.isEmpty() && !hasPublishedProviderChannels()) {
                 openSettings();
+            }
+            if (voiceTestRequested) {
+                voiceTestOpenAttempts = 0;
+                mainHandler.postDelayed(openVoiceForTestRunnable, 700L);
             }
         }
     }
@@ -2074,11 +2371,156 @@ public final class MainActivity extends MainSelector {
         SharedHttpClient.evictIdleConnections();
     }
 
+    private void registerScreenStateReceiver() {
+        if (screenReceiverRegistered) return;
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenStateReceiver, filter, Context.RECEIVER_EXPORTED);
+        } else {
+            registerReceiver(screenStateReceiver, filter);
+        }
+        screenReceiverRegistered = true;
+    }
+
+    /**
+     * La app completa perdió el foco (u otra app quedó arriba, o se apagó la pantalla). Se
+     * suelta el reproductor aunque Opciones esté encima; el soft reboot espera a que
+     * MainActivity vuelva a estar arriba.
+     */
+    private void onExternalFocusLost(String reason) {
+        if (exiting || resourcesReleased) return;
+        if (!externalBackgroundPending) {
+            externalBackgroundPending = true;
+            externalBackgroundAtElapsedRealtime = SystemClock.elapsedRealtime();
+            externalAwayMs = -1L;
+            Log.i(FOCUS_TAG, "foco perdido: " + reason);
+        }
+        if (channelLogoCache != null) channelLogoCache.clearMemory();
+        VavooSessionClient.clearMemoryCaches();
+        closeVoiceSession();
+        VoiceTts.releaseEngine();
+        VoiceEngine.releaseIfIdleAsync();
+        stopPlaybackForFocusLoss();
+    }
+
+    /**
+     * Cierra un episodio de pérdida de foco cuando MainActivity ya está arriba: refresca una vez
+     * y reanuda la reproducción. También cubre el encendido de pantalla sin onStop/onStart.
+     */
+    private void maybeCompletePendingSoftReboot() {
+        maybeCompletePendingSoftReboot(true);
+    }
+
+    private void maybeCompletePendingSoftReboot(boolean requireWindowFocus) {
+        if (exiting || resourcesReleased || isFinishing() || settingsOpen
+                || softRebootInProgress || !activityResumed
+                || (requireWindowFocus && !hasWindowFocus())) return;
+        PowerManager power = getSystemService(PowerManager.class);
+        if (power != null && !power.isInteractive()) return;
+        if (externalBackgroundPending) {
+            long away = externalAwayMs >= 0L
+                    ? externalAwayMs
+                    : Math.max(0L, SystemClock.elapsedRealtime()
+                            - externalBackgroundAtElapsedRealtime);
+            externalBackgroundPending = false;
+            externalAwayMs = -1L;
+            if (away >= MIN_EXTERNAL_BACKGROUND_MS) performSoftRebootAfterReturn(away);
+            return;
+        }
+        if (pendingSoftRebootAfterSettings) {
+            long away = pendingSoftRebootAwayMs;
+            pendingSoftRebootAfterSettings = false;
+            pendingSoftRebootAwayMs = -1L;
+            if (away >= MIN_EXTERNAL_BACKGROUND_MS) performSoftRebootAfterReturn(away);
+        }
+    }
+
+    /**
+     * «Soft reboot» sin destruir la Activity: reabre la reproducción una sola vez, revalida
+     * catálogo, listas y EPG (forzando una pasada aunque la guía tenga menos de 5 min) y vuelve a
+     * consultar el APK. Conserva el canal actual, incluso de Lista 2, y el estado de diálogos y
+     * del actualizador; por eso no se usa recreate().
+     */
+    private void performSoftRebootAfterReturn(long awayMs) {
+        if (softRebootInProgress || exiting || resourcesReleased || isFinishing()) return;
+        if (settingsOpen) {
+            pendingSoftRebootAfterSettings = true;
+            pendingSoftRebootAwayMs = awayMs;
+            return;
+        }
+        if (appUpdater != null && appUpdater.isInstallFlowActive()) {
+            Log.i(FOCUS_TAG, "soft reboot omitido: actualización/instalación en curso");
+            return;
+        }
+        softRebootInProgress = true;
+        try {
+            closeVoiceSession();
+            closeGuide();
+            closePlaybackSourceSelector();
+            boolean hadPlayback = restartPlaybackAfterFocusLoss;
+            restartPlaybackAfterFocusLoss = false;
+            refreshAfterSettings = false;
+            String identity = channels.isEmpty()
+                    ? ""
+                    : PlaybackPreferences.channelIdentity(
+                            channels.get(Math.max(0, Math.min(channelIndex, channels.size() - 1))));
+            logoRevalidatedThisSession.clear();
+            guideLogoRevalidatedThisSession.clear();
+            if (hadPlayback && !channels.isEmpty()) {
+                if (player == null) createPlayer();
+                restartCurrentPlaybackAfterFocusLoss();
+            } else if (player == null) {
+                createPlayer();
+            }
+            refreshPublishedPlaybackCatalog();
+            long now = SystemClock.elapsedRealtime();
+            boolean epgRequestedRecently = epgRequestedAtMillis > 0L
+                    && now - epgRequestedAtMillis < FORCE_EPG_MIN_MS;
+            if (!epgRequestedRecently) {
+                forceEpgNextRefresh = true;
+            }
+            refreshPlaylists(getPlaylistSources());
+            if (appUpdater != null) appUpdater.recheckAfterForeground();
+            Log.i(FOCUS_TAG, "soft reboot: awayMs=" + awayMs
+                    + " hadPlayback=" + hadPlayback + " canal=" + identity);
+        } finally {
+            softRebootInProgress = false;
+        }
+    }
+
     @Override
     protected void onStart() {
         super.onStart();
         evictIdleConnectionsAfterBackground();
         ensurePlayerAfterFocusLoss();
+        boolean installFlow = appUpdater != null && appUpdater.isInstallFlowActive();
+        if (externalBackgroundPending) {
+            long away = externalAwayMs >= 0L
+                    ? externalAwayMs
+                    : Math.max(0L, SystemClock.elapsedRealtime()
+                            - externalBackgroundAtElapsedRealtime);
+            externalBackgroundPending = false;
+            externalAwayMs = -1L;
+            if (!installFlow && away >= MIN_EXTERNAL_BACKGROUND_MS) {
+                if (settingsOpen) {
+                    pendingSoftRebootAfterSettings = true;
+                    pendingSoftRebootAwayMs = away;
+                    return;
+                }
+                performSoftRebootAfterReturn(away);
+                return;
+            }
+        }
+        if (pendingSoftRebootAfterSettings) {
+            if (settingsOpen) return;
+            long away = pendingSoftRebootAwayMs;
+            pendingSoftRebootAfterSettings = false;
+            pendingSoftRebootAwayMs = -1L;
+            if (away >= MIN_EXTERNAL_BACKGROUND_MS) performSoftRebootAfterReturn(away);
+            return;
+        }
         // Al volver a la app (TV encendida de nuevo), el catálogo se revisa siempre; el
         // pedido condicional por ETag evita bajar de nuevo lo que no cambió.
         if (!settingsOpen) refreshPublishedPlaybackCatalog();
@@ -2100,9 +2542,11 @@ public final class MainActivity extends MainSelector {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         enterImmersiveMode();
         ensurePlayerAfterFocusLoss();
         if (appUpdater != null) appUpdater.onHostResume();
+        maybeCompletePendingSoftReboot(false);
         if (refreshAfterSettings) {
             refreshAfterSettings = false;
             refreshPlaylists(getPlaylistSources());
@@ -2138,10 +2582,15 @@ public final class MainActivity extends MainSelector {
             maybeActivatePlaybackDiagnostics();
             updateDiagnostics();
         }
+        if (hasFocus) maybeCompletePendingSoftReboot();
     }
 
     @Override
     protected void onPause() {
+        activityResumed = false;
+        mainHandler.removeCallbacks(openVoiceForTestRunnable);
+        voiceTestOpenAttempts = 0;
+        closeVoiceSession();
         if (appUpdater != null) appUpdater.onHostPause();
         if (playbackBitrateMeter != null) playbackBitrateMeter.setNotificationsEnabled(false);
         closePlaybackSourceSelector();
@@ -2157,6 +2606,7 @@ public final class MainActivity extends MainSelector {
 
     @Override
     protected void onStop() {
+        closeVoiceSession();
         backgroundSinceElapsedRealtime = SystemClock.elapsedRealtime();
         if (!settingsOpen && !isFinishing() && !resourcesReleased) {
             stopPlaybackForFocusLoss();
@@ -2166,6 +2616,7 @@ public final class MainActivity extends MainSelector {
 
     @Override
     protected void onDestroy() {
+        closeVoiceSession();
         releaseAppResources();
         super.onDestroy();
     }

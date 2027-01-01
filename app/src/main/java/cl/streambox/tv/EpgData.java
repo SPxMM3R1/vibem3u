@@ -9,6 +9,19 @@ import java.util.Map;
 
 public final class EpgData {
     private static final EpgData EMPTY = new EpgData(Collections.emptyList());
+    private static final Comparator<EpgProgramme> IDENTITY_ORDER = Comparator
+            .comparing(EpgProgramme::getChannelId, Comparator.nullsFirst(String::compareTo))
+            .thenComparingLong(EpgProgramme::getStartMillis)
+            .thenComparingLong(EpgProgramme::getStopMillis)
+            .thenComparing(
+                    EpgProgramme::getTitle,
+                    Comparator.nullsFirst(String::compareTo)
+            );
+    private static final Comparator<EpgProgramme> TIME_ORDER = Comparator
+            .comparingLong(EpgProgramme::getStartMillis)
+            .thenComparingLong(EpgProgramme::getStopMillis)
+            .thenComparing(EpgProgramme::getChannelId, Comparator.nullsFirst(String::compareTo))
+            .thenComparing(EpgProgramme::getTitle, Comparator.nullsFirst(String::compareTo));
 
     private final Map<String, List<EpgProgramme>> programmesByChannel;
     /**
@@ -26,24 +39,33 @@ public final class EpgData {
     }
 
     public EpgData(List<EpgProgramme> programmes, Map<String, String> aliases) {
+        this(programmes, aliases, false);
+    }
+
+    /**
+     * Keep the immutable snapshot in a deterministic order. Parsing and
+     * merging happen on a worker, so the main thread only receives this
+     * ready-to-query index and never sorts a large XMLTV guide.
+     */
+    private static List<EpgProgramme> sortedCopy(List<EpgProgramme> programmes) {
         List<EpgProgramme> sorted = new ArrayList<>();
         if (programmes != null) {
             for (EpgProgramme programme : programmes) {
                 if (programme != null) sorted.add(programme);
             }
         }
-        // Keep the immutable snapshot in a deterministic order. Parsing and
-        // merging happen on a worker, so the main thread only receives this
-        // ready-to-query index and never sorts a large XMLTV guide.
-        sorted.sort(Comparator
-                .comparing(EpgProgramme::getChannelId, Comparator.nullsFirst(String::compareTo))
-                .thenComparingLong(EpgProgramme::getStartMillis)
-                .thenComparingLong(EpgProgramme::getStopMillis)
-                .thenComparing(
-                        EpgProgramme::getTitle,
-                        Comparator.nullsFirst(String::compareTo)
-                ));
-        this.programmes = Collections.unmodifiableList(sorted);
+        sorted.sort(IDENTITY_ORDER);
+        return sorted;
+    }
+
+    /** Recibe una lista ya ordenada por {@link #IDENTITY_ORDER} y sin nulos. */
+    private EpgData(
+            List<EpgProgramme> programmes,
+            Map<String, String> aliases,
+            boolean alreadySorted
+    ) {
+        this.programmes = Collections.unmodifiableList(
+                alreadySorted ? programmes : sortedCopy(programmes));
         Map<String, List<EpgProgramme>> mutable = new LinkedHashMap<>();
         for (EpgProgramme programme : this.programmes) {
             List<EpgProgramme> channelProgrammes = mutable.get(programme.getChannelId());
@@ -79,30 +101,67 @@ public final class EpgData {
         snapshotSignature = 31L * signatureFor(this.programmes) + guideAliases.hashCode();
     }
 
+    /**
+     * Índice para listas ya ordenadas por {@link #IDENTITY_ORDER} y sin nulos, como las que
+     * escribe y lee {@link EpgSnapshotCache}. Evita copiar y volver a ordenar la lista.
+     */
+    static EpgData fromOrderedSnapshot(List<EpgProgramme> programmes, Map<String, String> aliases) {
+        return new EpgData(programmes, aliases, true);
+    }
+
     public static EpgData empty() { return EMPTY; }
 
     /**
      * Combines the independent XMLTV snapshots used by multiple M3U sources.
-     * The constructor reindexes and sorts the result, so channels from both
-     * lists can use the same lookup path as a single EPG.
+     * Programas idénticos de dos fuentes (mismo canal, título y horario) se
+     * fusionan en uno: se unen sus categorías sin duplicar y se conserva la
+     * sinopsis disponible. El resultado queda ordenado e indexado como una
+     * sola EPG.
      */
     public static EpgData merge(List<EpgData> dataSets) {
         if (dataSets == null || dataSets.isEmpty()) return EMPTY;
         List<EpgProgramme> merged = new ArrayList<>();
         Map<String, String> aliases = new LinkedHashMap<>();
         EpgData only = null;
-        int nonNullDataSets = 0;
+        int nonEmptyDataSets = 0;
         for (EpgData data : dataSets) {
-            if (data != null) {
-                nonNullDataSets++;
+            if (data != null && data.programmeCount > 0) {
+                nonEmptyDataSets++;
                 only = data;
                 merged.addAll(data.programmes);
                 aliases.putAll(data.guideAliases);
             }
         }
         if (merged.isEmpty()) return EMPTY;
-        if (nonNullDataSets == 1 && only != null) return only;
-        return new EpgData(merged, aliases);
+        if (nonEmptyDataSets == 1 && only != null) return only;
+        mergeDuplicateProgrammes(merged);
+        return new EpgData(merged, aliases, true);
+    }
+
+    /**
+     * Ordena por identidad y fusiona los programas repetidos (mismo canal, título, inicio y
+     * fin) en el primero, uniendo categorías. Si no hay repetidos, no crea objetos nuevos.
+     */
+    private static void mergeDuplicateProgrammes(List<EpgProgramme> programmes) {
+        if (programmes.size() < 2) return;
+        programmes.sort(IDENTITY_ORDER);
+        int write = 0;
+        for (int read = 0; read < programmes.size(); read++) {
+            EpgProgramme candidate = programmes.get(read);
+            if (write > 0 && sameIdentity(programmes.get(write - 1), candidate)) {
+                programmes.set(write - 1, EpgProgramme.merge(programmes.get(write - 1), candidate));
+            } else {
+                programmes.set(write++, candidate);
+            }
+        }
+        if (write < programmes.size()) programmes.subList(write, programmes.size()).clear();
+    }
+
+    private static boolean sameIdentity(EpgProgramme first, EpgProgramme second) {
+        return first.getStartMillis() == second.getStartMillis()
+                && first.getStopMillis() == second.getStopMillis()
+                && java.util.Objects.equals(first.getChannelId(), second.getChannelId())
+                && java.util.Objects.equals(first.getTitle(), second.getTitle());
     }
 
     /**
@@ -222,6 +281,48 @@ public final class EpgData {
         return Collections.unmodifiableList(result);
     }
 
+    /**
+     * Programas de todos los canales que solapan {@code [fromMillis, toMillis)} y cumplen la
+     * consulta de tipo/género, en orden de inicio. Incluye el programa en curso aunque haya
+     * empezado antes de {@code fromMillis}. No filtra canales activos: eso lo hace la capa que
+     * llama (p. ej. la búsqueda por voz), que puede quedarse con los que conoce.
+     */
+    public List<EpgProgramme> findProgrammes(
+            EpgCategories.Query query,
+            long fromMillis,
+            long toMillis
+    ) {
+        return findProgrammes(query, fromMillis, toMillis, Integer.MAX_VALUE);
+    }
+
+    /**
+     * Como {@link #findProgrammes(EpgCategories.Query, long, long)}, cortando a {@code limit}
+     * resultados después de ordenar. Un límite menor o igual a cero no devuelve nada.
+     */
+    public List<EpgProgramme> findProgrammes(
+            EpgCategories.Query query,
+            long fromMillis,
+            long toMillis,
+            int limit
+    ) {
+        if (query == null || query.isEmpty() || limit <= 0 || toMillis <= fromMillis) {
+            return Collections.emptyList();
+        }
+        List<EpgProgramme> result = new ArrayList<>();
+        for (EpgProgramme programme : programmes) {
+            if (programme.getStopMillis() <= fromMillis || programme.getStartMillis() >= toMillis) {
+                continue;
+            }
+            if (query.matchesCategories(programme.getCategories())) result.add(programme);
+        }
+        if (result.isEmpty()) return Collections.emptyList();
+        if (result.size() > 1) result.sort(TIME_ORDER);
+        if (result.size() > limit) {
+            return Collections.unmodifiableList(new ArrayList<>(result.subList(0, limit)));
+        }
+        return Collections.unmodifiableList(result);
+    }
+
     public boolean hasChannel(String channelId) {
         List<EpgProgramme> programmes = channelId == null ? null : programmesFor(channelId);
         return programmes != null && !programmes.isEmpty();
@@ -238,7 +339,8 @@ public final class EpgData {
 
     Map<String, String> getGuideAliases() { return guideAliases; }
 
-    List<EpgProgramme> getProgrammes() { return programmes; }
+    /** Todos los programas, inmutables y ordenados por canal y luego por inicio. */
+    public List<EpgProgramme> getProgrammes() { return programmes; }
 
     private static long signatureFor(List<EpgProgramme> programmes) {
         long result = 1125899906842597L;
@@ -247,6 +349,7 @@ public final class EpgData {
             result = 31L * result + safeHash(programme.getTitle());
             result = 31L * result + programme.getStartMillis();
             result = 31L * result + programme.getStopMillis();
+            result = 31L * result + programme.getCategories().hashCode();
         }
         return 31L * result + programmes.size();
     }
