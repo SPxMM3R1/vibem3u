@@ -1,6 +1,6 @@
 # Labs, voz e imagen experimental
 
-Detalle de Labs en 0.7.22. Reglas vigentes: `REGLAS.md` §9; arquitectura general: `AGENTS.md`.
+Detalle de Labs en 0.7.23. Reglas vigentes: `REGLAS.md` §9; arquitectura general: `AGENTS.md`.
 Labs es la 8.ª pestaña de Opciones y todo lo suyo está apagado por defecto; la imagen conserva
 sus claves `image_quality_*` y se movió desde «Video y audio».
 
@@ -20,6 +20,23 @@ sus claves `image_quality_*` y se movió desde «Video y audio».
   - `image_quality_*`: `enabled`, `scale`, `detail`, `light`, `deband`.
 - «Restablecer Labs» borra solo esas claves; «Bloquear Labs» cierra la sesión. Nada de esto toca
   listas, canales ni ajustes normales.
+
+### Lógica de los interruptores
+
+- **Voz (maestro):** apagado deshabilita y atenúa «Responder en voz», «Probar búsqueda por voz»,
+  «Tecla de activación» y «Funciones de voz»; «Diagnóstico del micrófono» sigue disponible. La
+  preferencia guardada de las funciones se conserva y vuelve al encender el maestro.
+- **Responder en voz:** depende del maestro de voz y de que el TTS esté disponible; si no, se
+  muestra deshabilitado y apagado. No controla el reconocimiento ni las demás funciones.
+- **Funciones de voz:** tres interruptores independientes (Canales y zapeo; Reproducción y Guía;
+  Consultas de la guía), habilitados solo con el maestro de voz encendido; cada uno se guarda al
+  instante y bloquea sus acciones con «Esa función está apagada en Labs.».
+- **Imagen (maestro):** apagado deshabilita y atenúa los botones de efecto; se conserva la
+  selección guardada de cada uno.
+- **Escalado, Detalle, Luz y Deband:** independientes entre sí. Escalado en Apagado no bloquea
+  Detalle: CAS se aplica igual (en emulador, FSR Apagado + Detalle Normal + Luz Suave + Deband
+  Auto → «sin FSR (no amplía) · efectos=3»). FSR solo se aplica si el video es más chico que la
+  salida; en 1080p nativo no amplía y Detalle sigue activo.
 
 ## Voz
 
@@ -47,9 +64,15 @@ sus claves `image_quality_*` y se movió desde «Video y audio».
   abierta de género («¿qué películas de acción hay?») no se ata al canal actual y busca en una
   ventana por defecto de 6 h. Las ventanas explícitas («próximas 2 horas», «en 1 hora») se
   respetan. Los resultados saltan al canal/programa elegido.
-- TTS: `VoiceTts` usa solo una voz offline en español si está instalada; si no, la respuesta es
-  solo visual. Solo habla con «Responder en voz» encendido. Mientras habla baja el volumen del
-  reproductor y lo restaura.
+- TTS: `VoiceTts` prefiere una voz española offline del sistema; si no la hay, acepta una voz
+  española del sistema que use red. Si no hay motor TTS ni voz española utilizable, usa un
+  respaldo en línea que descarga MP3 de Google Translate TTS con OkHttp y lo reproduce con
+  `MediaPlayer` por trozos de hasta 180 caracteres (`VoiceTtsText`). El respaldo se anuncia como
+  «Voz TTS: Disponible (en línea)» y solo se activa con «Responder en voz» encendido. Al
+  respaldo solo va el texto de la respuesta, nunca el audio del micrófono. Mientras habla baja
+  el volumen del reproductor y lo restaura; `stop()`/`close()` cancelan descarga y reproducción.
+  El endpoint en línea no es oficial y puede fallar según red/país; si falla, la respuesta
+  queda en pantalla. `VoiceTts.probe` se reintenta al reiniciar la app (`close()`).
 
 ### TinyASR y modelos
 
@@ -75,17 +98,21 @@ sus claves `image_quality_*` y se movió desde «Video y audio».
 
 - `ImageQuality` y los shaders de `MainPlayback` no cambiaron de semántica; «Normal» pasó a
   llamarse «Apagado» (`image_scale_normal`) y el escalado queda Apagado | FSR (EASU+RCAS) cuando
-  el video es más chico que la salida. Detalle (CAS), Luz y Deband conservan sus «Apagado».
+  el video es más chico que la salida. Detalle (CAS), Luz y Deband conservan sus «Apagado» y se
+  eligen por separado. El bloque se incluye solo en Labs; ya no está en «Video y audio».
 - Con cualquier efecto activo se desactiva el modo túnel de video; los canales HDR no se
   procesan. Solo SDR y salida ≤1080p. El desentrelazado B2.2 (GL) queda pendiente.
 
 ## Pruebas
 
-- JUnit: `LabsSettingsTest`, `LabsLockStateTest`, `ImageQualityTest` y todo `voice.*` (77 casos:
-  parser, índice de canales, géneros, categorías, números, texto). Guía: `MainGuideEpgRefreshTest`
-  y `RewindNowPlayingTest`.
+- JUnit: `LabsSettingsTest`, `LabsLockStateTest`, `ImageQualityTest`, `VoiceTtsTextTest` y todo
+  `voice.*` (parser, índice de canales, géneros, categorías, números, texto). Guía:
+  `MainGuideEpgRefreshTest` y `RewindNowPlayingTest`.
 - Emulador `VibeTV`: se desbloqueó Labs con la clave de prueba, se encendieron voces, se probó
   apagar una familia (aviso correcto), hold Play/Pausa (~0,4 s), consulta de género y consulta
-  «¿Qué dan en TVN?». En el emulador sin micrófono, el panel termina en «No se escuchó nada» al
-  no haber audio; las pruebas con audio se hicieron con PCM inyectado en builds debug.
+  «¿Qué dan en TVN?». Con PCM inyectado en builds debug se verificó la respuesta de TTS: con
+  Google TTS del sistema sonó la respuesta; con el paquete TTS deshabilitado, Labs mostró
+  «Voz TTS: Disponible (en línea)» y la respuesta se reprodujo con `MediaPlayer` (AudioTrack y
+  NuPlayer iniciados). También se comprobó el foco de la columna derecha, el apagado en cascada
+  de los hijos de voz y la independencia FSR/Detalle.
 - La prueba en Hisense (micrófono del control, TTS audible, hold real) sigue pendiente.

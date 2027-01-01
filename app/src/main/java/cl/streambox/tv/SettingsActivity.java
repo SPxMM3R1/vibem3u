@@ -1113,7 +1113,7 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Video y audio › Calidad de imagen experimental (SDR; el normalizador no se toca). */
+    /** Labs › Calidad de imagen experimental (SDR; el normalizador no se toca). */
     private void bindImageQuality() {
         Switch master = findViewById(R.id.image_quality_enabled);
         TextView status = findViewById(R.id.image_quality_status);
@@ -2271,8 +2271,15 @@ public final class SettingsActivity extends Activity {
         if (isDescendantOf(target, tabPages[selectedTabIndex])) return true;
         // Segunda columna de Proveedores (0.6.39): está fuera de la página pero es de esa pestaña.
         View providersSide = findViewById(R.id.providers_side_column);
-        return providersSide != null && providersSide.getVisibility() == View.VISIBLE
-                && (isDescendantOf(target, providersSide) || isDescendantOf(focusedView, providersSide));
+        if (providersSide != null && providersSide.getVisibility() == View.VISIBLE
+                && (isDescendantOf(target, providersSide) || isDescendantOf(focusedView, providersSide))) {
+            return true;
+        }
+        // Labs: la columna de IMAGEN y acciones vive fuera de la página izquierda, igual que
+        // Proveedores. Sin esto, ◀ ▶ se bloquea y la columna derecha queda inalcanzable.
+        View labsSide = findViewById(R.id.labs_side_column);
+        return labsSide != null && labsSide.getVisibility() == View.VISIBLE
+                && (isDescendantOf(target, labsSide) || isDescendantOf(focusedView, labsSide));
     }
 
     /** Búsqueda en curso: el botón no se deshabilita para no perder el foco (0.5.98). */

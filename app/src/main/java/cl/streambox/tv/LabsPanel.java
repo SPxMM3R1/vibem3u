@@ -315,6 +315,7 @@ final class LabsPanel {
         boolean ttsReady = ttsState == VoiceTts.State.AVAILABLE;
         boolean voiceWanted = prefs.getBoolean(LabsSettings.KEY_VOICE_ENABLED, false);
         boolean respondWanted = prefs.getBoolean(LabsSettings.KEY_VOICE_RESPOND, false);
+        boolean voiceOn = supported && voiceWanted;
 
         suppress = true;
         voiceSwitch.setEnabled(supported);
@@ -327,29 +328,36 @@ final class LabsPanel {
             activity.updateSwitchStatus(voiceStatus, voiceWanted);
         }
 
-        boolean respondEnabled = supported && ttsReady;
+        // «Responder en voz» es una función de la voz: apagado el maestro (o sin TTS) queda
+        // deshabilitado y se muestra apagado, aunque la preferencia se conserve para cuando
+        // vuelva a estar disponible.
+        boolean respondEnabled = voiceOn && ttsReady;
         respondSwitch.setEnabled(respondEnabled);
         respondSwitch.setChecked(respondWanted && respondEnabled);
-        respondSwitch.setAlpha(respondEnabled ? 1f : 0.55f);
-        respondStatus.setAlpha(respondEnabled ? 1f : 0.55f);
-        respondRow.setAlpha(respondEnabled ? 1f : 0.55f);
+        respondSwitch.setAlpha(respondEnabled ? 1f : 0.45f);
+        respondStatus.setAlpha(respondEnabled ? 1f : 0.45f);
+        respondRow.setAlpha(respondEnabled ? 1f : 0.45f);
         if (!supported) {
             setStatus(respondStatus, R.string.labs_unavailable, 0x9EFFFFFF);
         } else if (ttsState == VoiceTts.State.AVAILABLE) {
-            activity.updateSwitchStatus(respondStatus, respondWanted);
+            activity.updateSwitchStatus(respondStatus, respondWanted && respondEnabled);
         } else if (ttsState == VoiceTts.State.CHECKING || ttsState == VoiceTts.State.UNCHECKED) {
             setStatus(respondStatus, R.string.labs_tts_checking, 0x9EFFFFFF);
         } else {
             setStatus(respondStatus, R.string.labs_tts_missing, 0x9EFFFFFF);
         }
 
-        boolean testEnabled = supported && voiceWanted;
+        boolean testEnabled = voiceOn;
         testRow.setEnabled(testEnabled);
         testRow.setAlpha(testEnabled ? 1f : 0.45f);
         diagRow.setEnabled(true);
         diagRow.setAlpha(1f);
-        keyRow.setEnabled(supported);
-        keyRow.setAlpha(supported ? 1f : 0.45f);
+        keyRow.setEnabled(voiceOn);
+        keyRow.setAlpha(voiceOn ? 1f : 0.45f);
+        if (functionsRow != null) {
+            functionsRow.setEnabled(voiceOn);
+            functionsRow.setAlpha(voiceOn ? 1f : 0.45f);
+        }
         if (keyValue != null) {
             int activation = LabsSettings.activation(prefs);
             keyValue.setText(activation == LabsSettings.ACTIVATION_VOICE_BUTTON
@@ -393,7 +401,9 @@ final class LabsPanel {
         int ttsColor = 0x9EFFFFFF;
         switch (ttsState) {
             case AVAILABLE:
-                ttsText = R.string.labs_tts_available;
+                ttsText = VoiceTts.usingOnlineFallback()
+                        ? R.string.labs_tts_available_online
+                        : R.string.labs_tts_available;
                 ttsColor = 0xFF00B8D9;
                 break;
             case MISSING:

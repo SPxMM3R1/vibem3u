@@ -797,7 +797,7 @@
                         android:id="@+id/labs_actions"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="79dp"
+                        android:layout_marginTop="42.5dp"
                         android:orientation="vertical" />
                 </LinearLayout>
             </ScrollView>

@@ -153,10 +153,10 @@ sobre todo lo demás). Estado de hoy y pendientes: `ESTADO.md`.
   `AdultChannels.verifyPin` sin desbloquear adultos; `LabsAccess`/`LabsLockState` guardan el
   desbloqueo en memoria y siguen `AdultChannels.sessionEvents()`. Intentos y bloqueo compartidos;
   «Restablecer Labs» borra solo `labs_*`/`image_quality_*`. Detalle: `docs/labs-voz.md`.
-- Voz: `VoicePlaybackSession` (push-to-talk sobre el video; activación en `MainActivity`), lógica
-  en `voice/`, TinyASR nativo (conservar `TinyAsrNative` en ProGuard; modelos `.gz` en assets).
-  `transcribeWithContext` no se usa (el sesgo perjudica otras frases). Micrófono solo apretado;
-  TTS offline.
+- Voz: `VoicePlaybackSession` (push-to-talk; activación en `MainActivity`), TinyASR nativo
+  (conservar `TinyAsrNative` en ProGuard; modelos `.gz` en assets). `transcribeWithContext` no se
+  usa (el sesgo perjudica otras frases). Micrófono solo apretado; `VoiceTts`: sistema o respaldo
+  en línea (texto).
 - Guía: categorías `<category>` (caché v4); revalidación de solo EPG cada 5 min con la Guía
   abierta; fila RWND con temas reales + `Live` residual.
 

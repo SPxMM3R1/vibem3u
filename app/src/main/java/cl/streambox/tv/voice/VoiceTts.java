@@ -2,21 +2,42 @@ package cl.streambox.tv.voice;
 
 import android.content.Context;
 import android.media.AudioAttributes;
+import android.media.MediaPlayer;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.util.Log;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import cl.streambox.tv.SharedHttpClient;
+import okhttp3.Call;
+import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+import okhttp3.ResponseBody;
 
 /**
- * Respuesta hablada con el TextToSpeech del sistema. Solo se declara disponible si hay una
- * voz en español que no pida internet; si no, la respuesta queda en pantalla. El motor se
- * inicializa una vez y se comparte con la prueba y el reproductor.
+ * Respuesta hablada de Labs. Prefiere una voz española del sistema (offline y, si no hay,
+ * una que requiera red). Si el equipo no tiene motor TTS, falla la inicialización o no hay
+ * ninguna voz española, usa un respaldo de voz en línea: descarga el MP3 de Google Translate
+ * TTS con OkHttp y lo reproduce con MediaPlayer. El respaldo también queda disponible para
+ * la UI y solo envía el texto de la respuesta, nunca audio del micrófono.
  */
 public final class VoiceTts {
     public enum State {
@@ -27,12 +48,49 @@ public final class VoiceTts {
         ERROR
     }
 
+    private static final String TAG = "VibeM3U-Tts";
+    private static final String ONLINE_DETAIL = "voz en línea (Google)";
+    private static final int ONLINE_CHUNK_CHARS = 180;
+    private static final long MAX_AUDIO_BYTES = 2L * 1024L * 1024L;
+    private static final long PLAY_TIMEOUT_SECONDS = 120L;
+    private static final String BROWSER_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                    + "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    private static final String[] GOOGLE_TTS_ENDPOINTS = {
+            "https://translate.google.com/translate_tts",
+            "https://translate.googleapis.com/translate_tts"
+    };
+    private static final Locale[] SPANISH_LOCALES = {
+            Locale.forLanguageTag("es-CL"),
+            Locale.forLanguageTag("es-ES"),
+            Locale.forLanguageTag("es")
+    };
+    private static final class OnlineHttp {
+        static final OkHttpClient CLIENT = SharedHttpClient.get().newBuilder()
+                .connectTimeout(10, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .writeTimeout(10, TimeUnit.SECONDS)
+                .callTimeout(30, TimeUnit.SECONDS)
+                .build();
+    }
+
     private static final Object LOCK = new Object();
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final List<Runnable> WAITING = new ArrayList<>();
+    private static final Comparator<Voice> VOICE_ORDER = (left, right) -> {
+        int score = Integer.compare(voiceScore(right), voiceScore(left));
+        if (score != 0) return score;
+        return nameOf(left).compareTo(nameOf(right));
+    };
+
     private static TextToSpeech engine;
     private static volatile State state = State.UNCHECKED;
-    private static String detail = "";
+    private static volatile String detail = "";
+    private static volatile boolean onlineFallback;
+    private static Context appContext;
+    private static int probeGeneration;
+    private static long speechGeneration;
+    private static OnlineUtterance activeOnline;
 
     private VoiceTts() {
     }
@@ -46,14 +104,26 @@ public final class VoiceTts {
     }
 
     /**
-     * Revisa la disponibilidad de una voz española offline. El resultado se entrega en el hilo
-     * principal. Si ya se revisó, {@code changed} se ejecuta de inmediato.
+     * {@code true} cuando la voz disponible es el respaldo MP3 de Google y no el motor TTS
+     * del sistema. La UI puede usar esto para mostrar «Disponible (en línea)».
+     */
+    public static boolean usingOnlineFallback() {
+        return onlineFallback;
+    }
+
+    /**
+     * Revisa la disponibilidad de una voz española. El resultado se entrega en el hilo
+     * principal. Si no hay motor o no hay voz española, activa el respaldo en línea y deja
+     * el estado en {@link State#AVAILABLE}. Si ya se revisó, {@code changed} se ejecuta de
+     * inmediato.
      */
     public static void probe(Context context, Runnable changed) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             MAIN.post(() -> probe(context, changed));
             return;
         }
+        final Context app;
+        final int generation;
         synchronized (LOCK) {
             if (state != State.UNCHECKED) {
                 if (state != State.CHECKING && changed != null) changed.run();
@@ -62,122 +132,744 @@ public final class VoiceTts {
             }
             state = State.CHECKING;
             detail = "";
+            onlineFallback = false;
+            appContext = toAppContext(context);
+            app = appContext;
+            generation = ++probeGeneration;
             if (changed != null) WAITING.add(changed);
         }
-        Context app = context.getApplicationContext();
-        TextToSpeech[] created = new TextToSpeech[1];
-        created[0] = new TextToSpeech(app, status -> MAIN.post(() -> onInit(app, created[0], status)));
+        if (app == null) {
+            onInit(null, null, TextToSpeech.ERROR, generation);
+            return;
+        }
+        final TextToSpeech[] created = new TextToSpeech[1];
+        try {
+            created[0] = new TextToSpeech(app,
+                    status -> MAIN.post(() -> onInit(app, created[0], status, generation)));
+        } catch (RuntimeException error) {
+            Log.w(TAG, "No se pudo crear el motor TTS del sistema.", error);
+            MAIN.post(() -> onInit(app, null, TextToSpeech.ERROR, generation));
+        }
     }
 
-    private static void onInit(Context context, TextToSpeech tts, int status) {
-        State next;
-        String nextDetail;
-        if (status != TextToSpeech.SUCCESS || tts == null) {
-            next = State.ERROR;
-            nextDetail = "No se pudo iniciar el motor de voz del sistema.";
+    private static void onInit(Context app, TextToSpeech tts, int status, int generation) {
+        boolean stale;
+        synchronized (LOCK) {
+            stale = generation != probeGeneration;
+        }
+        if (stale) {
             safeShutdown(tts);
-        } else {
-            Voice offline = pickOfflineSpanish(tts);
-            if (offline != null) {
-                int result = tts.setVoice(offline);
-                if (result == TextToSpeech.SUCCESS) {
-                    next = State.AVAILABLE;
-                    nextDetail = offline.getName() + " (" + offline.getLocale().toLanguageTag() + ")";
-                } else {
-                    next = State.MISSING;
-                    nextDetail = "El motor no aceptó la voz en español.";
-                }
-            } else {
-                next = State.MISSING;
-                nextDetail = "No hay una voz en español sin internet.";
+            return;
+        }
+
+        TextToSpeech ready = null;
+        String nextDetail;
+        boolean nextOnline;
+        if (status == TextToSpeech.SUCCESS && tts != null) {
+            try {
+                nextDetail = configureSystemVoice(tts);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "El motor TTS falló al consultar sus voces.", error);
+                nextDetail = null;
             }
-            if (next == State.AVAILABLE) {
-                tts.setAudioAttributes(new AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build());
+            if (nextDetail != null) {
+                ready = tts;
+                nextOnline = false;
             } else {
-                safeShutdown(tts);
+                nextDetail = ONLINE_DETAIL;
+                nextOnline = true;
+            }
+        } else {
+            nextDetail = ONLINE_DETAIL;
+            nextOnline = true;
+        }
+        if (nextOnline) safeShutdown(tts);
+
+        List<Runnable> callbacks = new ArrayList<>();
+        synchronized (LOCK) {
+            stale = generation != probeGeneration;
+            if (!stale) {
+                engine = ready;
+                onlineFallback = nextOnline;
+                if (nextOnline) appContext = app;
+                state = State.AVAILABLE;
+                detail = nextDetail;
+                callbacks.addAll(WAITING);
+                WAITING.clear();
             }
         }
-        List<Runnable> callbacks;
-        synchronized (LOCK) {
-            if (next == State.AVAILABLE) engine = tts;
-            state = next;
-            detail = nextDetail;
-            callbacks = new ArrayList<>(WAITING);
-            WAITING.clear();
+        if (stale) {
+            if (ready != null) safeShutdown(ready);
+            return;
         }
         for (Runnable callback : callbacks) {
             MAIN.post(callback);
         }
     }
 
-    private static Voice pickOfflineSpanish(TextToSpeech tts) {
-        Set<Voice> voices;
-        try {
-            voices = tts.getVoices();
-        } catch (RuntimeException unavailable) {
-            voices = null;
+    /**
+     * Deja el motor del sistema listo para hablar en español. Devuelve el detalle para la UI
+     * o {@code null} si no hay ninguna opción española utilizable.
+     */
+    private static String configureSystemVoice(TextToSpeech tts) {
+        Set<Voice> voices = safeGetVoices(tts);
+        if (voices == null || voices.isEmpty()) {
+            // Algunos motores no exponen la lista de voces: probamos los idiomas directamente.
+            for (Locale locale : SPANISH_LOCALES) {
+                int result;
+                try {
+                    result = tts.setLanguage(locale);
+                } catch (RuntimeException error) {
+                    result = TextToSpeech.LANG_NOT_SUPPORTED;
+                }
+                if (result >= TextToSpeech.LANG_AVAILABLE) {
+                    applyAudioAttributes(tts);
+                    return describeVoice(safeGetVoice(tts), locale);
+                }
+            }
+            return null;
         }
-        if (voices == null) return null;
-        Voice best = null;
-        int bestScore = Integer.MIN_VALUE;
+
+        List<Voice> offline = new ArrayList<>();
+        List<Voice> online = new ArrayList<>();
         for (Voice voice : voices) {
             if (voice == null || voice.getLocale() == null) continue;
             if (!"es".equalsIgnoreCase(voice.getLocale().getLanguage())) continue;
-            if (voice.isNetworkConnectionRequired()) continue;
-            // Preferir es-CL, luego es-ES, y voces de calidad alta sin depender de red.
-            String country = voice.getLocale().getCountry();
-            int score = voice.getQuality();
-            if ("CL".equalsIgnoreCase(country)) score += 1000;
-            else if ("ES".equalsIgnoreCase(country)) score += 500;
-            if (score > bestScore) {
-                bestScore = score;
-                best = voice;
+            if (voice.isNetworkConnectionRequired()) online.add(voice);
+            else offline.add(voice);
+        }
+        Collections.sort(offline, VOICE_ORDER);
+        Collections.sort(online, VOICE_ORDER);
+
+        // Primero las voces que no necesitan internet; solo si no hay, las que sí.
+        for (Voice voice : offline) {
+            if (selectVoice(tts, voice)) {
+                applyAudioAttributes(tts);
+                return describeVoice(voice, voice.getLocale());
             }
         }
-        return best;
+        for (Voice voice : online) {
+            if (selectVoice(tts, voice)) {
+                applyAudioAttributes(tts);
+                return describeVoice(voice, voice.getLocale());
+            }
+        }
+        return null;
     }
 
-    /** Habla en español. Devuelve false si no hay voz o el motor falló. */
-    public static boolean speak(String text, UtteranceProgressListener listener) {
-        if (text == null || text.trim().isEmpty()) return false;
-        TextToSpeech active;
-        synchronized (LOCK) {
-            if (state != State.AVAILABLE || engine == null) return false;
-            active = engine;
+    private static int voiceScore(Voice voice) {
+        int score = Math.max(0, voice.getQuality());
+        Locale locale = voice.getLocale();
+        String country = locale == null ? "" : locale.getCountry();
+        if ("CL".equalsIgnoreCase(country)) score += 3000;
+        else if ("ES".equalsIgnoreCase(country)) score += 2000;
+        else score += 1000;
+        return score;
+    }
+
+    private static String nameOf(Voice voice) {
+        return voice.getName() == null ? "" : voice.getName();
+    }
+
+    private static String describeVoice(Voice voice, Locale fallbackLocale) {
+        if (voice != null) {
+            Locale locale = voice.getLocale() != null ? voice.getLocale() : fallbackLocale;
+            String tag = locale == null ? "es" : locale.toLanguageTag();
+            String name = voice.getName() == null ? "voz del sistema" : voice.getName();
+            return name + " (" + tag + (voice.isNetworkConnectionRequired() ? ", red" : "") + ")";
         }
+        String tag = fallbackLocale == null ? "es" : fallbackLocale.toLanguageTag();
+        return "voz del sistema (" + tag + ")";
+    }
+
+    private static Set<Voice> safeGetVoices(TextToSpeech tts) {
         try {
-            active.setOnUtteranceProgressListener(listener);
-            active.setSpeechRate(1.0f);
-            active.setPitch(1.0f);
-            return active.speak(text, TextToSpeech.QUEUE_FLUSH, null,
-                    "vibem3u-" + System.nanoTime()) == TextToSpeech.SUCCESS;
+            return tts.getVoices();
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private static Voice safeGetVoice(TextToSpeech tts) {
+        try {
+            return tts.getVoice();
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private static boolean selectVoice(TextToSpeech tts, Voice voice) {
+        try {
+            return tts.setVoice(voice) == TextToSpeech.SUCCESS;
         } catch (RuntimeException error) {
             return false;
         }
     }
 
-    public static void stop() {
-        TextToSpeech active;
-        synchronized (LOCK) {
-            active = engine;
-        }
-        if (active == null) return;
+    private static void applyAudioAttributes(TextToSpeech tts) {
         try {
-            active.stop();
+            tts.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
         } catch (RuntimeException ignored) {
-            // El motor del sistema puede haber desaparecido.
+            // El motor puede no aceptar atributos de audio; la voz sigue funcionando.
         }
     }
 
-    /** Cierra el motor; la próxima consulta lo vuelve a iniciar. */
+    private static Context toAppContext(Context context) {
+        if (context == null) return null;
+        Context app = context.getApplicationContext();
+        return app != null ? app : context;
+    }
+
+    /** Habla en español. Devuelve false solo si no hay voz o el motor falló al arrancar. */
+    public static boolean speak(String text, UtteranceProgressListener listener) {
+        if (text == null || text.trim().isEmpty()) return false;
+        TextToSpeech active;
+        boolean online;
+        synchronized (LOCK) {
+            if (state != State.AVAILABLE) return false;
+            online = onlineFallback;
+            active = engine;
+        }
+        if (online) return speakOnline(text, listener);
+        if (active == null) return false;
+        return speakWithEngine(active, text, listener);
+    }
+
+    private static boolean speakWithEngine(TextToSpeech active, String text,
+                                           UtteranceProgressListener listener) {
+        final long generation;
+        final String utteranceId = "vibem3u-" + System.nanoTime();
+        final GuardedListener guarded;
+        synchronized (LOCK) {
+            if (state != State.AVAILABLE || onlineFallback || engine != active) return false;
+            generation = ++speechGeneration;
+            guarded = new GuardedListener(listener, generation, utteranceId);
+        }
+        try {
+            active.setOnUtteranceProgressListener(guarded);
+            active.setSpeechRate(1.0f);
+            active.setPitch(1.0f);
+            int result = active.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
+            if (result == TextToSpeech.SUCCESS) return true;
+            return switchToOnlineAfterEngineFailure(active, text, listener, generation);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "El motor TTS del sistema falló al hablar.", error);
+            return switchToOnlineAfterEngineFailure(active, text, listener, generation);
+        }
+    }
+
+    /**
+     * Si el motor del sistema existía pero falló al hablar, se pasa al respaldo en línea para
+     * no dejar la respuesta muda. La siguiente consulta seguirá usando el respaldo.
+     */
+    private static boolean switchToOnlineAfterEngineFailure(TextToSpeech failed, String text,
+                                                             UtteranceProgressListener listener,
+                                                             long failedGeneration) {
+        long onlineGeneration = -1L;
+        boolean switched = false;
+        synchronized (LOCK) {
+            if (state == State.AVAILABLE && !onlineFallback && engine == failed
+                    && failedGeneration == speechGeneration) {
+                engine = null;
+                onlineFallback = true;
+                detail = ONLINE_DETAIL;
+                onlineGeneration = ++speechGeneration;
+                switched = true;
+            }
+        }
+        if (!switched) return false;
+        safeShutdown(failed);
+        return speakOnline(text, listener, onlineGeneration);
+    }
+
+    private static boolean speakOnline(String text, UtteranceProgressListener listener) {
+        return speakOnline(text, listener, -1L);
+    }
+
+    private static boolean speakOnline(String text, UtteranceProgressListener listener,
+                                       long expectedGeneration) {
+        OnlineUtterance next;
+        Thread worker;
+        synchronized (LOCK) {
+            if (state != State.AVAILABLE || !onlineFallback) return false;
+            if (expectedGeneration >= 0L && expectedGeneration != speechGeneration) return false;
+            long generation = ++speechGeneration;
+            next = new OnlineUtterance(generation, text, listener, appContext,
+                    "vibem3u-online-" + generation + "-" + System.nanoTime());
+            worker = new Thread(() -> runOnline(next), "vibem3u-tts-online");
+            worker.setDaemon(true);
+            next.worker = worker;
+            OnlineUtterance previous = activeOnline;
+            activeOnline = next;
+            if (previous != null) cancelOnlineLocked(previous);
+        }
+        worker.start();
+        return true;
+    }
+
+    private static void runOnline(OnlineUtterance utterance) {
+        boolean success = false;
+        try {
+            Context context = utterance.context;
+            if (context == null || context.getCacheDir() == null) {
+                Log.w(TAG, "No hay caché para reproducir la voz en línea.");
+                return;
+            }
+            List<String> chunks = VoiceTtsText.split(utterance.text, ONLINE_CHUNK_CHARS);
+            if (chunks.isEmpty()) return;
+            File cacheDir = context.getCacheDir();
+            for (String chunk : chunks) {
+                if (!isCurrentOnline(utterance)) return;
+                File file;
+                try {
+                    file = File.createTempFile("vibem3u-tts-", ".mp3", cacheDir);
+                } catch (IOException | RuntimeException error) {
+                    Log.w(TAG, "No se pudo crear el temporal de la voz en línea.", error);
+                    return;
+                }
+                utterance.currentFile = file;
+                try {
+                    if (!downloadChunk(utterance, chunk, file)) return;
+                    if (!isCurrentOnline(utterance)) return;
+                    if (!playChunk(utterance, file)) return;
+                } finally {
+                    utterance.currentFile = null;
+                    deleteQuietly(file);
+                }
+            }
+            success = true;
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Fallo inesperado de la voz en línea.", error);
+        } finally {
+            File leftover = utterance.currentFile;
+            if (leftover != null) {
+                utterance.currentFile = null;
+                deleteQuietly(leftover);
+            }
+            finishOnline(utterance, success);
+        }
+    }
+
+    private static boolean downloadChunk(OnlineUtterance utterance, String chunk, File target) {
+        for (String endpoint : GOOGLE_TTS_ENDPOINTS) {
+            if (!isCurrentOnline(utterance)) return false;
+            HttpUrl base = HttpUrl.parse(endpoint);
+            if (base == null) continue;
+            HttpUrl url = base.newBuilder()
+                    .addQueryParameter("ie", "UTF-8")
+                    .addQueryParameter("client", "tw-ob")
+                    .addQueryParameter("tl", "es")
+                    .addQueryParameter("q", chunk)
+                    .build();
+            Request request = new Request.Builder()
+                    .url(url)
+                    .header("User-Agent", BROWSER_USER_AGENT)
+                    .header("Accept", "audio/mpeg, audio/*;q=0.9, */*;q=0.5")
+                    .build();
+            Call call = OnlineHttp.CLIENT.newCall(request);
+            utterance.call = call;
+            Response response = null;
+            try {
+                response = call.execute();
+                if (!isCurrentOnline(utterance)) return false;
+                if (!response.isSuccessful()) {
+                    Log.w(TAG, "Google TTS respondió HTTP " + response.code() + ".");
+                    continue;
+                }
+                String type = response.header("Content-Type", "");
+                String lowerType = type == null ? "" : type.toLowerCase(Locale.US);
+                if (!lowerType.isEmpty()
+                        && !lowerType.startsWith("audio/")
+                        && !lowerType.startsWith("application/octet-stream")) {
+                    Log.w(TAG, "Google TTS devolvió un tipo inesperado: " + type + ".");
+                    continue;
+                }
+                ResponseBody body = response.body();
+                if (body == null) continue;
+                long total = 0;
+                try (InputStream input = body.byteStream();
+                     OutputStream output = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[8192];
+                    int read;
+                    while ((read = input.read(buffer)) != -1) {
+                        if (!isCurrentOnline(utterance)) return false;
+                        total += read;
+                        if (total > MAX_AUDIO_BYTES) {
+                            Log.w(TAG, "Google TTS devolvió un audio demasiado grande.");
+                            return false;
+                        }
+                        output.write(buffer, 0, read);
+                    }
+                    output.flush();
+                }
+                if (target.length() > 0) return true;
+            } catch (IOException | RuntimeException error) {
+                if (!isCurrentOnline(utterance)) return false;
+                Log.w(TAG, "No se pudo descargar la voz en línea: "
+                        + error.getClass().getSimpleName() + ".");
+            } finally {
+                utterance.call = null;
+                if (response != null) {
+                    try {
+                        response.close();
+                    } catch (RuntimeException ignored) {
+                        // La conexión ya estaba cerrada.
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean playChunk(OnlineUtterance utterance, File file) {
+        if (!isCurrentOnline(utterance)) return false;
+        ChunkWait wait = new ChunkWait();
+        utterance.wait = wait;
+        MAIN.post(() -> startOnlinePlayback(utterance, file, wait));
+        boolean completed = wait.await(PLAY_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        utterance.wait = null;
+        if (!completed) MAIN.post(() -> releaseOnlinePlayer(utterance));
+        return completed;
+    }
+
+    private static void startOnlinePlayback(OnlineUtterance utterance, File file, ChunkWait wait) {
+        if (!isCurrentOnline(utterance)) {
+            wait.complete(false);
+            return;
+        }
+        try {
+            MediaPlayer player = new MediaPlayer();
+            synchronized (LOCK) {
+                if (!isCurrentOnlineLocked(utterance)) {
+                    wait.complete(false);
+                    releaseMediaPlayer(player);
+                    return;
+                }
+                utterance.player = player;
+            }
+            player.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build());
+            player.setDataSource(file.getAbsolutePath());
+            player.setOnPreparedListener(mp -> {
+                if (!isCurrentOnline(utterance)) {
+                    wait.complete(false);
+                    releaseOnlinePlayer(utterance);
+                    return;
+                }
+                try {
+                    mp.start();
+                } catch (RuntimeException error) {
+                    Log.w(TAG, "No se pudo iniciar la reproducción de la voz en línea.", error);
+                    releaseOnlinePlayer(utterance);
+                    wait.complete(false);
+                    return;
+                }
+                if (!utterance.started) {
+                    utterance.started = true;
+                    safeOnStart(utterance.listener, utterance.utteranceId);
+                }
+            });
+            player.setOnCompletionListener(mp -> {
+                releaseOnlinePlayer(utterance);
+                wait.complete(true);
+            });
+            player.setOnErrorListener((mp, what, extra) -> {
+                Log.w(TAG, "MediaPlayer falló con la voz en línea (" + what + "/" + extra + ").");
+                releaseOnlinePlayer(utterance);
+                wait.complete(false);
+                return true;
+            });
+            player.prepareAsync();
+        } catch (IOException | RuntimeException error) {
+            Log.w(TAG, "No se pudo preparar la voz en línea.", error);
+            releaseOnlinePlayer(utterance);
+            wait.complete(false);
+        }
+    }
+
+    private static void finishOnline(OnlineUtterance utterance, boolean success) {
+        MAIN.post(() -> {
+            boolean current;
+            synchronized (LOCK) {
+                current = !utterance.cancelled
+                        && utterance.generation == speechGeneration
+                        && activeOnline == utterance;
+                if (current) activeOnline = null;
+            }
+            if (!current) return;
+            releaseOnlinePlayer(utterance);
+            if (success) {
+                if (!utterance.started) {
+                    utterance.started = true;
+                    safeOnStart(utterance.listener, utterance.utteranceId);
+                }
+                safeOnDone(utterance.listener, utterance.utteranceId);
+            } else {
+                safeOnError(utterance.listener, utterance.utteranceId);
+            }
+        });
+    }
+
+    private static boolean isCurrentOnline(OnlineUtterance utterance) {
+        synchronized (LOCK) {
+            return isCurrentOnlineLocked(utterance);
+        }
+    }
+
+    private static boolean isCurrentOnlineLocked(OnlineUtterance utterance) {
+        return !utterance.cancelled
+                && utterance.generation == speechGeneration
+                && activeOnline == utterance;
+    }
+
+    /** Cancela una locución en línea. Se llama con {@link #LOCK} tomado. */
+    private static void cancelOnlineLocked(OnlineUtterance utterance) {
+        utterance.cancelled = true;
+        Call call = utterance.call;
+        if (call != null) {
+            try {
+                call.cancel();
+            } catch (RuntimeException ignored) {
+                // La descarga ya había terminado.
+            }
+        }
+        ChunkWait wait = utterance.wait;
+        if (wait != null) wait.complete(false);
+        Thread worker = utterance.worker;
+        if (worker != null && worker != Thread.currentThread()) worker.interrupt();
+        File file = utterance.currentFile;
+        Runnable release = () -> {
+            releaseOnlinePlayer(utterance);
+            deleteQuietly(file);
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) release.run();
+        else MAIN.post(release);
+    }
+
+    private static void releaseOnlinePlayer(OnlineUtterance utterance) {
+        MediaPlayer player;
+        synchronized (LOCK) {
+            player = utterance.player;
+            utterance.player = null;
+        }
+        releaseMediaPlayer(player);
+    }
+
+    private static void releaseMediaPlayer(MediaPlayer player) {
+        if (player == null) return;
+        try {
+            player.stop();
+        } catch (RuntimeException ignored) {
+            // No estaba preparado o ya se había detenido.
+        }
+        try {
+            player.release();
+        } catch (RuntimeException ignored) {
+            // Ya estaba liberado.
+        }
+    }
+
+    private static void deleteQuietly(File file) {
+        if (file == null) return;
+        try {
+            if (file.exists()) file.delete();
+        } catch (RuntimeException ignored) {
+            // La caché del sistema se encargará del archivo.
+        }
+    }
+
+    private static final class ChunkWait {
+        private final CountDownLatch latch = new CountDownLatch(1);
+        private boolean done;
+        private boolean succeeded;
+
+        synchronized void complete(boolean success) {
+            if (done) return;
+            done = true;
+            succeeded = success;
+            latch.countDown();
+        }
+
+        boolean await(long timeout, TimeUnit unit) {
+            try {
+                return latch.await(timeout, unit) && succeeded;
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+    }
+
+    private static final class OnlineUtterance {
+        final long generation;
+        final String text;
+        final UtteranceProgressListener listener;
+        final Context context;
+        final String utteranceId;
+        volatile boolean cancelled;
+        volatile boolean started;
+        volatile Call call;
+        volatile MediaPlayer player;
+        volatile Thread worker;
+        volatile ChunkWait wait;
+        volatile File currentFile;
+
+        OnlineUtterance(long generation, String text, UtteranceProgressListener listener,
+                        Context context, String utteranceId) {
+            this.generation = generation;
+            this.text = text;
+            this.listener = listener;
+            this.context = context;
+            this.utteranceId = utteranceId;
+        }
+    }
+
+    /**
+     * Envuelve al listener del sistema para que un {@code onDone} o {@code onError} atrasado
+     * de una locución reemplazada o detenida no llegue al reproductor.
+     */
+    private static final class GuardedListener extends UtteranceProgressListener {
+        private final UtteranceProgressListener delegate;
+        private final long generation;
+        private final String utteranceId;
+
+        GuardedListener(UtteranceProgressListener delegate, long generation, String utteranceId) {
+            this.delegate = delegate;
+            this.generation = generation;
+            this.utteranceId = utteranceId;
+        }
+
+        private boolean alive(String id) {
+            if (id == null || !utteranceId.equals(id)) return false;
+            synchronized (LOCK) {
+                return generation == speechGeneration;
+            }
+        }
+
+        @Override
+        public void onStart(String id) {
+            if (alive(id)) safeOnStart(delegate, id);
+        }
+
+        @Override
+        public void onDone(String id) {
+            if (alive(id)) safeOnDone(delegate, id);
+        }
+
+        @Override
+        public void onError(String id) {
+            if (alive(id)) safeOnError(delegate, id);
+        }
+
+        @Override
+        public void onError(String id, int errorCode) {
+            if (!alive(id) || delegate == null) return;
+            try {
+                delegate.onError(id, errorCode);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "El listener TTS falló en onError.", error);
+            }
+        }
+
+        @Override
+        public void onStop(String id, boolean interrupted) {
+            if (!alive(id) || delegate == null) return;
+            try {
+                delegate.onStop(id, interrupted);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "El listener TTS falló en onStop.", error);
+            }
+        }
+
+        @Override
+        public void onBeginSynthesis(String id, int sampleRateInHz, int audioFormat,
+                                     int channelCount) {
+            if (!alive(id) || delegate == null) return;
+            try {
+                delegate.onBeginSynthesis(id, sampleRateInHz, audioFormat, channelCount);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "El listener TTS falló en onBeginSynthesis.", error);
+            }
+        }
+
+        @Override
+        public void onAudioAvailable(String id, byte[] audio) {
+            if (!alive(id) || delegate == null) return;
+            try {
+                delegate.onAudioAvailable(id, audio);
+            } catch (RuntimeException error) {
+                Log.w(TAG, "El listener TTS falló en onAudioAvailable.", error);
+            }
+        }
+    }
+
+    private static void safeOnStart(UtteranceProgressListener listener, String utteranceId) {
+        if (listener == null) return;
+        try {
+            listener.onStart(utteranceId);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "El listener TTS falló en onStart.", error);
+        }
+    }
+
+    private static void safeOnDone(UtteranceProgressListener listener, String utteranceId) {
+        if (listener == null) return;
+        try {
+            listener.onDone(utteranceId);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "El listener TTS falló en onDone.", error);
+        }
+    }
+
+    private static void safeOnError(UtteranceProgressListener listener, String utteranceId) {
+        if (listener == null) return;
+        try {
+            listener.onError(utteranceId);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "El listener TTS falló en onError.", error);
+        }
+    }
+
+    /**
+     * Detiene la locución actual. Una locución en línea cancelada no emite {@code onDone} ni
+     * {@code onError}; además se libera el MediaPlayer y se borra el temporal.
+     */
+    public static void stop() {
+        TextToSpeech active;
+        synchronized (LOCK) {
+            speechGeneration++;
+            active = engine;
+            OnlineUtterance online = activeOnline;
+            activeOnline = null;
+            if (online != null) cancelOnlineLocked(online);
+        }
+        if (active != null) {
+            try {
+                active.stop();
+            } catch (RuntimeException ignored) {
+                // El motor del sistema puede haber desaparecido.
+            }
+        }
+    }
+
+    /** Cierra motor y respaldo; la próxima consulta vuelve a iniciar todo. */
     public static void close() {
         TextToSpeech active;
         synchronized (LOCK) {
+            probeGeneration++;
+            speechGeneration++;
             active = engine;
             engine = null;
+            OnlineUtterance online = activeOnline;
+            activeOnline = null;
+            if (online != null) cancelOnlineLocked(online);
+            onlineFallback = false;
+            appContext = null;
             state = State.UNCHECKED;
             detail = "";
             WAITING.clear();
