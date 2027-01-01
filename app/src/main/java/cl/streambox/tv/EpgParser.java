@@ -128,8 +128,11 @@ public final class EpgParser {
 
     private static final class ProgrammeHandler extends DefaultHandler {
         private final List<EpgProgramme> programmes = new ArrayList<>();
-        /** 0.6.26: una sola copia de cada canal, título y sinopsis repetidos. */
+        /** 0.6.26: una sola copia de cada canal, título, sinopsis y categoría repetidos. */
         private final java.util.HashMap<String, String> pool = new java.util.HashMap<>();
+        /** Listas de categorías idénticas compartidas dentro de esta guía. */
+        private final java.util.Map<java.util.List<String>, java.util.List<String>> categoryPool =
+                new java.util.HashMap<>();
         /** {@code <channel id="X" data-guide-of="Y">}: X usa la guía de Y (0.6.27). */
         private final java.util.LinkedHashMap<String, String> aliases = new java.util.LinkedHashMap<>();
         private String channelId;
@@ -185,7 +188,7 @@ public final class EpgParser {
                     && text.length() <= EpgProgramme.MAX_DESCRIPTION_CHARS * 2) {
                 text.append(chars, start, length);
             } else if (readingCategory
-                    && text.length() <= EpgCategories.MAX_CATEGORY_CHARS * 8) {
+                    && text.length() <= EpgProgramme.MAX_CATEGORY_CHARS * 8) {
                 text.append(chars, start, length);
             }
         }
@@ -204,8 +207,8 @@ public final class EpgParser {
                 text = null;
             } else if ("category".equalsIgnoreCase(qName) && readingCategory) {
                 if (categories == null) categories = new ArrayList<>(2);
-                if (categories.size() < EpgCategories.MAX_CATEGORIES_PER_PROGRAMME * 2) {
-                    String candidate = EpgCategories.normalizeLabel(text.toString());
+                if (categories.size() < EpgProgramme.MAX_CATEGORIES * 2) {
+                    String candidate = EpgProgramme.normalizeCategory(text.toString());
                     if (!candidate.isEmpty()) {
                         categories.add(EpgSnapshotCache.pooled(pool, candidate));
                     }
@@ -215,13 +218,18 @@ public final class EpgParser {
             } else if ("programme".equalsIgnoreCase(qName)) {
                 if (channelId != null && !AppStrings.isBlank(channelId) && title != null
                         && startMillis >= 0 && stopMillis > startMillis) {
-                    programmes.add(new EpgProgramme(
+                    // La sinopsis se normaliza antes de poolear: dos textos que solo difieren en
+                    // espacios o largo comparten la misma copia ya limpia.
+                    String normalizedDescription = EpgSnapshotCache.pooled(
+                            pool, EpgProgramme.normalizeDescription(description));
+                    programmes.add(EpgProgramme.fromParser(
                             EpgSnapshotCache.pooled(pool, channelId),
                             EpgSnapshotCache.pooled(pool, title),
                             startMillis,
                             stopMillis,
-                            EpgSnapshotCache.pooled(pool, description),
-                            categories));
+                            normalizedDescription,
+                            categories,
+                            categoryPool));
                 }
                 channelId = null;
                 title = null;

@@ -491,12 +491,17 @@ abstract class MainGuide extends MainOverlays {
         try {
             URI uri = URI.create(url);
             EpgData local = null;
-            try {
-                local = epgRepository.loadCached(uri);
-            } catch (Exception ignored) {
-                // Sin caché legible se intenta la descarga igual.
+            if (!hadData) {
+                try {
+                    local = epgRepository.loadCached(uri);
+                } catch (Exception ignored) {
+                    // Sin caché legible se intenta la descarga igual.
+                }
             }
-            EpgRepository.LoadResult result = epgRepository.downloadIfChanged(uri, local == null);
+            // Si la guía ya está en memoria, descartar el snapshot guardado y reconstruirlo
+            // completo cada 5 min era puro trabajo y memoria temporal. Solo se revalida.
+            EpgRepository.LoadResult result =
+                    epgRepository.downloadIfChanged(uri, !hadData && local == null);
             EpgData data = result.getData();
             if (data == null && !hadData) data = local;
             if (data != null && (result.isChanged() || !hadData)) {

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 public final class EpgProgramme {
@@ -88,7 +89,11 @@ public final class EpgProgramme {
                 channelId, title, startMillis, stopMillis, description, Collections.emptyList(), true);
     }
 
-    /** Instantánea con categorías (formato v4); las etiquetas se guardan ya limpias. */
+    /**
+     * Instantánea confiable (formato v4): la descripción ya está normalizada y las etiquetas se
+     * guardaron limpias. La lista recibida es inmutable y puede estar compartida entre programas;
+     * por eso no se vuelve a normalizar ni se copia.
+     */
     static EpgProgramme fromSnapshot(
             String channelId,
             String title,
@@ -103,7 +108,31 @@ public final class EpgProgramme {
                 startMillis,
                 stopMillis,
                 description,
-                normalizeCategories(categories),
+                categories == null || categories.isEmpty() ? Collections.emptyList() : categories,
+                true
+        );
+    }
+
+    /**
+     * Programa armado desde XMLTV: normaliza la sinopsis y las categorías una sola vez y comparte
+     * las listas de categorías idénticas con otros programas del mismo parseo.
+     */
+    static EpgProgramme fromParser(
+            String channelId,
+            String title,
+            long startMillis,
+            long stopMillis,
+            String description,
+            List<String> categories,
+            Map<List<String>, List<String>> categoryPool
+    ) {
+        return new EpgProgramme(
+                channelId,
+                title,
+                startMillis,
+                stopMillis,
+                normalizeDescription(description),
+                normalizeAndInternCategories(categories, categoryPool),
                 true
         );
     }
@@ -116,7 +145,14 @@ public final class EpgProgramme {
         if (first == null) return second;
         if (second == null) return first;
         String mergedDescription = first.description.isEmpty() ? second.description : first.description;
-        List<String> mergedCategories = mergeCategories(first.categories, second.categories);
+        List<String> mergedCategories;
+        if (first.categories.isEmpty()) {
+            mergedCategories = second.categories;
+        } else if (second.categories.isEmpty()) {
+            mergedCategories = first.categories;
+        } else {
+            mergedCategories = mergeCategories(first.categories, second.categories);
+        }
         return new EpgProgramme(
                 first.channelId,
                 first.title,
@@ -237,6 +273,29 @@ public final class EpgProgramme {
             if (result.size() >= MAX_CATEGORIES) break;
         }
         return result.isEmpty() ? Collections.emptyList() : Collections.unmodifiableList(result);
+    }
+
+    /**
+     * Normaliza las categorías y comparte la lista resultante dentro de {@code categoryPool}
+     * (local a un parseo o carga; no se guarda entre guías).
+     */
+    static List<String> normalizeAndInternCategories(
+            List<String> values, Map<List<String>, List<String>> categoryPool) {
+        return internCategories(normalizeCategories(values), categoryPool);
+    }
+
+    /**
+     * Devuelve la misma lista si su contenido ya está en {@code categoryPool}. La lista recibida
+     * debe ser inmutable y estar normalizada; sin pool se devuelve tal cual.
+     */
+    static List<String> internCategories(
+            List<String> normalized, Map<List<String>, List<String>> categoryPool) {
+        if (normalized == null || normalized.isEmpty()) return Collections.emptyList();
+        if (categoryPool == null) return normalized;
+        List<String> existing = categoryPool.get(normalized);
+        if (existing != null) return existing;
+        categoryPool.put(normalized, normalized);
+        return normalized;
     }
 
     /** Une dos listas de categorías limpias y sin duplicados. */

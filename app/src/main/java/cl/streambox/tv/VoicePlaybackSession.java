@@ -66,6 +66,9 @@ final class VoicePlaybackSession {
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final VoiceRecorder recorder = new VoiceRecorder();
+    private final Object engineLock = new Object();
+    private long engineLease;
+    private boolean engineLoadStarted;
 
     private Dialog dialog;
     private TextView stateView;
@@ -202,13 +205,34 @@ final class VoicePlaybackSession {
         created.show();
         SceneDialog.hideSystemBars(created);
 
-        new Thread(() -> {
-            if (!destroyed) VoiceEngine.load(activity.getApplicationContext());
-        }, "vibem3u-voice-load").start();
+        preloadEngine();
         if (LabsSettings.respondEnabled(prefs)) {
             VoiceTts.probe(activity, null);
         }
         if (hardware) beginTalk(activeHardwareKey);
+    }
+
+    /**
+     * Reserva un lease de voz antes de cargar el modelo. Si la sesión se cierra mientras carga,
+     * el propio hilo lo libera; así el modelo no queda retenido sin dueño.
+     */
+    private void preloadEngine() {
+        synchronized (engineLock) {
+            if (engineLoadStarted || destroyed) return;
+            engineLoadStarted = true;
+        }
+        new Thread(() -> {
+            long lease = VoiceEngine.loadLease(activity.getApplicationContext());
+            long toRelease = 0L;
+            synchronized (engineLock) {
+                if (destroyed) {
+                    toRelease = lease;
+                } else {
+                    engineLease = lease;
+                }
+            }
+            if (toRelease != 0L) VoiceEngine.releaseLeaseAsync(toRelease);
+        }, "vibem3u-voice-load").start();
     }
 
     /** Cierra el panel y libera micrófono, TTS y modelo. */
@@ -248,7 +272,12 @@ final class VoicePlaybackSession {
 
     private void cleanup() {
         if (destroyed) return;
-        destroyed = true;
+        long lease;
+        synchronized (engineLock) {
+            destroyed = true;
+            lease = engineLease;
+            engineLease = 0L;
+        }
         recording = false;
         activeHardwareKey = 0;
         recordingKeyCode = 0;
@@ -261,7 +290,7 @@ final class VoicePlaybackSession {
         pendingSpeech = null;
         VoiceTts.stop();
         restoreSpeechVolume();
-        new Thread(VoiceEngine::release, "vibem3u-voice-release").start();
+        if (lease != 0L) VoiceEngine.releaseLeaseAsync(lease);
         activity.onVoiceSessionClosed(this);
     }
 

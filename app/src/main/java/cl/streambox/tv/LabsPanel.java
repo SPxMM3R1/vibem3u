@@ -153,13 +153,21 @@ final class LabsPanel {
         voiceSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (suppress) return;
             prefs.edit().putBoolean(LabsSettings.KEY_VOICE_ENABLED, checked).apply();
-            if (!checked) VoiceTts.stop();
+            if (!checked) {
+                // stop() cierra el motor TTS y descarta callbacks de sonda; la disponibilidad
+                // ya comprobada se conserva para que el estado visible no cambie.
+                probingTts = false;
+                VoiceTts.stop();
+            }
             refresh();
         });
         respondSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (suppress) return;
             prefs.edit().putBoolean(LabsSettings.KEY_VOICE_RESPOND, checked).apply();
-            if (!checked) VoiceTts.stop();
+            if (!checked) {
+                probingTts = false;
+                VoiceTts.stop();
+            }
             refresh();
         });
         refresh();
@@ -245,6 +253,9 @@ final class LabsPanel {
 
     void onDestroy() {
         destroyed = true;
+        // La sonda de disponibilidad no debe dejar el motor TTS enlazado ni callbacks que
+        // retengan la Activity de Opciones. Se conserva el estado AVAILABLE ya comprobado.
+        VoiceTts.releaseEngine();
         if (pinDialog != null && pinDialog.isShowing()) {
             try {
                 pinDialog.dismiss();
@@ -302,7 +313,9 @@ final class LabsPanel {
         intro.setText(unlocked ? R.string.labs_intro : R.string.labs_locked_intro);
         if (!unlocked) return;
 
-        boolean supported = VoiceEngine.isSupportedAbi() && VoiceEngine.libraryAvailable();
+        // Solo ABI: no cargar libtinyasr_jni.so por mostrar/desbloquear Labs. El motor se
+        // carga recién al abrir una sesión de voz o una prueba real.
+        boolean supported = VoiceEngine.isSupportedAbi();
         VoiceTts.State ttsState = VoiceTts.state();
         if (!probingTts && (ttsState == VoiceTts.State.UNCHECKED
                 || ttsState == VoiceTts.State.CHECKING)) {
@@ -519,7 +532,7 @@ final class LabsPanel {
                 R.string.labs_voice_fn_controls_detail));
         guide.setText(functionText(R.string.labs_voice_fn_guide_title,
                 R.string.labs_voice_fn_guide_detail));
-        boolean supported = VoiceEngine.isSupportedAbi() && VoiceEngine.libraryAvailable();
+        boolean supported = VoiceEngine.isSupportedAbi();
         boolean voiceOn = supported && prefs.getBoolean(LabsSettings.KEY_VOICE_ENABLED, false);
         message.setText(voiceOn ? R.string.labs_voice_functions_message
                 : R.string.labs_voice_functions_message_locked);
@@ -628,9 +641,9 @@ final class LabsPanel {
         confirm(R.string.labs_reset_confirm_title, R.string.labs_reset_confirm_message,
                 R.string.labs_reset_title, () -> {
                     LabsSettings.reset(prefs);
-                    VoiceTts.stop();
-                    VoiceEngine.release();
+                    probingTts = false;
                     VoiceTts.close();
+                    VoiceEngine.releaseIfIdleAsync();
                     activity.refreshImageQuality();
                     refresh();
                     Toast.makeText(activity, R.string.labs_reset_done, Toast.LENGTH_SHORT).show();
@@ -641,8 +654,9 @@ final class LabsPanel {
         confirm(R.string.labs_lock_confirm_title, R.string.labs_lock_confirm_message,
                 R.string.labs_lock_title, () -> {
                     LabsAccess.lock();
-                    VoiceTts.stop();
-                    VoiceEngine.release();
+                    probingTts = false;
+                    VoiceTts.releaseEngine();
+                    VoiceEngine.releaseIfIdleAsync();
                     refresh();
                     View first = firstFocus();
                     if (first != null) first.requestFocus();

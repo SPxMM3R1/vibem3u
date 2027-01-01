@@ -77,6 +77,12 @@ versionName = "0.7.23"
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+
+    androidResources {
+        // Los modelos ya vienen en gzip; volver a deflate en el APK solo agrega trabajo de
+        // inflado en la primera carga de voz (el almacenamiento usa casi el mismo tamaño).
+        noCompress += "gz"
+    }
 }
 
 dependencies {

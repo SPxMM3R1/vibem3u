@@ -101,6 +101,14 @@ public final class EpgData {
         snapshotSignature = 31L * signatureFor(this.programmes) + guideAliases.hashCode();
     }
 
+    /**
+     * Índice para listas ya ordenadas por {@link #IDENTITY_ORDER} y sin nulos, como las que
+     * escribe y lee {@link EpgSnapshotCache}. Evita copiar y volver a ordenar la lista.
+     */
+    static EpgData fromOrderedSnapshot(List<EpgProgramme> programmes, Map<String, String> aliases) {
+        return new EpgData(programmes, aliases, true);
+    }
+
     public static EpgData empty() { return EMPTY; }
 
     /**
@@ -115,17 +123,17 @@ public final class EpgData {
         List<EpgProgramme> merged = new ArrayList<>();
         Map<String, String> aliases = new LinkedHashMap<>();
         EpgData only = null;
-        int nonNullDataSets = 0;
+        int nonEmptyDataSets = 0;
         for (EpgData data : dataSets) {
-            if (data != null) {
-                nonNullDataSets++;
+            if (data != null && data.programmeCount > 0) {
+                nonEmptyDataSets++;
                 only = data;
                 merged.addAll(data.programmes);
                 aliases.putAll(data.guideAliases);
             }
         }
         if (merged.isEmpty()) return EMPTY;
-        if (nonNullDataSets == 1 && only != null) return only;
+        if (nonEmptyDataSets == 1 && only != null) return only;
         mergeDuplicateProgrammes(merged);
         return new EpgData(merged, aliases, true);
     }

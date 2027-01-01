@@ -75,6 +75,39 @@ public final class EpgDataTest {
     }
 
     @Test
+    public void mergeIgnoresEmptySnapshotsAndAvoidsReindexing() {
+        EpgData one = new EpgData(List.of(
+                new EpgProgramme("a", "A", 1_000L, 2_000L, "", List.of("Acción"))
+        ));
+        EpgData empty = new EpgData(Collections.emptyList());
+
+        assertSame(one, EpgData.merge(Arrays.asList(empty, one)));
+        assertSame(one, EpgData.merge(Arrays.asList(one, empty)));
+        assertSame(EpgData.empty(), EpgData.merge(Arrays.asList(
+                empty, new EpgData(Collections.emptyList()))));
+        assertEquals(1, EpgData.merge(Arrays.asList(one, empty)).getProgrammeCount());
+    }
+
+    @Test
+    public void programmeMergeReusesSharedCategoriesWhenOnlyOneSideHasThem() {
+        EpgProgramme withCategories = new EpgProgramme(
+                "a", "Título", 1_000L, 2_000L, "", Arrays.asList("Acción", "Drama"));
+        EpgProgramme withoutCategories = new EpgProgramme(
+                "a", "Título", 1_000L, 2_000L, "");
+
+        EpgProgramme mergedFirst = EpgProgramme.merge(withCategories, withoutCategories);
+        assertSame(withCategories.getCategories(), mergedFirst.getCategories());
+
+        EpgProgramme mergedSecond = EpgProgramme.merge(withoutCategories, withCategories);
+        assertSame(withCategories.getCategories(), mergedSecond.getCategories());
+
+        EpgProgramme withSynopsis = new EpgProgramme(
+                "a", "Título", 1_000L, 2_000L, "Sinopsis");
+        assertEquals("Sinopsis", EpgProgramme.merge(withoutCategories, withSynopsis)
+                .getDescription());
+    }
+
+    @Test
     public void mergeUnionsCategoriesOfIdenticalProgrammes() {
         EpgProgramme first = new EpgProgramme(
                 "a", "Acción total", 1_000L, 2_000L, "",

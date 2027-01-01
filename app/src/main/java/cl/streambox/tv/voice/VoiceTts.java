@@ -83,7 +83,15 @@ public final class VoiceTts {
         return nameOf(left).compareTo(nameOf(right));
     };
 
+    /** Motor del sistema listo para hablar; se cierra al terminar la locución o al parar. */
     private static TextToSpeech engine;
+    /** TextToSpeech temporal de la sonda de disponibilidad; nunca queda enlazado. */
+    private static TextToSpeech probeTts;
+    /** TextToSpeech que se está inicializando para una locución. */
+    private static TextToSpeech connectingEngine;
+    private static boolean engineStarting;
+    private static int engineInitGeneration;
+    private static SpeechRequest pendingSpeech;
     private static volatile State state = State.UNCHECKED;
     private static volatile String detail = "";
     private static volatile boolean onlineFallback;
@@ -113,9 +121,10 @@ public final class VoiceTts {
 
     /**
      * Revisa la disponibilidad de una voz española. El resultado se entrega en el hilo
-     * principal. Si no hay motor o no hay voz española, activa el respaldo en línea y deja
-     * el estado en {@link State#AVAILABLE}. Si ya se revisó, {@code changed} se ejecuta de
-     * inmediato.
+     * principal. La sonda usa un TextToSpeech temporal que se cierra al terminar: el motor
+     * no queda enlazado si después no se habla. Si no hay motor o no hay voz española, deja
+     * activo el respaldo en línea en el estado. Si ya se revisó, {@code changed} se ejecuta
+     * de inmediato.
      */
     public static void probe(Context context, Runnable changed) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
@@ -139,57 +148,47 @@ public final class VoiceTts {
             if (changed != null) WAITING.add(changed);
         }
         if (app == null) {
-            onInit(null, null, TextToSpeech.ERROR, generation);
+            onProbeInit(null, null, TextToSpeech.ERROR, generation);
             return;
         }
         final TextToSpeech[] created = new TextToSpeech[1];
         try {
             created[0] = new TextToSpeech(app,
-                    status -> MAIN.post(() -> onInit(app, created[0], status, generation)));
+                    status -> MAIN.post(() -> onProbeInit(app, created[0], status, generation)));
         } catch (RuntimeException error) {
             Log.w(TAG, "No se pudo crear el motor TTS del sistema.", error);
-            MAIN.post(() -> onInit(app, null, TextToSpeech.ERROR, generation));
-        }
-    }
-
-    private static void onInit(Context app, TextToSpeech tts, int status, int generation) {
-        boolean stale;
-        synchronized (LOCK) {
-            stale = generation != probeGeneration;
-        }
-        if (stale) {
-            safeShutdown(tts);
+            onProbeInit(app, null, TextToSpeech.ERROR, generation);
             return;
         }
+        boolean tracked;
+        synchronized (LOCK) {
+            tracked = generation == probeGeneration && state == State.CHECKING;
+            if (tracked) probeTts = created[0];
+        }
+        if (!tracked) safeShutdown(created[0]);
+    }
 
-        TextToSpeech ready = null;
-        String nextDetail;
-        boolean nextOnline;
+    private static void onProbeInit(Context app, TextToSpeech tts, int status, int generation) {
+        String nextDetail = ONLINE_DETAIL;
+        boolean nextOnline = true;
         if (status == TextToSpeech.SUCCESS && tts != null) {
             try {
-                nextDetail = configureSystemVoice(tts);
+                String configured = configureSystemVoice(tts);
+                if (configured != null) {
+                    nextDetail = configured;
+                    nextOnline = false;
+                }
             } catch (RuntimeException error) {
                 Log.w(TAG, "El motor TTS falló al consultar sus voces.", error);
-                nextDetail = null;
             }
-            if (nextDetail != null) {
-                ready = tts;
-                nextOnline = false;
-            } else {
-                nextDetail = ONLINE_DETAIL;
-                nextOnline = true;
-            }
-        } else {
-            nextDetail = ONLINE_DETAIL;
-            nextOnline = true;
         }
-        if (nextOnline) safeShutdown(tts);
 
         List<Runnable> callbacks = new ArrayList<>();
+        boolean stale;
         synchronized (LOCK) {
+            if (probeTts == tts) probeTts = null;
             stale = generation != probeGeneration;
             if (!stale) {
-                engine = ready;
                 onlineFallback = nextOnline;
                 if (nextOnline) appContext = app;
                 state = State.AVAILABLE;
@@ -198,10 +197,9 @@ public final class VoiceTts {
                 WAITING.clear();
             }
         }
-        if (stale) {
-            if (ready != null) safeShutdown(ready);
-            return;
-        }
+        // La sonda nunca deja el motor enlazado: solo confirma si hay voz del sistema.
+        if (tts != null) safeShutdown(tts);
+        if (stale) return;
         for (Runnable callback : callbacks) {
             MAIN.post(callback);
         }
@@ -323,41 +321,195 @@ public final class VoiceTts {
         return app != null ? app : context;
     }
 
-    /** Habla en español. Devuelve false solo si no hay voz o el motor falló al arrancar. */
+    /**
+     * Habla en español. Devuelve false solo si no hay voz o el motor falló al arrancar. Si la
+     * comprobación de disponibilidad dejó el motor cerrado, se recrea para esta locución y se
+     * vuelve a cerrar al terminar.
+     */
     public static boolean speak(String text, UtteranceProgressListener listener) {
         if (text == null || text.trim().isEmpty()) return false;
-        TextToSpeech active;
+        TextToSpeech active = null;
+        SpeechRequest request;
         boolean online;
+        boolean launchEngine = false;
+        int initGeneration = 0;
         synchronized (LOCK) {
             if (state != State.AVAILABLE) return false;
             online = onlineFallback;
-            active = engine;
+            if (online) {
+                request = null;
+            } else {
+                long generation = ++speechGeneration;
+                request = new SpeechRequest(generation, text, listener,
+                        "vibem3u-" + System.nanoTime());
+                active = engine;
+                if (active != null) {
+                    pendingSpeech = null;
+                } else {
+                    pendingSpeech = request;
+                    if (engineStarting) return true;
+                    engineStarting = true;
+                    initGeneration = ++engineInitGeneration;
+                    launchEngine = true;
+                }
+            }
         }
         if (online) return speakOnline(text, listener);
-        if (active == null) return false;
-        return speakWithEngine(active, text, listener);
+        if (request == null) return false;
+        if (active != null) {
+            boolean started = speakWithEngine(active, request);
+            if (!started) releaseEngineIfGeneration(request.generation);
+            return started;
+        }
+        if (launchEngine) {
+            launchSpeechEngine(initGeneration);
+            return true;
+        }
+        return false;
     }
 
-    private static boolean speakWithEngine(TextToSpeech active, String text,
-                                           UtteranceProgressListener listener) {
-        final long generation;
-        final String utteranceId = "vibem3u-" + System.nanoTime();
-        final GuardedListener guarded;
+    private static void launchSpeechEngine(int initGeneration) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            MAIN.post(() -> launchSpeechEngine(initGeneration));
+            return;
+        }
+        Context app;
         synchronized (LOCK) {
-            if (state != State.AVAILABLE || onlineFallback || engine != active) return false;
-            generation = ++speechGeneration;
-            guarded = new GuardedListener(listener, generation, utteranceId);
+            if (!engineStarting || initGeneration != engineInitGeneration) return;
+            app = appContext;
+        }
+        if (app == null) {
+            onSpeechInit(null, null, TextToSpeech.ERROR, initGeneration);
+            return;
+        }
+        final TextToSpeech[] created = new TextToSpeech[1];
+        try {
+            created[0] = new TextToSpeech(app, status -> MAIN.post(
+                    () -> onSpeechInit(app, created[0], status, initGeneration)));
+        } catch (RuntimeException error) {
+            Log.w(TAG, "No se pudo crear el motor TTS para responder.", error);
+            onSpeechInit(app, null, TextToSpeech.ERROR, initGeneration);
+            return;
+        }
+        boolean tracked;
+        synchronized (LOCK) {
+            tracked = engineStarting && initGeneration == engineInitGeneration;
+            if (tracked) connectingEngine = created[0];
+        }
+        if (!tracked) safeShutdown(created[0]);
+    }
+
+    private static void onSpeechInit(Context app, TextToSpeech tts, int status, int generation) {
+        String nextDetail = ONLINE_DETAIL;
+        boolean nextOnline = true;
+        TextToSpeech ready = null;
+        if (status == TextToSpeech.SUCCESS && tts != null) {
+            try {
+                String configured = configureSystemVoice(tts);
+                if (configured != null) {
+                    nextDetail = configured;
+                    nextOnline = false;
+                    ready = tts;
+                }
+            } catch (RuntimeException error) {
+                Log.w(TAG, "El motor TTS falló al consultar sus voces.", error);
+            }
+        }
+        SpeechRequest request = null;
+        boolean useOnline = false;
+        TextToSpeech keep = null;
+        synchronized (LOCK) {
+            if (connectingEngine == tts) connectingEngine = null;
+            boolean current = generation == engineInitGeneration;
+            boolean stale = !engineStarting || !current
+                    || state != State.AVAILABLE;
+            // Un callback viejo no debe apagar la inicialización de una locución nueva.
+            if (current) engineStarting = false;
+            if (!stale) {
+                if (nextOnline) {
+                    engine = null;
+                    onlineFallback = true;
+                    if (app != null) appContext = app;
+                    detail = nextDetail;
+                    useOnline = true;
+                } else {
+                    engine = ready;
+                    keep = ready;
+                    onlineFallback = false;
+                    detail = nextDetail;
+                }
+                request = pendingSpeech;
+                pendingSpeech = null;
+                if (request != null && request.generation != speechGeneration) request = null;
+                if (request == null) {
+                    if (engine == ready) engine = null;
+                    keep = null;
+                }
+            }
+        }
+        if (tts != null && tts != keep) safeShutdown(tts);
+        if (request == null) return;
+        if (useOnline) {
+            if (!speakOnline(request.text, request.listener, request.generation)) {
+                safeOnError(request.listener, request.utteranceId);
+            }
+            return;
+        }
+        if (ready != null) {
+            if (!speakWithEngine(ready, request)) {
+                releaseEngineIfGeneration(request.generation);
+                safeOnError(request.listener, request.utteranceId);
+            }
+            return;
+        }
+        safeOnError(request.listener, request.utteranceId);
+    }
+
+    private static boolean speakWithEngine(TextToSpeech active, SpeechRequest request) {
+        final GuardedListener guarded = new GuardedListener(
+                request.listener, request.generation, request.utteranceId);
+        synchronized (LOCK) {
+            if (state != State.AVAILABLE || onlineFallback || engine != active
+                    || request.generation != speechGeneration) return false;
         }
         try {
             active.setOnUtteranceProgressListener(guarded);
             active.setSpeechRate(1.0f);
             active.setPitch(1.0f);
-            int result = active.speak(text, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
+            int result = active.speak(request.text, TextToSpeech.QUEUE_FLUSH, null,
+                    request.utteranceId);
             if (result == TextToSpeech.SUCCESS) return true;
-            return switchToOnlineAfterEngineFailure(active, text, listener, generation);
+            return switchToOnlineAfterEngineFailure(active, request.text, request.listener,
+                    request.generation);
         } catch (RuntimeException error) {
             Log.w(TAG, "El motor TTS del sistema falló al hablar.", error);
-            return switchToOnlineAfterEngineFailure(active, text, listener, generation);
+            return switchToOnlineAfterEngineFailure(active, request.text, request.listener,
+                    request.generation);
+        }
+    }
+
+    private static void releaseEngineIfGeneration(long generation) {
+        TextToSpeech active;
+        synchronized (LOCK) {
+            if (generation != speechGeneration || engine == null) return;
+            active = engine;
+            engine = null;
+        }
+        safeShutdown(active);
+    }
+
+    private static final class SpeechRequest {
+        final long generation;
+        final String text;
+        final UtteranceProgressListener listener;
+        final String utteranceId;
+
+        SpeechRequest(long generation, String text, UtteranceProgressListener listener,
+                      String utteranceId) {
+            this.generation = generation;
+            this.text = text;
+            this.listener = listener;
+            this.utteranceId = utteranceId;
         }
     }
 
@@ -758,32 +910,42 @@ public final class VoiceTts {
 
         @Override
         public void onDone(String id) {
-            if (alive(id)) safeOnDone(delegate, id);
+            if (!alive(id)) return;
+            safeOnDone(delegate, id);
+            releaseEngineIfGeneration(generation);
         }
 
         @Override
         public void onError(String id) {
-            if (alive(id)) safeOnError(delegate, id);
+            if (!alive(id)) return;
+            safeOnError(delegate, id);
+            releaseEngineIfGeneration(generation);
         }
 
         @Override
         public void onError(String id, int errorCode) {
-            if (!alive(id) || delegate == null) return;
-            try {
-                delegate.onError(id, errorCode);
-            } catch (RuntimeException error) {
-                Log.w(TAG, "El listener TTS falló en onError.", error);
+            if (!alive(id)) return;
+            if (delegate != null) {
+                try {
+                    delegate.onError(id, errorCode);
+                } catch (RuntimeException error) {
+                    Log.w(TAG, "El listener TTS falló en onError.", error);
+                }
             }
+            releaseEngineIfGeneration(generation);
         }
 
         @Override
         public void onStop(String id, boolean interrupted) {
-            if (!alive(id) || delegate == null) return;
-            try {
-                delegate.onStop(id, interrupted);
-            } catch (RuntimeException error) {
-                Log.w(TAG, "El listener TTS falló en onStop.", error);
+            if (!alive(id)) return;
+            if (delegate != null) {
+                try {
+                    delegate.onStop(id, interrupted);
+                } catch (RuntimeException error) {
+                    Log.w(TAG, "El listener TTS falló en onStop.", error);
+                }
             }
+            releaseEngineIfGeneration(generation);
         }
 
         @Override
@@ -836,35 +998,86 @@ public final class VoiceTts {
     }
 
     /**
-     * Detiene la locución actual. Una locución en línea cancelada no emite {@code onDone} ni
-     * {@code onError}; además se libera el MediaPlayer y se borra el temporal.
+     * Detiene la locución actual y libera el motor del sistema y el respaldo. Conserva la
+     * disponibilidad ya comprobada: la próxima locución recrea el motor. Una locución en
+     * línea cancelada no emite {@code onDone} ni {@code onError}; además se libera el
+     * MediaPlayer, se borra el temporal y se descartan callbacks de sonda pendientes.
      */
     public static void stop() {
         TextToSpeech active;
+        TextToSpeech connecting;
         synchronized (LOCK) {
             speechGeneration++;
+            engineInitGeneration++;
+            engineStarting = false;
+            pendingSpeech = null;
             active = engine;
+            engine = null;
+            connecting = connectingEngine;
+            connectingEngine = null;
+            OnlineUtterance online = activeOnline;
+            activeOnline = null;
+            WAITING.clear();
+            if (online != null) cancelOnlineLocked(online);
+        }
+        safeShutdown(active);
+        safeShutdown(connecting);
+    }
+
+    /**
+     * Cierra motor, sonda y locución conservando la disponibilidad ya comprobada. La próxima
+     * locución recrea el TextToSpeech. Si la sonda estaba en curso se descarta y el estado
+     * vuelve a «sin comprobar» para que la próxima apertura la repita.
+     */
+    public static void releaseEngine() {
+        TextToSpeech active;
+        TextToSpeech connecting;
+        TextToSpeech probe;
+        synchronized (LOCK) {
+            probeGeneration++;
+            speechGeneration++;
+            engineInitGeneration++;
+            engineStarting = false;
+            pendingSpeech = null;
+            active = engine;
+            engine = null;
+            connecting = connectingEngine;
+            connectingEngine = null;
+            probe = probeTts;
+            probeTts = null;
             OnlineUtterance online = activeOnline;
             activeOnline = null;
             if (online != null) cancelOnlineLocked(online);
-        }
-        if (active != null) {
-            try {
-                active.stop();
-            } catch (RuntimeException ignored) {
-                // El motor del sistema puede haber desaparecido.
+            WAITING.clear();
+            if (state != State.AVAILABLE) {
+                onlineFallback = false;
+                appContext = null;
+                state = State.UNCHECKED;
+                detail = "";
             }
         }
+        safeShutdown(active);
+        safeShutdown(connecting);
+        safeShutdown(probe);
     }
 
     /** Cierra motor y respaldo; la próxima consulta vuelve a iniciar todo. */
     public static void close() {
         TextToSpeech active;
+        TextToSpeech connecting;
+        TextToSpeech probe;
         synchronized (LOCK) {
             probeGeneration++;
             speechGeneration++;
+            engineInitGeneration++;
+            engineStarting = false;
+            pendingSpeech = null;
             active = engine;
             engine = null;
+            connecting = connectingEngine;
+            connectingEngine = null;
+            probe = probeTts;
+            probeTts = null;
             OnlineUtterance online = activeOnline;
             activeOnline = null;
             if (online != null) cancelOnlineLocked(online);
@@ -875,10 +1088,17 @@ public final class VoiceTts {
             WAITING.clear();
         }
         safeShutdown(active);
+        safeShutdown(connecting);
+        safeShutdown(probe);
     }
 
     private static void safeShutdown(TextToSpeech tts) {
         if (tts == null) return;
+        try {
+            tts.setOnUtteranceProgressListener(null);
+        } catch (RuntimeException ignored) {
+            // El motor ya no acepta listeners; abajo se intenta cerrar igual.
+        }
         try {
             tts.stop();
             tts.shutdown();
