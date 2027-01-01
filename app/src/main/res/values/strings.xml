@@ -98,7 +98,7 @@
     <string name="video_tunneling_device_lacks">Este equipo no informa modo túnel para H.264: activarlo no cambiará nada.</string>
     <string name="settings_image_section">Calidad de imagen</string>
     <string name="image_quality_title">Calidad de imagen (experimental)</string>
-    <string name="image_quality_note">Solo canales SDR. Salida máxima 1080p; FSR solo cuando el video se amplía. En 1080p o 1080i, FSR no aplica: usa Detalle. El modo desactiva el túnel de video.</string>
+    <string name="image_quality_note">Solo canales SDR y salida ≤1080p. FSR solo si el video se amplía; Detalle funciona con o sin FSR. El modo desactiva el túnel de video.</string>
     <string name="image_quality_on">Activado</string>
     <string name="image_quality_off">Desactivado</string>
     <string name="image_scale_label">Escalado</string>
@@ -581,6 +581,7 @@
     <string name="labs_asr_state_language">%1$s · Español</string>
     <string name="labs_tts_checking">Comprobando…</string>
     <string name="labs_tts_available">Disponible</string>
+    <string name="labs_tts_available_online">Disponible (en línea)</string>
     <string name="labs_tts_missing">Sin voz en español</string>
     <string name="labs_copy_title">Copiar diagnóstico</string>
     <string name="labs_copy_detail">Copia el estado y el último error.</string>

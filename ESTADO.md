@@ -4,28 +4,27 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.22** (340): Labs con voz local (TinyASR, activación y funciones apagables), imagen experimental SDR en Labs (Escalado Apagado|FSR), guía TVN3/RWND con refresco de EPG y temas reales, categorías EPG. Base: 0.7.21. APK: 40.422.093 bytes, SHA-256 `6056306a05cdcaf8adf78024209c0ddf757546e1b2f0a40c3e5615ca35bca829`.
-- **0.7.21** (339): normalizador con ganancia fija por canal, con el modo experimental de imagen SDR.
+- **0.7.22** (340), `main`: Labs con voz local, imagen experimental en Labs, guía TVN3/RWND y categorías EPG. APK: 40.422.093 bytes, SHA-256 `6056306a05cdcaf8adf78024209c0ddf757546e1b2f0a40c3e5615ca35bca829`.
+- **0.7.21** (339): normalizador con ganancia fija por canal y modo experimental de imagen SDR.
 - Anteriores: 0.7.20 (nivelación más rápida), 0.7.19 (logos por volumen, CHV en la Guía), 0.7.18 (Highfly, Meganoticias, OSD).
 
-## Labs y guía (0.7.22)
+## Correcciones 0.7.23 (rama `fix/labs-0.7.23`, sin publicar)
 
-- Base de rollback: rama `backup/base-0.7.20-audio-fijo` (`ba56ca5`: 0.7.20 + ganancia fija del normalizador, sin imagen). Si Labs se retira, se vuelve ahí.
-- **Labs**: 8.ª pestaña de Opciones, dos columnas, todo apagado por defecto y con la misma clave, intentos y bloqueo que adultos (entrar no desbloquea adultos; estado solo en memoria; «Bloquear Labs»). Voz e imagen tienen maestro e interruptores por separado: voz con «Responder en voz» y tres familias (Canales y zapeo; Reproducción y Guía; Consultas de la guía), imagen con Escalado Apagado|FSR, Detalle, Luz y Deband. «Restablecer Labs» borra solo `labs_*` e `image_quality_*`.
-- **Voz**: panel push-to-talk sobre el video; activación En pantalla (Probar búsqueda), Botón de voz o Mantén Play/Pausa (~0,4 s; el toque corto conserva el atajo). TinyASR local (Apache-2.0), modelo español incluido y TTS offline opcional. Comandos: pon/canal siguiente/anterior y filtros; volumen, Guía, subtítulos, fuentes y Opciones; consultas de EPG por canal, ahora y género (ventana de 6 h en preguntas abiertas). Verificado en emulador: hold Play/Pausa abre el panel; «¿Qué películas de acción hay?» lista 5 programas de 3 canales; «¿Qué dan en TVN?» da «Ahora TVN · ¡Ahora Caigo!»; una familia apagada responde «Esa función está apagada en Labs.». Límite conocido: «Pon TVN» puede oírse «Ponte VN»; `transcribeWithContext` no se usa porque el sesgo empeora otras frases.
-- **Guía**: la EPG se revalida al abrir la Guía y cada 5 min mientras está abierta (solo EPG, sin recargar listas ni tocar la reproducción). RWND muestra en la fila de la Guía los temas reales más el `Live` residual. Categorías `<category>` en la EPG (caché v4) para consultas por género.
-- **Imagen**: el modo experimental SDR salió de «Video y audio» y vive en Labs con sus preferencias; solo SDR y salida ≤1080p. B2.2 (desentrelazado GL) queda pendiente.
-- **Golden Edge** (Lista M3U): la guía pasa a mi.tv `cl/golden-edge` con título original de películas y respaldo Claro Colombia 1068913; se retiran UY1 y las fuentes atrasadas ~1 h (publicado en Lista M3U).
-- Verificación local: suites debug y experimental en verde, lint y builds OK; smoke test en VibeTV OK (canal directo, OSD, Guía, Fuentes, Opciones); una corrida conjunta marcó un test de tiempos de Vavoo que pasó aislado. Pendiente: prueba en la Hisense (voz, hold Play/Pausa, TTS audible, micrófono del control); la guía con TVN3/RWND se verificó en emulador.
+- **Labs (interfaz)**: 8.ª pestaña en dos columnas, con VOZ e IMAGEN alineadas. El bloque de imagen vive solo en Labs y ya no en Video y audio. Sus controles están enlazados (antes el foco no pasaba a la columna derecha y los botones se superponían). Mockups: `design/labs-fix-20261231/`.
+- **Lógica de interruptores**: maestro de voz apagado deshabilita «Responder en voz», «Probar búsqueda», «Tecla de activación» y «Funciones de voz»; maestro de imagen apagado deshabilita sus efectos. FSR y Detalle son independientes: FSR Apagado + Detalle Normal + Luz Suave + Deband Auto se aplica (emulador: «sin FSR (no amplía) · efectos=3»).
+- **Voz/TTS**: `VoiceTts` usa voz española del sistema (offline preferida; también una de red). Si no hay motor o voz española, usa respaldo en línea de Google Translate TTS; al respaldo solo va el texto de la respuesta, nunca audio. Emulador: con Google TTS sonó la respuesta; con Google TTS deshabilitado Labs mostró «Voz TTS: Disponible (en línea)» y el respaldo reprodujo con MediaPlayer. El endpoint en línea no es oficial y puede fallar según red; si falla, la respuesta queda en pantalla.
+- **Guía 0.7.22** (publicada): refresco de EPG al abrir y cada 5 min; RWND con temas reales + Live residual; categorías EPG; Golden Edge en Lista M3U con mi.tv (Dante's Peak 17:05–18:57; World War Z 18:57–20:58).
+- **Base de rollback Labs**: rama `backup/base-0.7.20-audio-fijo` (`ba56ca5`).
+- **Verificación**: la rama 0.7.23 compila y pasa las pruebas focalizadas de voz/TTS/Labs/imagen; faltan suite completa, lint y builds antes de publicar, más la prueba en Hisense. En emulador se validaron columnas y foco, cascada de maestros, FSR/Detalle y TTS del sistema y respaldo en línea.
+- **Publicación**: no se publicó 0.7.23; está pendiente de que el usuario revise los mockups y pida publicar. El bump 341/0.7.23 ya está en la rama; al mergear a `main`, «Publicar APK» crea tag y release.
 
 ## Pendiente de verificar en la TV (Hisense)
 
-- Labs/voz: hold Play/Pausa y botón de voz; TTS audible; micrófono del control; nombres de canales (TVN/ESPN).
+- Labs/voz: que el maestro de voz funcione en la Hisense; hold Play/Pausa y botón de voz; TTS audible (sistema o en línea); micrófono del control; nombres de canales (TVN/ESPN).
 - Entrelazados (Chromecast 4K: HBO 2 a ~40 de 60; rehecho en 0.7.16), desentrelazado B2.2 e imagen experimental; fluidez y nitidez de logos.
 - Informe de la TV (#217), Opciones sin cortes, título del OSD a 740 dp, Roboto 3 como en los mockups.
 - Highfly (Sky/Tennis/Premier/TNT), código gratuito, logos, cortes y segmentos TS incompletos; arranque/resolución lenta.
 - Aviso de mejor calidad, informe de cierre/ANR, vuelta de otra app y catálogo ETag; lista vacía que deje la Lista 2 vieja.
-- La Guía con TVN3/RWND se verificó en emulador; falta verla en la Hisense.
 
 ## Ideas abiertas (no empezar sin que el usuario lo pida)
 
@@ -36,7 +35,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 - Windows; repos en `D:\Users\SP4MM3R\Documents\Proyectos IA\`; `gh` autenticado. Disco D con poco espacio: si un commit falla por espacio, avisar; no borrar nada del usuario.
 - Emulador y SDK en `%LOCALAPPDATA%/Android/Sdk`; AVD VibeTV. APK release local: `assembleRelease` y firmar con `apksigner` y la clave de depuración (desinstalar antes la versión oficial).
-- Mockups: Roboto del emulador; nunca Segoe UI. Labs y voz en `design/labs-20261231/` y `design/voice-20261231/`.
+- Mockups: Roboto del emulador; nunca Segoe UI. Labs y voz en `design/labs-20261231/`, `design/labs-fix-20261231/` y `design/voice-20261231/`.
 - Setup de ambos repos y glosario: `Lista M3U/docs/entorno.md` y `docs/glosario.md`.
 
 ## Automatización

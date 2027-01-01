@@ -106,7 +106,9 @@ suficiente para activar ese modo.
 de los canales de adultos (mismos intentos y bloqueo), pero escribirla ahí no desbloquea esos
 canales. Labs se abre solo en memoria: al cerrar la app o pulsar «Bloquear Labs» vuelve a pedir
 la clave. Cada función tiene su propio interruptor y «Restablecer Labs» lo apaga todo sin tocar
-listas, canales ni ajustes normales.
+listas, canales ni ajustes normales. El maestro de voz apaga y deshabilita «Responder en voz»,
+«Probar búsqueda», «Tecla de activación» y «Funciones de voz»; el maestro de imagen apaga y
+deshabilita sus efectos.
 
 ### Voz
 
@@ -120,9 +122,11 @@ toque corto conserva la función anterior de Play/Pausa.
   controles de reproducción y Guía (volumen, Guía, subtítulos, fuentes, opciones), consultas de
   la guía («¿qué películas de acción hay?», «¿qué deportes hay ahora?», «¿qué dan en TVN?») y
   «Responder en voz».
-- **Respuesta hablada:** usa el texto a voz de Android solo si hay una voz en español que no
-  pida internet; si no, la respuesta queda en pantalla. Mientras habla, baja el audio del canal
-  y lo restaura al terminar.
+- **Respuesta hablada:** usa la voz TTS en español del sistema (primero una offline; si no hay,
+  una del sistema que use internet). Si el equipo no tiene motor TTS o voz en español, usa un
+  respaldo en línea (Google Translate TTS) para leer la respuesta; en Labs se ve como «Voz TTS:
+  Disponible (en línea)». Mientras habla, baja el audio del canal y lo restaura al terminar. Al
+  respaldo solo se envía el texto de la respuesta, nunca el audio del micrófono.
 - **Privacidad:** el micrófono se abre solo al mantener apretado el botón de hablar y se cierra
   al soltarlo, al cerrar el panel o al salir de la app. No hay escucha permanente ni palabra de
   activación.
@@ -136,13 +140,15 @@ zapeo por número y categoría funciona; los nombres de canales muy abreviados p
 
 ### Imagen
 
-El modo de imagen bajó de «Video y audio» a Labs y mantiene sus preferencias. Solo trabaja en
-canales SDR y con salida máxima de 1080p:
+El modo de imagen vive solo en Labs (ya no está en «Video y audio») y mantiene sus preferencias.
+Solo trabaja en canales SDR y con salida máxima de 1080p:
 
 - **Escalado:** Apagado o FSR 1.0 (EASU + RCAS), solo cuando el video es más chico que la
   salida. En 1080p nativo o 1080i no se aplica; en 720p, 576i o 480i sí.
 - **Detalle:** CAS en tres niveles; **Luz:** curvas suave y noche; **Deband:** aproximación
-  propia en GPU (auto y fuerte; no es el deband de mpv). Cada uno tiene su «Apagado».
+  propia en GPU (auto y fuerte; no es el deband de mpv). Cada uno tiene su «Apagado» y se elige
+  por separado. **Detalle funciona aunque Escalado esté en Apagado**; FSR y Detalle no dependen
+  entre sí.
 - Mientras haya efectos activos, el modo túnel de video se desactiva. Los canales HDR pasan sin
   procesamiento de imagen.
 

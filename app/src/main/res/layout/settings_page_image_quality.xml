@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Opciones › Video y audio › Calidad de imagen experimental (SDR, máx. 1080p).
-     Mismo lenguaje que las opciones segmentadas de la página Sistema. -->
+<!-- Opciones › Labs › Calidad de imagen experimental (SDR, máx. 1080p).
+     Solo se incluye en la columna derecha de Labs; va alineado con la sección VOZ. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -8,7 +8,7 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5.5dp"
+        android:layout_marginTop="42dp"
         android:fontFamily="@font/roboto_medium"
         android:includeFontPadding="false"
         android:letterSpacing="0.2"

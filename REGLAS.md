@@ -112,16 +112,21 @@ leerlos. Sin fechas ni historia: al cambiar una regla se reemplaza la línea. C�
   `image_quality_*`; no toca listas, canales ni ajustes normales.
 - Cada función se apaga por separado: voz (maestro, «Responder en voz» y las familias Canales
   y zapeo, Reproducción y Guía, Consultas de la guía) e imagen (Escalado Apagado|FSR, Detalle,
-  Luz, Deband). El maestro de imagen apaga y deshabilita sus efectos; el de voz impide abrir el
-  panel y apaga todo el reconocimiento; el estado de las funciones se conserva al reactivarlo.
+  Luz, Deband). El maestro de voz apaga y deshabilita «Responder en voz», «Probar búsqueda»,
+  «Tecla de activación» y «Funciones de voz»; el maestro de imagen apaga y deshabilita sus
+  efectos. Escalado y Detalle son independientes: Detalle (CAS) funciona con FSR en Apagado.
+  El estado guardado de las funciones se conserva al reactivar el maestro.
 - Voz: el audio se procesa solo en el equipo con TinyASR (Apache-2.0, revisión fijada en
   `third_party/tinyasr/`); no se envía a internet ni se guarda. El micrófono se abre solo
   mientras se mantiene apretado el botón de hablar y se cierra al soltar, cerrar el panel o
   salir; no hay escucha permanente, palabra de activación ni captura en segundo plano.
-- La respuesta hablada usa solo una voz TTS offline en español y solo si «Responder en voz»
-  está encendido; si no hay voz o está apagada, la respuesta queda en pantalla. La activación
-  «Mantén Play/Pausa» exige Labs desbloqueado y la voz encendida; un toque corto conserva la
-  función normal de Play/Pausa. Con la voz abierta, Play/Pausa no cambia la reproducción.
+- La respuesta hablada usa la voz TTS en español del sistema (se prefiere una offline; también
+  vale una del sistema que use red). Si no hay motor o voz en español, usa un respaldo en línea
+  (Google Translate TTS); a ese respaldo solo se envía el texto de la respuesta, nunca audio.
+  Suena solo con «Responder en voz» encendido y Labs desbloqueado; si falla, la respuesta queda
+  en pantalla. La activación «Mantén Play/Pausa» exige Labs desbloqueado y la voz encendida; un
+  toque corto conserva la función normal de Play/Pausa. Con la voz abierta, Play/Pausa no cambia
+  la reproducción.
 - TinyASR y sus modelos son locales (armv7, arm64 y x86_64); si falta la librería o el modelo,
   la app debe avisar y seguir funcionando sin voz. ProGuard debe conservar `TinyAsrNative`.
 - Imagen experimental: solo SDR y salida ≤1080p; con efectos activos se desactiva el modo túnel;
