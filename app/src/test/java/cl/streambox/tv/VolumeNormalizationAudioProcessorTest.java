@@ -106,8 +106,8 @@ public final class VolumeNormalizationAudioProcessorTest {
         VolumeNormalizationAudioProcessor processor = floatProcessor();
         float[] first = process(processor, sine(0.04f, 2));
         double firstGain = rms(first, first.length - 48_000, first.length) / 0.04d;
-        float[] second = process(processor, sine(0.01f, 4));
-        double secondGain = rms(second, second.length - 48_000, second.length) / 0.01d;
+        float[] second = process(processor, sine(0.012f, 4));
+        double secondGain = rms(second, second.length - 48_000, second.length) / 0.012d;
         assertTrue("ganancia " + firstGain + " -> " + secondGain, secondGain > firstGain * 1.5d);
     }
 
