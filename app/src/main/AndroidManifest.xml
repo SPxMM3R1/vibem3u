@@ -4,8 +4,6 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- Labs › voz: solo mientras mantienes apretado el botón de hablar. -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Avisos de programas: alarma a la hora exacta y tarjeta sobre otras apps. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -71,12 +69,6 @@
             android:exported="false"
             android:theme="@style/Theme.VibeM3U.Settings"
             android:screenOrientation="landscape" />
-
-        <activity
-            android:name=".voice.LabsVoiceActivity"
-            android:exported="false"
-            android:screenOrientation="landscape"
-            android:theme="@style/Theme.VibeM3U" />
 
         <activity
             android:name=".MainActivity"

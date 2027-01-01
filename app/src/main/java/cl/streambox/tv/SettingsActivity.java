@@ -125,8 +125,6 @@ public final class SettingsActivity extends Activity {
     public static final String EXTRA_OPEN_SOURCE_SELECTOR = "open_source_selector";
     /** Resultado: volver todos los canales a su señal principal al volver al reproductor. */
     public static final String EXTRA_RESET_SOURCE_CHOICES = "reset_source_choices";
-    /** Resultado: abrir el panel de voz al volver al reproductor (Labs › Probar búsqueda). */
-    public static final String EXTRA_OPEN_VOICE_TEST = "open_voice_test";
     /** Al volver, MainActivity abre el ajuste en vivo del tamaño del logo (0.5.60). */
     public static final String EXTRA_ADJUST_LOGO_SIZE = "adjust_logo_size";
     public static final String EXTRA_CHANNEL_LOGO_KEY = "channel_logo_key";
@@ -156,7 +154,6 @@ public final class SettingsActivity extends Activity {
     private boolean openSourceSelectorOnSave;
     private boolean sourceChoicesResetOnSave;
     private boolean adjustLogoSizeOnSave;
-    private boolean openVoiceTestOnSave;
     private View updateButton;
     private TextView updateStatus;
     private TextView reminderStatus;
@@ -175,9 +172,6 @@ public final class SettingsActivity extends Activity {
      */
     private int providersTab = -1;
     private int updatesTab = TAB_UPDATES;
-    private int labsTab = -1;
-    private LabsPanel labsPanel;
-    private Runnable imageQualityRender;
     private TextView currentChannelName;
     private LinearLayout qualityOptionsContainer;
     private TextView qualityStatus;
@@ -271,7 +265,6 @@ public final class SettingsActivity extends Activity {
         bindSystemLinks();
         bindSoftwareMp2();
         bindVideoTunneling();
-        bindImageQuality();
         enterImmersiveMode();
 
         settingsRoot = findViewById(R.id.settings_root);
@@ -325,11 +318,10 @@ public final class SettingsActivity extends Activity {
         subtitlesSwitchStatus = findViewById(R.id.settings_subtitles_switch_status);
         resolverGroupsContainer = findViewById(R.id.resolver_groups_container);
         int[] tabIds = {R.id.tab_playback, R.id.tab_general, R.id.tab_interface,
-                R.id.tab_reminders, R.id.tab_source, R.id.tab_providers, R.id.tab_updates,
-                R.id.tab_labs};
+                R.id.tab_reminders, R.id.tab_source, R.id.tab_providers, R.id.tab_updates};
         int[] pageIds = {R.id.tab_page_playback, R.id.tab_page_general, R.id.tab_page_interface,
                 R.id.tab_page_reminders, R.id.tab_page_source, R.id.tab_page_providers,
-                R.id.tab_page_updates, R.id.tab_page_labs};
+                R.id.tab_page_updates};
         ArrayList<TextView> foundTabs = new ArrayList<>();
         ArrayList<View> foundPages = new ArrayList<>();
         for (int index = 0; index < tabIds.length; index++) {
@@ -337,15 +329,12 @@ public final class SettingsActivity extends Activity {
             View page = findViewById(pageIds[index]);
             if (tab == null || page == null) continue; // el clásico no tiene «Proveedores»
             if (tabIds[index] == R.id.tab_providers) providersTab = foundTabs.size();
-            if (tabIds[index] == R.id.tab_updates) updatesTab = foundTabs.size();
-            if (tabIds[index] == R.id.tab_labs) labsTab = foundTabs.size();
             foundTabs.add(tab);
             foundPages.add(page);
         }
         tabs = foundTabs.toArray(new TextView[0]);
         tabPages = foundPages.toArray(new View[0]);
-        labsPanel = new LabsPanel(this);
-        labsPanel.bind();
+        updatesTab = tabs.length - 1;
         placeTabs();
         collectSectionLabels();
 
@@ -588,7 +577,7 @@ public final class SettingsActivity extends Activity {
     }
 
     /** Estado de un interruptor del rediseño, como texto a la derecha del título. */
-    void updateSwitchStatus(TextView status, boolean checked) {
+    private void updateSwitchStatus(TextView status, boolean checked) {
         if (status == null) return;
         status.setText(checked ? R.string.settings_switch_on_text : R.string.settings_switch_off_text);
         status.setTextColor(checked ? 0xFF00B8D9 : 0x9EFFFFFF);
@@ -599,7 +588,7 @@ public final class SettingsActivity extends Activity {
         return twoLine(title, description, 0.75f, 0);
     }
 
-    CharSequence twoLine(String title, String description, float detailFraction,
+    private CharSequence twoLine(String title, String description, float detailFraction,
             int detailGapPx) {
         android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(title)
                 .append('\n');
@@ -1113,89 +1102,6 @@ public final class SettingsActivity extends Activity {
         }
     }
 
-    /** Labs › Calidad de imagen experimental (SDR; el normalizador no se toca). */
-    private void bindImageQuality() {
-        Switch master = findViewById(R.id.image_quality_enabled);
-        TextView status = findViewById(R.id.image_quality_status);
-        View options = findViewById(R.id.image_quality_options);
-        if (master == null || options == null) return;
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        Button[] scale = {
-                findViewById(R.id.image_scale_normal),
-                findViewById(R.id.image_scale_fsr)
-        };
-        Button[] detail = {
-                findViewById(R.id.image_detail_off),
-                findViewById(R.id.image_detail_soft),
-                findViewById(R.id.image_detail_normal),
-                findViewById(R.id.image_detail_strong)
-        };
-        Button[] light = {
-                findViewById(R.id.image_light_off),
-                findViewById(R.id.image_light_soft),
-                findViewById(R.id.image_light_night)
-        };
-        Button[] deband = {
-                findViewById(R.id.image_deband_off),
-                findViewById(R.id.image_deband_auto),
-                findViewById(R.id.image_deband_strong)
-        };
-        ArrayList<Button> all = new ArrayList<>();
-        for (Button[] group : new Button[][]{scale, detail, light, deband}) {
-            for (Button button : group) {
-                if (button == null) return;
-                fixOptionWidth(button, 15f);
-                all.add(button);
-            }
-        }
-        Runnable render = () -> {
-            boolean enabled = prefs.getBoolean(ImageQuality.KEY_ENABLED, false);
-            if (master.isChecked() != enabled) master.setChecked(enabled);
-            if (status != null) {
-                status.setText(enabled ? R.string.image_quality_on : R.string.image_quality_off);
-            }
-            options.setAlpha(enabled ? 1f : 0.5f);
-            for (Button button : all) button.setEnabled(enabled);
-            selectOption(scale, prefs.getInt(ImageQuality.KEY_SCALE, ImageQuality.SCALE_NORMAL));
-            selectOption(detail, prefs.getInt(ImageQuality.KEY_DETAIL, ImageQuality.DETAIL_OFF));
-            selectOption(light, prefs.getInt(ImageQuality.KEY_LIGHT, ImageQuality.LIGHT_OFF));
-            selectOption(deband, prefs.getInt(ImageQuality.KEY_DEBAND, ImageQuality.DEBAND_OFF));
-        };
-        master.setOnCheckedChangeListener((button, checked) -> {
-            if (prefs.getBoolean(ImageQuality.KEY_ENABLED, false) == checked) return;
-            prefs.edit().putBoolean(ImageQuality.KEY_ENABLED, checked).apply();
-            render.run();
-        });
-        bindImageOption(scale, ImageQuality.KEY_SCALE, render);
-        bindImageOption(detail, ImageQuality.KEY_DETAIL, render);
-        bindImageOption(light, ImageQuality.KEY_LIGHT, render);
-        bindImageOption(deband, ImageQuality.KEY_DEBAND, render);
-        imageQualityRender = render;
-        render.run();
-    }
-
-    /** Relee las preferencias de imagen (Restablecer Labs no recrea la actividad). */
-    void refreshImageQuality() {
-        if (imageQualityRender != null) imageQualityRender.run();
-    }
-
-    private void bindImageOption(Button[] buttons, String key, Runnable render) {
-        for (int index = 0; index < buttons.length; index++) {
-            final int value = index;
-            buttons[index].setOnClickListener(view -> {
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                        .putInt(key, value).apply();
-                render.run();
-            });
-        }
-    }
-
-    private static void selectOption(Button[] buttons, int selected) {
-        for (int index = 0; index < buttons.length; index++) {
-            buttons[index].setSelected(index == selected);
-        }
-    }
-
     /** Algún decodificador H.264 del equipo admite el modo túnel. */
     private static boolean hasTunneledAvcDecoder() {
         try {
@@ -1425,7 +1331,7 @@ public final class SettingsActivity extends Activity {
         return value == null ? "" : value;
     }
 
-    int dp(int value) {
+    private int dp(int value) {
         return Math.max(1, Math.round(value * getResources().getDisplayMetrics().density));
     }
 
@@ -1482,10 +1388,6 @@ public final class SettingsActivity extends Activity {
         placeTabs();
         refreshTabStyles();
         if (requestFocus) tabs[safeIndex].requestFocus();
-        if (labsPanel != null) {
-            if (safeIndex == labsTab) labsPanel.onTabShown(requestFocus);
-            else labsPanel.onTabHidden();
-        }
     }
 
     /** Roboto SemiBold (600) del rediseño, desde la fuente incluida. */
@@ -1560,18 +1462,6 @@ public final class SettingsActivity extends Activity {
         View providersSide = findViewById(R.id.providers_side_column);
         if (providersSide instanceof ViewGroup) {
             collectSectionLabels((ViewGroup) providersSide);
-        }
-        View labsSide = findViewById(R.id.labs_side_column);
-        if (labsSide instanceof ViewGroup) collectSectionLabels((ViewGroup) labsSide);
-        // Las acciones de ESTADO están en la columna derecha: cuentan como parte del bloque
-        // cuyo rótulo vive a la izquierda.
-        View labsActions = findViewById(R.id.labs_actions);
-        if (labsActions != null) {
-            for (SectionLabel section : sectionLabels) {
-                if (section.label.getId() == R.id.labs_state_label) {
-                    section.zones.add(labsActions);
-                }
-            }
         }
     }
 
@@ -1734,9 +1624,6 @@ public final class SettingsActivity extends Activity {
     }
 
     private View firstFocusForTab(int tabIndex) {
-        if (tabIndex == labsTab) {
-            return labsPanel != null ? labsPanel.firstFocus() : null;
-        }
         if (tabIndex == providersTab) {
             return !resolverGroupSwitches.isEmpty()
                     ? resolverGroupSwitches.values().iterator().next()
@@ -2030,7 +1917,7 @@ public final class SettingsActivity extends Activity {
      * Fila de Opciones: título con la acción en su línea base y, debajo, el detalle a 15 dp,
      * que ocupa la columna menos 20 dp. Entre filas, 28 dp de línea base a línea base.
      */
-    View settingsActionRow(String titleText, String detailText, String valueText) {
+    private View settingsActionRow(String titleText, String detailText, String valueText) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setFocusable(true);
@@ -2066,7 +1953,7 @@ public final class SettingsActivity extends Activity {
         return row;
     }
 
-    TextView rowText(String text, float sizeSp, android.content.res.ColorStateList color) {
+    private TextView rowText(String text, float sizeSp, android.content.res.ColorStateList color) {
         TextView view = new TextView(this);
         AppFonts.exact(view);
         view.setText(text);
@@ -2271,15 +2158,8 @@ public final class SettingsActivity extends Activity {
         if (isDescendantOf(target, tabPages[selectedTabIndex])) return true;
         // Segunda columna de Proveedores (0.6.39): está fuera de la página pero es de esa pestaña.
         View providersSide = findViewById(R.id.providers_side_column);
-        if (providersSide != null && providersSide.getVisibility() == View.VISIBLE
-                && (isDescendantOf(target, providersSide) || isDescendantOf(focusedView, providersSide))) {
-            return true;
-        }
-        // Labs: la columna de IMAGEN y acciones vive fuera de la página izquierda, igual que
-        // Proveedores. Sin esto, ◀ ▶ se bloquea y la columna derecha queda inalcanzable.
-        View labsSide = findViewById(R.id.labs_side_column);
-        return labsSide != null && labsSide.getVisibility() == View.VISIBLE
-                && (isDescendantOf(target, labsSide) || isDescendantOf(focusedView, labsSide));
+        return providersSide != null && providersSide.getVisibility() == View.VISIBLE
+                && (isDescendantOf(target, providersSide) || isDescendantOf(focusedView, providersSide));
     }
 
     /** Búsqueda en curso: el botón no se deshabilita para no perder el foco (0.5.98). */
@@ -2405,13 +2285,11 @@ public final class SettingsActivity extends Activity {
                 .putExtra(EXTRA_OPEN_SOURCE_SELECTOR, openSourceSelectorOnSave)
                 .putExtra(EXTRA_ADJUST_LOGO_SIZE, adjustLogoSizeOnSave)
                 .putExtra(EXTRA_ADJUST_AUDIO_SYNC, adjustAudioSyncOnSave)
-                .putExtra(EXTRA_RESET_SOURCE_CHOICES, sourceChoicesResetOnSave)
-                .putExtra(EXTRA_OPEN_VOICE_TEST, openVoiceTestOnSave);
+                .putExtra(EXTRA_RESET_SOURCE_CHOICES, sourceChoicesResetOnSave);
         adjustAudioSyncOnSave = false;
         openSourceSelectorOnSave = false;
         adjustLogoSizeOnSave = false;
         sourceChoicesResetOnSave = false;
-        openVoiceTestOnSave = false;
         if (hasCurrentChannel) {
             result.putExtra(EXTRA_CHANNEL_INDEX, currentChannelIndex)
                     .putExtra(EXTRA_CHANNEL_TVG_ID, currentChannelTvgId)
@@ -2450,12 +2328,6 @@ public final class SettingsActivity extends Activity {
         }
         setResult(RESULT_OK, result);
         finish();
-    }
-
-    /** Guarda las opciones y vuelve al reproductor con el panel de voz abierto. */
-    void requestVoiceTest() {
-        openVoiceTestOnSave = true;
-        save();
     }
 
     private static boolean isValidPlaylistUrl(String value) {
@@ -2670,7 +2542,6 @@ public final class SettingsActivity extends Activity {
         refreshReminderList();
         refreshPremiumSection();
         enterImmersiveMode();
-        if (labsPanel != null) labsPanel.onResume();
         if (appUpdater != null) appUpdater.onHostResume();
     }
 
@@ -2683,7 +2554,6 @@ public final class SettingsActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (appUpdater != null) appUpdater.destroy();
-        if (labsPanel != null) labsPanel.onDestroy();
         if (focusVisibilityListener != null) {
             ViewTreeObserver observer = getWindow().getDecorView().getViewTreeObserver();
             if (observer.isAlive()) {

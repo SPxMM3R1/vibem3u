@@ -30,8 +30,8 @@ android {
         minSdk = 29
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 342
-        versionName = "0.7.24"
+        versionCode = 339
+        versionName = "0.7.21"
         buildConfigField("boolean", "ENABLE_APP_UPDATES", "true")
         // Client ID pÃºblico de la app OAuth de VibeM3U para el Device Flow de GitHub (papelera
         // desde la TV, 0.5.90). No es un secreto; CI puede reemplazarlo con la variable del repo.
@@ -77,12 +77,6 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
-
-    androidResources {
-        // Los modelos ya vienen en gzip; volver a deflate en el APK solo agrega trabajo de
-        // inflado en la primera carga de voz (el almacenamiento usa casi el mismo tamaño).
-        noCompress += "gz"
-    }
 }
 
 dependencies {
@@ -91,7 +85,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
-    implementation("androidx.media3:media3-effect:1.11.1")
     implementation("androidx.media3:media3-datasource-okhttp:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

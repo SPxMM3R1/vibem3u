@@ -60,37 +60,6 @@ public final class VolumeNormalizationAudioProcessorTest {
         assertTrue("rms " + rms, rms < VolumeNormalizationAudioProcessor.TARGET_RMS * 1.3);
     }
 
-    /** 2026-12-30: la adquisición rápida deja un canal bajo en nivel en menos de un segundo. */
-    @Test
-    public void quietChannelSettlesWithinOneSecond() throws Exception {
-        float[] out = process(floatProcessor(), sine(0.018f, 1));
-        double settled = rms(out, out.length - 4_800, out.length);
-        assertTrue("rms " + settled, settled > VolumeNormalizationAudioProcessor.TARGET_RMS * 0.8);
-    }
-
-    /** 2026-12-30: un canal fuerte baja a nivel antes de 0,5 s, sin esperar el segundo completo. */
-    @Test
-    public void loudChannelSettlesWithinHalfASecond() throws Exception {
-        float[] out = process(floatProcessor(), sine(0.5f, 1));
-        double early = rms(out, 19_200, 24_000);
-        assertTrue("rms " + early, early < VolumeNormalizationAudioProcessor.TARGET_RMS * 1.3);
-    }
-
-    /**
-     * 2026-12-31: después de la adquisición la ganancia no cambia más. Un canal que baja de
-     * nivel debe conservar exactamente la misma ganancia; antes el AGC lo volvía a subir y se
-     * escuchaba el bombeo.
-     */
-    @Test
-    public void holdsGainAfterAcquisitionWhenLevelChanges() throws Exception {
-        VolumeNormalizationAudioProcessor processor = floatProcessor();
-        float[] first = process(processor, sine(0.04f, 2));
-        double firstGain = rms(first, first.length - 48_000, first.length) / 0.04d;
-        float[] second = process(processor, sine(0.01f, 2));
-        double secondGain = rms(second, second.length - 48_000, second.length) / 0.01d;
-        assertEquals(firstGain, secondGain, firstGain * 0.02d);
-    }
-
     /** Ponderación K: a igual nivel eléctrico, graves (60 Hz) cuentan menos que agudos (3 kHz). */
     @Test
     public void bassHeavyChannelIsNotTreatedAsLouder() throws Exception {
@@ -129,6 +98,17 @@ public final class VolumeNormalizationAudioProcessorTest {
         float[] quiet = process(processor, sine(0.004f, 10));
         double rms = rms(quiet, quiet.length - 48_000, quiet.length);
         assertTrue("rms " + rms, rms < 0.004 * 1.5);
+    }
+
+    /** La normalización sigue el nivel: si el canal baja, la ganancia vuelve a subir. */
+    @Test
+    public void tracksLevelChangesAfterInitialAcquisition() throws Exception {
+        VolumeNormalizationAudioProcessor processor = floatProcessor();
+        float[] first = process(processor, sine(0.04f, 2));
+        double firstGain = rms(first, first.length - 48_000, first.length) / 0.04d;
+        float[] second = process(processor, sine(0.01f, 4));
+        double secondGain = rms(second, second.length - 48_000, second.length) / 0.01d;
+        assertTrue("ganancia " + firstGain + " -> " + secondGain, secondGain > firstGain * 1.5d);
     }
 
     private static VolumeNormalizationAudioProcessor floatProcessor() throws Exception {

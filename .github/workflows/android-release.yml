@@ -115,14 +115,14 @@ jobs:
           chmod 600 "$keystore_path"
           echo "VIBEM3U_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
 
-      # Solo la variante release: Android CI ya corre tests, lint y ensambles de debug,
-      # experimental y release en PR y main; aquí va lo necesario para publicar con seguridad.
       - name: Probar y compilar
         shell: bash
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon \
-            testReleaseUnitTest lintRelease assembleRelease
+            testDebugUnitTest testExperimentalUnitTest testReleaseUnitTest \
+            lintDebug lintExperimental lintRelease \
+            assembleDebug assembleExperimental assembleRelease
 
       - name: Verificar firma compatible
         shell: bash
@@ -131,6 +131,19 @@ jobs:
             find "$ANDROID_HOME/build-tools" -type f -name apksigner \
               | sort -V | tail -n 1
           )"
+          certificate_output="$(
+            "$apksigner_path" verify --print-certs \
+              app/build/outputs/apk/debug/app-debug.apk 2>&1
+          )"
+          echo "$certificate_output"
+          actual="$(
+            printf '%s\n' "$certificate_output" \
+              | grep -oE '[0-9a-fA-F]{64}' | head -n 1 | tr 'A-F' 'a-f'
+          )"
+          expected="ae6457004fe9b72f077439ce882e3913b2429e96dc7285f9d38b435e0f4322b6"
+          echo "Certificado SHA-256: $actual"
+          test "$actual" = "$expected"
+
           release_output="$(
             "$apksigner_path" verify --print-certs \
               app/build/outputs/apk/release/app-release.apk 2>&1
@@ -140,7 +153,6 @@ jobs:
             printf '%s\n' "$release_output" \
               | grep -oE '[0-9a-fA-F]{64}' | head -n 1 | tr 'A-F' 'a-f'
           )"
-          expected="ae6457004fe9b72f077439ce882e3913b2429e96dc7285f9d38b435e0f4322b6"
           echo "Certificado release SHA-256: $release_actual"
           test "$release_actual" = "$expected"
 

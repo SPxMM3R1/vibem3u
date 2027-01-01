@@ -179,47 +179,6 @@ public final class RewindNowPlayingTest {
     }
 
     @Test
-    public void guideRowStartsAtTheObservedThemeCurrentAndKeepsTheResidualLive() {
-        EpgProgramme live = new EpgProgramme(RewindNowPlaying.CHANNEL_ID, "Live", 0L, 20_000L);
-        EpgProgramme themeA = new EpgProgramme(RewindNowPlaying.CHANNEL_ID, "Tema A",
-                2_000L, 5_000L);
-        EpgProgramme themeB = new EpgProgramme(RewindNowPlaying.CHANNEL_ID, "Tema B",
-                5_000L, 8_000L);
-        List<EpgProgramme> merged = RewindNowPlaying.mergeWindow(
-                List.of(live), List.of(themeA, themeB), 0L, 20_000L);
-
-        // Vigente Tema B: la tira empieza en B (horas reales) y conserva el Live residual.
-        assertSame(themeB, RewindNowPlaying.findCurrentTheme(merged, 6_000L));
-        List<EpgProgramme> row = RewindNowPlaying.guideRow(merged, 6_000L);
-        assertEquals(2, row.size());
-        assertSame(themeB, row.get(0));
-        assertEquals(5_000L, row.get(0).getStartMillis());
-        assertEquals(8_000L, row.get(0).getStopMillis());
-        assertEquals("Live", row.get(1).getTitle());
-        assertEquals(8_000L, row.get(1).getStartMillis());
-        assertEquals(20_000L, row.get(1).getStopMillis());
-
-        // Vigente Tema A: A, B y el Live residual, también con horas reales.
-        List<EpgProgramme> rowA = RewindNowPlaying.guideRow(merged, 3_000L);
-        assertEquals(3, rowA.size());
-        assertSame(themeA, rowA.get(0));
-        assertSame(themeB, rowA.get(1));
-        assertEquals(8_000L, rowA.get(2).getStartMillis());
-
-        // Sobre el Live (sin tema vigente) no se recorta nada y manda el Live de la EPG.
-        assertNull(RewindNowPlaying.findCurrentTheme(merged, 1_000L));
-        List<EpgProgramme> liveOnly = List.of(live);
-        assertSame(liveOnly, RewindNowPlaying.guideRow(liveOnly, 1_000L));
-        assertSame(merged, RewindNowPlaying.guideRow(merged, 10_000L));
-
-        // Si el tema vigente ya es el primero de la ventana, la lista queda igual.
-        List<EpgProgramme> startsAtTheme = List.of(themeA, themeB);
-        assertSame(startsAtTheme, RewindNowPlaying.guideRow(startsAtTheme, 3_000L));
-        assertTrue(RewindNowPlaying.isLiveBlock(live));
-        assertTrue(!RewindNowPlaying.isLiveBlock(themeA));
-    }
-
-    @Test
     public void emptyOrPointlessPlaylistsHaveNoProgrammes() {
         assertTrue(RewindNowPlaying.parse(null).isEmpty());
         assertTrue(RewindNowPlaying.parse("").isEmpty());

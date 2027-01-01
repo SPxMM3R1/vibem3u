@@ -24,7 +24,6 @@
         android:orientation="vertical">
 
         <TextView
-            android:id="@+id/adult_pin_kicker"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:includeFontPadding="false"
@@ -37,7 +36,6 @@
 
         <!-- Rótulo→título: 36 dp entre líneas base (8 dp con la bajada y la subida contadas). -->
         <TextView
-            android:id="@+id/adult_pin_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -51,7 +49,6 @@
         <!-- Título→mensaje: 24 dp (7 dp); mensaje→puntos: última línea a 111 dp y borde
              superior de los puntos a 88 dp (20,5 dp). -->
         <TextView
-            android:id="@+id/adult_pin_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="7dp"

@@ -50,7 +50,7 @@ public final class AppFonts {
      * Aplica {@link #TEXT_FLAGS} a un texto o a todos los que hay dentro de la vista, y quita el
      * kerning a los que llevan interletrado. Llamar después de {@code setLetterSpacing}.
      */
-    public static void exact(View view) {
+    static void exact(View view) {
         if (view instanceof TextView) {
             TextView text = (TextView) view;
             text.setPaintFlags(text.getPaintFlags() | TEXT_FLAGS);

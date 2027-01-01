@@ -145,10 +145,10 @@ Mockup interactivo en `design/mockups/animaciones/` (Hoy, A · Sutil, B · Apple
 
 ## Opciones (0.6.02, opción A aprobada)
 
-- 8 pestañas: En reproducción · Video y audio · Interfaz · Recordatorios · Canales ·
-  **Proveedores** · Sistema · Labs. Canales: listas y ocultos; Proveedores: sus interruptores y
-  Highfly Premium. Labs, en dos columnas con candado propio: «Funciones de voz ›» y activación
-  En pantalla/Botón de voz/Mantén Play/Pausa. Cada página cabe sin cortarse.
+- Siete pestañas: En reproducción · Video y audio · Interfaz · Recordatorios · Canales ·
+  **Proveedores** · Sistema. Canales tiene las listas y los ocultos; Proveedores, los
+  interruptores de proveedores, Highfly Premium (vincular y región) y avanzado. Cada página es
+  una sola columna y cabe sin cortarse.
 - Highfly Premium aparece una sola vez (en Proveedores); Sistema › Vinculaciones solo tiene GitHub.
 - Debajo de Opciones solo se ve el video: ni OSD, ni pantalla de error, ni «CONECTANDO».
 - Sin ningún dato de la señal, «Información de la señal» es una sola línea.

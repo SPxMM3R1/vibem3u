@@ -16,7 +16,6 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
-import android.os.SystemClock;
 import android.util.Log;
 import android.provider.Settings;
 import android.view.View;
@@ -42,8 +41,6 @@ final class AppUpdater {
     private static final String DOWNLOAD_ID_KEY = "download_id";
     private static final String DOWNLOAD_FILE_KEY = "download_file";
     private static final long NO_DOWNLOAD_ID = -1L;
-    /** No consultar GitHub más de una vez por minuto al volver el foco. */
-    private static final long AUTO_RECHECK_MIN_MS = 60_000L;
 
     private final Activity activity;
     private final ExecutorService executor;
@@ -54,9 +51,7 @@ final class AppUpdater {
     private UpdateInfo availableUpdate;
     private File pendingApk;
     private String deferredDialogMessage;
-    private boolean autoCheckInFlight;
-    private boolean autoCheckFailed;
-    private long lastAutoCheckElapsedRealtime = -1L;
+    private boolean checkStarted;
     private boolean manualCheckInProgress;
     private boolean downloading;
     private boolean installRequested;
@@ -78,55 +73,23 @@ final class AppUpdater {
     }
 
     void checkForUpdates() {
-        if (destroyed || autoCheckInFlight || lastAutoCheckElapsedRealtime >= 0L) return;
-        startAutoCheck(SystemClock.elapsedRealtime());
-    }
-
-    /**
-     * Al recuperar el foco: vuelve a consultar GitHub (con tope de 60 s), incluso si el intento
-     * anterior falló. Mantiene «Más tarde» de esta sesión y no interfiere con una descarga o
-     * instalación en curso.
-     */
-    void recheckAfterForeground() {
-        if (destroyed || manualCheckInProgress || autoCheckInFlight || isInstallFlowActive()) {
-            return;
-        }
-        long now = SystemClock.elapsedRealtime();
-        if (!UpdateRecheckPolicy.shouldRecheck(
-                lastAutoCheckElapsedRealtime, autoCheckFailed, now, AUTO_RECHECK_MIN_MS)) {
-            return;
-        }
-        Log.i(TAG, "revisa actualización tras volver al primer plano");
-        startAutoCheck(now);
-    }
-
-    private void startAutoCheck(long now) {
-        autoCheckInFlight = true;
-        autoCheckFailed = false;
-        lastAutoCheckElapsedRealtime = now;
-        runCheck(null, true);
+        if (checkStarted || destroyed) return;
+        checkStarted = true;
+        runCheck(null);
     }
 
     void checkForUpdates(CheckListener listener) {
         if (manualCheckInProgress || destroyed) return;
         manualCheckInProgress = true;
-        runCheck(listener, false);
+        runCheck(listener);
     }
 
-    boolean isInstallFlowActive() {
-        return awaitingUnknownSources || installRequested || downloading;
-    }
-
-    private void runCheck(CheckListener listener, boolean automatic) {
+    private void runCheck(CheckListener listener) {
         executor.submit(() -> {
             try {
                 UpdateInfo update = repository.findAvailableUpdate(currentVersionName());
                 mainHandler.post(() -> {
-                    if (!automatic) manualCheckInProgress = false;
-                    if (automatic) {
-                        autoCheckInFlight = false;
-                        autoCheckFailed = false;
-                    }
+                    manualCheckInProgress = false;
                     if (destroyed) return;
                     if (update != null) availableUpdate = update;
                     restorePendingApk();
@@ -155,12 +118,7 @@ final class AppUpdater {
                 });
             } catch (Exception error) {
                 mainHandler.post(() -> {
-                    if (!automatic) manualCheckInProgress = false;
-                    if (automatic) {
-                        autoCheckInFlight = false;
-                        autoCheckFailed = true;
-                        Log.w(TAG, "no se pudo revisar la actualización", error);
-                    }
+                    manualCheckInProgress = false;
                     if (!destroyed && listener != null) listener.onError(error);
                 });
             }
