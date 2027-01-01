@@ -4,7 +4,7 @@ Qué hay **ahora** y qué falta; al cambiar algo se reemplaza lo que dejó de se
 
 ## Versión publicada
 
-- **0.7.24** (342): memoria, foco y publicación. Abrir Labs ya no carga `.so` ni deja enlazado el TTS; el modelo se libera al cerrar voz y la EPG no se relee si está en RAM. Soft reboot interno al volver y publicación más rápida.
+- **0.7.24** (342): memoria, foco y publicación. Abrir Labs ya no carga `.so` ni deja enlazado el TTS; el modelo se libera al cerrar voz y la EPG no se relee si está en RAM. Soft reboot interno al volver y publicación más rápida. APK: 40.455.197 bytes, SHA-256 `7a0f6f2b1f17a74a455a50907c2a43e4b198dbc4f46df9e9a8884efe2e27245f`.
 - **0.7.23** (341): Labs corregido (foco/columnas, imagen solo en Labs, interruptores en cascada, FSR/Detalle independientes) y TTS con respaldo en línea si la TV no tiene voz española. APK: 40.438.825 bytes, SHA-256 `47078ca9450f3bb75b000a72c8616f3fd744f8adabf708ee589b5b8c4a0714f4`.
 - Anteriores: 0.7.22 (Labs con voz local, imagen experimental y categorías EPG), 0.7.21 (ganancia fija del normalizador), 0.7.20 (nivelación más rápida), 0.7.19 (logos por volumen, CHV en la Guía), 0.7.18 (Highfly, Meganoticias, OSD). Rollback de Labs: `backup/base-0.7.20-audio-fijo` (`ba56ca5`).
 
