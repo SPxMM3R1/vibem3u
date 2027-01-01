@@ -45,9 +45,7 @@ import android.window.OnBackInvokedDispatcher;
 
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
-import androidx.media3.common.ColorInfo;
 import androidx.media3.common.Format;
-import androidx.media3.common.Effect;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
@@ -64,9 +62,7 @@ import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.DecoderReuseEvaluation;
 import androidx.media3.exoplayer.Renderer;
-import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
@@ -151,10 +147,7 @@ abstract class MainPlayback extends MainState {
                 activityManager != null && activityManager.isLowRamDevice());
         playerUsesVolumeNormalization = isVolumeNormalizationEnabled();
         playerUsesSoftwareMp2 = isSoftwareMp2Enabled();
-        ImageQuality.Config imageConfig = ImageQuality.Config.from(this);
-        playerImageSignature = imageConfig.signature();
-        // El modo de imagen necesita el pipeline GL: el túnel no se usa mientras esté activo.
-        playerUsesTunneling = isVideoTunnelingEnabled() && !imageConfig.hasEffects();
+        playerUsesTunneling = isVideoTunnelingEnabled();
         decoderProgress.reset();
         tunnelFpsCount = 0;
         tunnelFpsSinceMs = 0L;
@@ -185,44 +178,6 @@ abstract class MainPlayback extends MainState {
                         true
                 )
                 .build();
-        if (imageConfig.hasEffects()) {
-            List<Effect> imageEffects = imageConfig.buildEffects();
-            Log.i("VibeM3U-Playback", "calidad de imagen experimental="
-                    + imageConfig.signature() + " efectos=" + imageEffects.size()
-                    + " tunel=" + playerUsesTunneling);
-            player.setVideoEffects(imageEffects);
-            String[] lastImageEffectsKey = {"inicial"};
-            player.addAnalyticsListener(new AnalyticsListener() {
-                @Override
-                public void onVideoInputFormatChanged(
-                        EventTime eventTime,
-                        Format format,
-                        @androidx.annotation.Nullable DecoderReuseEvaluation reuse) {
-                    boolean hdr = ColorInfo.isTransferHdr(format.colorInfo);
-                    boolean allowFsr = format.width > 0 && format.height > 0
-                            && ImageQuality.fsrUpscales(format.width, format.height);
-                    List<Effect> wanted = hdr
-                            ? Collections.emptyList()
-                            : imageConfig.buildEffects(allowFsr);
-                    String key = (hdr ? "hdr:" : "sdr:")
-                            + (allowFsr ? "fsr:" : "sin-fsr:") + wanted.size();
-                    if (key.equals(lastImageEffectsKey[0])) return;
-                    lastImageEffectsKey[0] = key;
-                    String description = hdr ? "HDR sin efectos"
-                            : (allowFsr ? "FSR activo" : "sin FSR (no amplía)")
-                            + " · efectos=" + wanted.size();
-                    ExoPlayer target = player;
-                    mainHandler.post(() -> {
-                        if (target == null || player != target || exiting || resourcesReleased) {
-                            return;
-                        }
-                        target.setVideoEffects(wanted);
-                        Log.i("VibeM3U-Playback", "calidad de imagen: " + description
-                                + " entrar=" + format.width + "x" + format.height);
-                    });
-                }
-            });
-        }
         applyVideoTunneling(playerUsesTunneling);
         playerView.setPlayer(player);
         playbackBufferManager.attach(player, startupMetrics, () -> logMemoryTelemetry("periodic"));
@@ -2844,24 +2799,6 @@ abstract class MainPlayback extends MainState {
                         textObserved && !playbackPreferences.getSubtitles(channel)
                 )
                 .build());
-    }
-
-    /**
-     * Subtítulos por voz: enciende o apaga la pista de texto del canal actual y lo recuerda para
-     * ese canal. No inventa subtítulos si el stream no trae una pista de texto compatible.
-     */
-    boolean applySubtitlesFromVoice(boolean enabled) {
-        if (player == null || channels.isEmpty() || channelIndex < 0
-                || channelIndex >= channels.size()) return false;
-        Channel channel = channels.get(channelIndex);
-        if (enabled && !hasSupportedTextTrack(player.getCurrentTracks())) return false;
-        playbackPreferences.rememberSubtitles(channel, enabled);
-        subtitlePreferenceAppliedFor = PlaybackPreferences.channelIdentity(channel);
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters()
-                .buildUpon()
-                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !enabled)
-                .build());
-        return true;
     }
 
     void handleSubtitleCues(CueGroup cueGroup) {

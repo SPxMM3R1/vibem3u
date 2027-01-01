@@ -10,8 +10,6 @@ dos dígitos y el `versionCode` sube en 1.
       (`app/build.gradle.kts`), con el formato de dos dígitos (0.7.01, nunca 0.7.1).
 - [ ] CI en verde en el PR con la corrida completa de `AGENTS.md` (tests de unidad en sus tres
       sabores, lint en los tres, ensambles debug/experimental/release y `local-catalog`).
-- [ ] Al unir a `main`, «Publicar APK» vuelve a correr solo `testReleaseUnitTest`, `lintRelease`
-      y `assembleRelease`; las otras dos variantes ya quedaron cubiertas por CI.
 - [ ] Smoke test en emulador `VibeTV` sin ventana: abrir un canal directo de Lista 1 que abra
       (verificado dos veces), recorrer OSD, Guía, «Fuentes y calidades» y Opciones con el
       control, revisar logs `VibeM3U-Startup`, `VibeM3U-Quality` y `VibeM3U-Playback`, y cerrar

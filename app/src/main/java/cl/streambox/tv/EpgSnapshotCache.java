@@ -10,23 +10,16 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 /** Fast, persistent representation of an already parsed XMLTV document. */
 final class EpgSnapshotCache {
     private static final int MAGIC = 0x56455047; // VEPG
     // v2 añade la sinopsis (<desc>); v3 (0.6.27) los canales que comparten guía
-    // (data-guide-of); v4 añade las categorías (<category>) por programa. Se leen v2, v3 y v4:
-    // v2 no trae alias ni categorías; v3 agrega alias; v4 agrega categorías. Las anteriores se
-    // regeneran desde el XML.
-    private static final int FORMAT_VERSION = 4;
-    private static final int MIN_FORMAT_VERSION = 2;
-    private static final int ALIAS_FORMAT_VERSION = 3;
+    // (data-guide-of). Las versiones anteriores se descartan y se regeneran.
+    private static final int FORMAT_VERSION = 3;
     private static final int MAX_SNAPSHOTS = 4;
     private static final int MAX_PROGRAMMES = 250_000;
     private static final int MAX_STRING_BYTES = 256 * 1024;
@@ -65,12 +58,7 @@ final class EpgSnapshotCache {
             // la guía guardada tardaba ~5 s de CPU en abrir en el emulador.
             java.nio.ByteBuffer input = java.nio.ByteBuffer.wrap(
                     java.nio.file.Files.readAllBytes(file.toPath()));
-            if (input.getInt() != MAGIC) {
-                remove(file);
-                return null;
-            }
-            int version = input.getInt();
-            if (version < MIN_FORMAT_VERSION || version > FORMAT_VERSION) {
+            if (input.getInt() != MAGIC || input.getInt() != FORMAT_VERSION) {
                 remove(file);
                 return null;
             }
@@ -92,58 +80,34 @@ final class EpgSnapshotCache {
                 return null;
             }
             List<EpgProgramme> programmes = new ArrayList<>(count);
-            // Canal, título, categorías y sinopsis se repiten; una sola copia de cada texto. La
-            // sinopsis se volvió a poolear: en la guía publicada 4.437 de 7.679 repiten texto
-            // (~1 MiB menos por copia) y el hash de 1,4 M de caracteres es acotado.
-            HashMap<String, String> pool = new HashMap<>();
-            Map<List<String>, List<String>> categoryPool = new HashMap<>();
-            boolean hasCategories = version >= FORMAT_VERSION;
-            boolean hasAliases = version >= ALIAS_FORMAT_VERSION;
+            // 0.6.26: canal y título se repiten miles de veces; una sola copia. La sinopsis ya no
+            // (0.6.72): comparar textos largos en el mapa costaba ~0,5 s de CPU por arranque y la
+            // guía de Lista 1 (4 MB) apenas repite sinopsis.
+            java.util.HashMap<String, String> pool = new java.util.HashMap<>();
             for (int index = 0; index < count; index++) {
                 String channelId = pooled(pool, readString(input));
                 String title = pooled(pool, readString(input));
                 long startMillis = input.getLong();
                 long stopMillis = input.getLong();
-                String description = pooled(pool, readString(input));
-                List<String> categories = null;
-                if (hasCategories) {
-                    int categoryCount = input.getInt();
-                    if (categoryCount < 0
-                            || categoryCount > EpgProgramme.MAX_CATEGORIES) {
-                        throw new IOException("Categorías EPG fuera de límite.");
-                    }
-                    if (categoryCount > 0) {
-                        List<String> parsed = new ArrayList<>(categoryCount);
-                        for (int categoryIndex = 0; categoryIndex < categoryCount; categoryIndex++) {
-                            parsed.add(pooled(pool, readString(input)));
-                        }
-                        categories = EpgProgramme.internCategories(
-                                Collections.unmodifiableList(parsed), categoryPool);
-                    }
-                }
+                String description = readString(input);
                 if (AppStrings.isBlank(channelId) || AppStrings.isBlank(title) || stopMillis <= startMillis) {
                     throw new IOException("La instantánea EPG no es válida.");
                 }
-                programmes.add(hasCategories
-                        ? EpgProgramme.fromSnapshot(
-                                channelId, title, startMillis, stopMillis, description, categories)
-                        : EpgProgramme.fromSnapshot(
-                                channelId, title, startMillis, stopMillis, description));
+                programmes.add(EpgProgramme.fromSnapshot(
+                        channelId, title, startMillis, stopMillis, description));
+            }
+            int aliasCount = input.getInt();
+            if (aliasCount < 0 || aliasCount > MAX_PROGRAMMES) {
+                remove(file);
+                return null;
             }
             java.util.Map<String, String> aliases = new java.util.LinkedHashMap<>();
-            if (hasAliases) {
-                int aliasCount = input.getInt();
-                if (aliasCount < 0 || aliasCount > MAX_PROGRAMMES) {
-                    remove(file);
-                    return null;
-                }
-                for (int index = 0; index < aliasCount; index++) {
-                    String alias = pooled(pool, readString(input));
-                    aliases.put(alias, pooled(pool, readString(input)));
-                }
+            for (int index = 0; index < aliasCount; index++) {
+                String alias = pooled(pool, readString(input));
+                aliases.put(alias, pooled(pool, readString(input)));
             }
             file.setLastModified(System.currentTimeMillis());
-            return EpgData.fromOrderedSnapshot(programmes, aliases);
+            return new EpgData(programmes, aliases);
         } catch (IOException | RuntimeException error) {
             remove(file);
             return null;
@@ -174,11 +138,6 @@ final class EpgSnapshotCache {
                 output.writeLong(programme.getStartMillis());
                 output.writeLong(programme.getStopMillis());
                 writeString(output, programme.getDescription());
-                List<String> categories = programme.getCategories();
-                output.writeInt(categories.size());
-                for (String category : categories) {
-                    writeString(output, category);
-                }
             }
             java.util.Map<String, String> aliases = data.getGuideAliases();
             output.writeInt(aliases.size());

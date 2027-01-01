@@ -854,14 +854,10 @@ final class HttpResourceCache {
     private void trimLocked() {
         File[] files = directory.listFiles((dir, name) -> name.endsWith(".body"));
         if (files == null || files.length == 0) return;
-        // lastModified es una llamada nativa: el comparador la repetía en cada comparación y en
-        // Windows el recorte de 512 archivos tardaba minutos. Se lee una vez por archivo.
-        final Map<File, Long> modified = new LinkedHashMap<>();
-        for (File file : files) modified.put(file, file.lastModified());
         Arrays.sort(files, new Comparator<>() {
             @Override
             public int compare(File first, File second) {
-                return Long.compare(modified.get(second), modified.get(first));
+                return Long.compare(second.lastModified(), first.lastModified());
             }
         });
 

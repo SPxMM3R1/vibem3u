@@ -12,10 +12,7 @@ import android.widget.TextView;
 
 import java.util.function.Consumer;
 
-/**
- * Escenas de clave de Opciones › Canales › Canales de adultos (0.6.36) y de Opciones › Labs:
- * desbloquear y bloquear. Labs reutiliza el teclado y la misma clave sin abrir adultos.
- */
+/** Escenas de Opciones › Canales › Canales de adultos (0.6.36): desbloquear y bloquear. */
 final class AdultChannelScenes {
     private AdultChannelScenes() {}
 
@@ -24,24 +21,7 @@ final class AdultChannelScenes {
      * coincide, cierra y corre {@code onUnlocked} en el hilo principal.
      */
     static Dialog showUnlock(Activity activity, Runnable onUnlocked) {
-        return showPin(activity, onUnlocked, false);
-    }
-
-    /** Igual que {@link #showUnlock}, pero abre Labs y no cambia el estado de adultos. */
-    static Dialog showLabsUnlock(Activity activity, Runnable onUnlocked) {
-        return showPin(activity, onUnlocked, true);
-    }
-
-    private static Dialog showPin(Activity activity, Runnable onUnlocked, boolean labs) {
         Dialog dialog = SceneDialog.create(activity, R.layout.dialog_adult_unlock);
-        if (labs) {
-            ((TextView) dialog.findViewById(R.id.adult_pin_kicker))
-                    .setText(R.string.labs_pin_kicker);
-            ((TextView) dialog.findViewById(R.id.adult_pin_title))
-                    .setText(R.string.labs_pin_title);
-            ((TextView) dialog.findViewById(R.id.adult_pin_message))
-                    .setText(R.string.labs_pin_message);
-        }
         AdultPinDotsView dots = dialog.findViewById(R.id.adult_pin_dots);
         TextView status = dialog.findViewById(R.id.adult_pin_status);
         GridLayout pad = dialog.findViewById(R.id.adult_keypad);
@@ -72,15 +52,12 @@ final class AdultChannelScenes {
                 String attempt = pin.toString();
                 new Thread(() -> {
                     long now = System.currentTimeMillis();
-                    boolean unlocked = labs
-                            ? LabsAccess.verifyPin(activity, attempt, now)
-                            : AdultChannels.tryUnlock(activity, attempt, now);
+                    boolean unlocked = AdultChannels.tryUnlock(activity, attempt, now);
                     long blocked = AdultChannels.waitMillis(activity, now);
                     activity.runOnUiThread(() -> {
                         checking[0] = false;
                         if (!dialog.isShowing()) return;
                         if (unlocked) {
-                            if (labs) LabsAccess.unlockAfterPin();
                             dialog.dismiss();
                             onUnlocked.run();
                             return;
@@ -91,7 +68,7 @@ final class AdultChannelScenes {
                                 ? activity.getString(R.string.adult_unlock_wait, (blocked + 999) / 1000)
                                 : activity.getString(R.string.adult_unlock_wrong));
                     });
-                }, labs ? "labs-unlock" : "adult-unlock").start();
+                }, "adult-unlock").start();
             } else if (pin.length() < AdultChannels.MAX_DIGITS) {
                 pin.append(key);
             }

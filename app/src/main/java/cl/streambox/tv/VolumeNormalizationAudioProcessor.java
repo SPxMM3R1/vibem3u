@@ -9,7 +9,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Aplica una ganancia fija por canal a PCM decodificado, con un limitador suave de picos.
+ * Applies automatic gain control to decoded PCM while keeping a conservative peak limit.
  *
  * <p>0.6.38: también sube los canales bajos (Alcatel ~−25 LUFS, Studio Universal ~−31 LUFS),
  * con un limitador suave en lugar de recortar (sin distorsión rasposa) y sin subir la ganancia
@@ -21,12 +21,6 @@ import java.nio.ByteOrder;
  * rango sube a ±20 dB (antes −12/+15) y la ganancia sigue más rápido al nivel: baja en
  * ~0,2 s y sube en ~1 s (antes 1,8 s). Todos los canales de un cuadro llevan la misma
  * ganancia (no se mueve la imagen estéreo).
- *
- * <p>2026-12-31 (hotfix: «el volumen va cambiando constantemente»): la adquisición usa
- * constantes rápidas durante 0,8 s de audio audible y, al terminar, la ganancia queda fija
- * mientras se ve el canal. Ya no persigue el nivel del programa (eso causaba el bombeo).
- * Solo se reinicia con un flush, al abrir o cambiar de canal. El objetivo de sonoridad, el
- * limitador y la compuerta de silencio no cambian.
  */
 @UnstableApi
 final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
@@ -47,11 +41,6 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
     private static final float KNEE = 0.63f;
     /** Bajo ≈ −40 dBFS es silencio o ruido de fondo: la ganancia no sube. */
     private static final float GATE_RMS = 0.01f;
-    /**
-     * Tiempo de adquisición rápida tras un flush (canal nuevo). Se descuenta solo con nivel
-     * medible, para que un arranque en silencio no gaste la ventana antes de que suene el canal.
-     */
-    private static final double ACQUIRE_SECONDS = 0.8d;
 
     private int encoding;
     private int channelCount;
@@ -60,13 +49,11 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
     /** Nivel de los últimos ~50 ms sin ponderar: decide si es silencio. */
     private float shortSquared;
     private float gain = 1f;
-    private float acquireLevelAttack;
-    private float acquireLevelRelease;
-    private float acquireShortStep;
-    private float acquireGainDown;
-    private float acquireGainUp;
-    private int acquireFrames;
-    private int acquireRemaining;
+    private float levelAttack;
+    private float levelRelease;
+    private float shortStep;
+    private float gainDown;
+    private float gainUp;
     private float[] frame = new float[0];
     private KWeighting[] weighting = new KWeighting[0];
 
@@ -80,12 +67,11 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         encoding = inputAudioFormat.encoding;
         int sampleRate = Math.max(1, inputAudioFormat.sampleRate);
         channelCount = Math.max(1, inputAudioFormat.channelCount);
-        acquireFrames = Math.max(1, (int) Math.ceil(sampleRate * ACQUIRE_SECONDS));
-        acquireLevelAttack = step(sampleRate, 0.04d);
-        acquireLevelRelease = step(sampleRate, 0.15d);
-        acquireShortStep = step(sampleRate, 0.025d);
-        acquireGainDown = step(sampleRate, 0.06d);
-        acquireGainUp = step(sampleRate, 0.25d);
+        levelAttack = step(sampleRate, 0.1d);
+        levelRelease = step(sampleRate, 0.4d);
+        shortStep = step(sampleRate, 0.05d);
+        gainDown = step(sampleRate, 0.2d);
+        gainUp = step(sampleRate, 1.0d);
         frame = new float[channelCount];
         weighting = new KWeighting[channelCount];
         for (int channel = 0; channel < channelCount; channel++) {
@@ -134,21 +120,13 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         channelCount = 0;
     }
 
-    /**
-     * Mide el cuadro en {@link #frame} y devuelve la ganancia. Solo se mueve durante la
-     * ventana de adquisición; después devuelve siempre la misma ganancia hasta el próximo
-     * flush.
-     */
+    /** Mide el cuadro en {@link #frame} y devuelve la ganancia que le corresponde. */
     private float updateGain() {
-        for (int channel = 0; channel < channelCount; channel++) {
-            frame[channel] = clamp(frame[channel], -1f, 1f);
-        }
-        if (acquireRemaining <= 0) return gain;
-
         float weightedSquared = 0f;
         float plainSquared = 0f;
         for (int channel = 0; channel < channelCount; channel++) {
-            float sample = frame[channel];
+            float sample = clamp(frame[channel], -1f, 1f);
+            frame[channel] = sample;
             float weighted = weighting[channel].process(sample);
             weightedSquared += weighted * weighted;
             plainSquared += sample * sample;
@@ -157,19 +135,18 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         plainSquared /= channelCount;
 
         levelSquared += (weightedSquared - levelSquared)
-                * (weightedSquared > levelSquared ? acquireLevelAttack : acquireLevelRelease);
-        shortSquared += (plainSquared - shortSquared) * acquireShortStep;
+                * (weightedSquared > levelSquared ? levelAttack : levelRelease);
+        shortSquared += (plainSquared - shortSquared) * shortStep;
         boolean silent = shortSquared < GATE_RMS * GATE_RMS;
         float rms = (float) Math.sqrt(levelSquared);
 
         if (rms >= MIN_MEASURABLE_RMS) {
-            acquireRemaining--;
             float targetGain = clamp(TARGET_RMS / rms, MIN_GAIN, MAX_GAIN);
             // En silencio solo puede bajar: así no se amplifica el ruido entre diálogos.
             if (targetGain < gain) {
-                gain += (targetGain - gain) * acquireGainDown;
+                gain += (targetGain - gain) * gainDown;
             } else if (!silent) {
-                gain += (targetGain - gain) * acquireGainUp;
+                gain += (targetGain - gain) * gainUp;
             }
         }
         return gain;
@@ -188,7 +165,6 @@ final class VolumeNormalizationAudioProcessor extends BaseAudioProcessor {
         levelSquared = 0f;
         shortSquared = 0f;
         gain = 1f;
-        acquireRemaining = acquireFrames;
         for (KWeighting filter : weighting) filter.reset();
     }
 

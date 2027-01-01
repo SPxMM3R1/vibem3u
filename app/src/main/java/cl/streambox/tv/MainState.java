@@ -584,7 +584,6 @@ abstract class MainState extends Activity {
     boolean playerUsesVolumeNormalization;
     boolean playerUsesSoftwareMp2;
     boolean playerUsesTunneling;
-    String playerImageSignature = "";
     /** Progreso del decodificador (mostrados + descartados + saltados), también en túnel (0.6.67). */
     final DecoderProgressTracker decoderProgress = new DecoderProgressTracker();
     /** Corte temprano: reconexión, respaldo o «sin cascada» (0.6.67). */
